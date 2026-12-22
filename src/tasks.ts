@@ -1,4 +1,4 @@
-import { organizeSections, processJob } from './ai.ts'
+import { inferSyllabus, organizeSections, processJob } from './ai.ts'
 import { combine, type Job, type Mode, type Plan, type Result } from './batch.ts'
 import type { Bank, Page, Question } from './quiz.ts'
 
@@ -10,7 +10,15 @@ export type JobState =
   | { status: 'done'; result: Result }
   | { status: 'error'; error: string }
 
-export type TaskStatus = 'running' | 'retrying' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
+export type TaskStatus =
+  | 'planning'
+  | 'running'
+  | 'retrying'
+  | 'organizing'
+  | 'done'
+  | 'partial'
+  | 'error'
+  | 'stopped'
 
 export type BackgroundTask = {
   id: string
@@ -23,6 +31,7 @@ export type BackgroundTask = {
   notice: string
   error: string
   questionCount: number
+  syllabus?: string[]
   sections?: string[]
   retriedFiles: string[]
   missedFiles: string[]
@@ -30,7 +39,13 @@ export type BackgroundTask = {
 }
 
 export type JobRunner = (job: Job, mode: Mode, count: number, notes: string) => Promise<Result>
-export type SectionOrganizer = (questions: Question[], pages: Page[], bankName: string) => Promise<string[]>
+export type SectionOrganizer = (
+  questions: Question[],
+  pages: Page[],
+  bankName: string,
+  presetSyllabus?: string[],
+) => Promise<string[]>
+export type SyllabusPlanner = (pages: Page[], bankName: string) => Promise<string[]>
 
 /**
  * Lightweight async coroutine pool: runs up to `concurrency` async workers
@@ -104,6 +119,7 @@ export function createTaskManager(
   concurrency = DEFAULT_CONCURRENCY,
   organizer: SectionOrganizer | null = organizeSections,
   autoSecondPass = true,
+  planner: SyllabusPlanner | null = inferSyllabus,
 ) {
   let tasks: BackgroundTask[] = []
   const stops = new Map<string, boolean>()
@@ -119,7 +135,26 @@ export function createTaskManager(
     const current = tasks.find((t) => t.id === id)
     if (!current) return
     stops.set(id, false)
-    const { plan, jobs } = current
+    const { plan } = current
+    let jobs = current.jobs
+    let syllabus = current.syllabus || []
+
+    // Step 0: Before fanning out multiple concurrent jobs, infer one canonical chapter syllabus.
+    if (planner && !syllabus.length && jobs.length > 1 && !stops.get(id)) {
+      updateTask(id, (t) => ({ ...t, status: 'planning' }))
+      try {
+        const allPages = jobs.flatMap((j) => j.pages)
+        const inferred = await planner(allPages, current.name)
+        if (inferred.length >= 2) {
+          syllabus = inferred
+          jobs = jobs.map((j) => ({ ...j, syllabus }))
+          updateTask(id, (t) => ({ ...t, jobs, syllabus }))
+        }
+      } catch {
+        // Proceed without preset syllabus if planning call fails.
+      }
+    }
+
     const perJobCount =
       plan.strategy === 'separate' && plan.mode === 'style'
         ? Math.max(1, Math.ceil(plan.count / jobs.length))
@@ -254,7 +289,7 @@ export function createTaskManager(
       updateTask(id, (t) => ({ ...t, status: 'organizing' }))
       try {
         const combined = combineTaskResults(latest)
-        const sections = await organizer(combined.questions, combined.pages, latest.name)
+        const sections = await organizer(combined.questions, combined.pages, latest.name, latest.syllabus)
         updateTask(id, (t) => ({ ...t, status: finalStatus, sections }))
       } catch {
         // Fallback gracefully to per-job / module sections without losing extracted questions.

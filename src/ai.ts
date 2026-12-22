@@ -1,4 +1,4 @@
-import { checkBatch, instruction, type Job, type Mode } from './batch.ts'
+import { checkBatch, extractSkeleton, instruction, snapSection, type Job, type Mode } from './batch.ts'
 import { citations, gradeResult, sectionOf, types } from './quiz.ts'
 import type { Data, DialogMessage, Page, Question } from './quiz.ts'
 
@@ -167,25 +167,116 @@ export async function grade(q: Question, pages: Page[], values: string[]) {
   )
   return gradeResult(q, parse(raw))
 }
-export async function organizeSections(questions: Question[], pages: Page[], bankName: string) {
-  if (questions.length < 2) return questions.map((q) => sectionOf(q, pages))
-  const items = questions.map((q, i) => ({
-    i,
-    type: types[q.type],
-    section: sectionOf(q, pages),
-    stem: q.stem.replace(/\s+/g, ' ').slice(0, 140),
-  }))
+export async function inferSyllabus(pages: Page[], bankName: string): Promise<string[]> {
+  const skeleton = extractSkeleton(pages)
+  if (!skeleton.trim()) return []
   const prompt =
-    '你是教材与题库编辑。请根据整套题目的学科背景、初拟章节和题干内容，为每道题分配统一、清晰、简洁的章节或核心知识点名称（如“第1章 线性表”“栈与队列”“图论与最短路径”）。合并含义重复或命名风格不统一的章节，通常归为 2～10 个结构清晰的章节，不要把所有题混在一个泛泛的名称里。只返回合法 JSON：{"sections":["第0题章节","第1题章节",...]}，数组长度必须与输入题目数量完全一致，每项为非空字符串。'
-  const raw = await request(prompt, [user(JSON.stringify({ 题库名称: bankName, 题目列表: items }))], true)
-  const parsed = parse(raw) as { sections?: unknown }
-  if (
-    !Array.isArray(parsed?.sections) ||
-    parsed.sections.length !== questions.length ||
-    parsed.sections.some((s) => typeof s !== 'string' || !s.trim())
+    '你是教材大纲整理专家。根据提供的课程资料骨架（文件名、封面摘要与标题），归纳出这门课程的唯一标准章节列表。规则：1. 合并同一章的分册（如 CH02_A 和 CH02_B 合并为第 2 章）；2. 按一级教材章节或核心知识模块划分，通常为 3～12 章，不要拆成细碎知识点；3. 命名简洁统一，例如 "Ch 1 · Flutter 与 Dart 简介" 或 "第1章 线性表"。只返回合法 JSON：{"chapters":["章节1","章节2",...]}。'
+  const raw = await request(prompt, [user(JSON.stringify({ 题库名称: bankName, 资料骨架: skeleton }))], true)
+  const parsed = parse(raw) as { chapters?: unknown }
+  if (!Array.isArray(parsed?.chapters)) return []
+  const clean = Array.from(
+    new Set(
+      parsed.chapters
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .map((x) => x.trim().slice(0, 48)),
+    ),
   )
-    throw Error('章节归类结果不完整，已保留原始章节。')
-  return (parsed.sections as string[]).map((s) => s.trim().slice(0, 48))
+  return clean.slice(0, 15)
+}
+
+/**
+ * Two-step scalable section organizer:
+ * 1) Infer a canonical 3–12 chapter syllabus from skeleton + sampled existing sections.
+ * 2) Classify questions in concurrent batches of 50, returning compact integer indices (never hits max_tokens).
+ */
+export async function organizeSections(
+  questions: Question[],
+  pages: Page[],
+  bankName: string,
+  presetSyllabus?: string[],
+) {
+  if (questions.length < 2) return questions.map((q) => sectionOf(q, pages))
+  let chapters = presetSyllabus?.length ? presetSyllabus : []
+  if (chapters.length < 2) {
+    const skeleton = extractSkeleton(pages, 2000)
+    const sectionCounts = new Map<string, string>()
+    questions.forEach((q) => {
+      const sec = sectionOf(q, pages)
+      if (!sectionCounts.has(sec)) sectionCounts.set(sec, q.stem.replace(/\s+/g, ' ').slice(0, 80))
+    })
+    const sampleList = Array.from(sectionCounts.entries())
+      .slice(0, 60)
+      .map(([sec, stem]) => ({ 当前章节: sec, 示例题干: stem }))
+    const syllabusPrompt =
+      '你是教材与题库编辑。请根据资料骨架和现有题目分布，归纳出整套题库的唯一权威标准章节表（通常 3～12 章，合并同章分册与重复/细碎知识点，命名简洁统一，如 "Ch 1 · 简介" 或 "第1章 栈与队列"）。只返回合法 JSON：{"chapters":["章节1","章节2",...]}。'
+    const rawSyl = await request(
+      syllabusPrompt,
+      [user(JSON.stringify({ 题库名称: bankName, 总题数: questions.length, 资料骨架: skeleton, 现有章节抽样: sampleList }))],
+      true,
+    )
+    const parsedSyl = parse(rawSyl) as { chapters?: unknown }
+    if (!Array.isArray(parsedSyl?.chapters) || !parsedSyl.chapters.length)
+      throw Error('未能归纳出标准章节大纲，已保留原始章节。')
+    chapters = Array.from(
+      new Set(
+        parsedSyl.chapters
+          .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+          .map((x) => x.trim().slice(0, 48)),
+      ),
+    ).slice(0, 15)
+  }
+  if (!chapters.length) return questions.map((q) => sectionOf(q, pages))
+
+  const BATCH_SIZE = 50
+  const batches: { start: number; items: { i: number; type: string; old: string; stem: string }[] }[] = []
+  for (let start = 0; start < questions.length; start += BATCH_SIZE) {
+    batches.push({
+      start,
+      items: questions.slice(start, start + BATCH_SIZE).map((q, offset) => ({
+        i: offset,
+        type: types[q.type],
+        old: sectionOf(q, pages),
+        stem: q.stem.replace(/\s+/g, ' ').slice(0, 110),
+      })),
+    })
+  }
+
+  const assigned = new Array<string>(questions.length)
+  const classifyPrompt =
+    '你是题库分类专家。将每道题归入给定 chapters 列表中最匹配的一个章节，返回对应下标整数（0 到 chapters.length-1）。只返回合法 JSON：{"indices":[0,1,2,...]}，数组长度必须与题目数量完全一致。'
+
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+    while (cursor < batches.length) {
+      const b = batches[cursor++]
+      try {
+        const raw = await request(
+          classifyPrompt,
+          [user(JSON.stringify({ chapters, 题目: b.items }))],
+          true,
+        )
+        const parsed = parse(raw) as { indices?: unknown }
+        if (Array.isArray(parsed?.indices) && parsed.indices.length === b.items.length) {
+          parsed.indices.forEach((idx, offset) => {
+            const n = Number(idx)
+            assigned[b.start + offset] =
+              Number.isInteger(n) && n >= 0 && n < chapters.length
+                ? chapters[n]
+                : snapSection(b.items[offset].old, chapters)
+          })
+          continue
+        }
+      } catch {
+        // Fall back to deterministic snapping for this batch
+      }
+      b.items.forEach((item, offset) => {
+        assigned[b.start + offset] = snapSection(item.old, chapters)
+      })
+    }
+  })
+  await Promise.all(workers)
+  return assigned
 }
 export const generate = (pages: Page[], allowNew: boolean, count: number, notes: string) =>
   processJob(

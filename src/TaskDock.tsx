@@ -32,13 +32,20 @@ export function TaskDock({
   if (!tasks.length) return null
 
   const runningCount = tasks.filter(
-    (t) => t.status === 'running' || t.status === 'retrying' || t.status === 'organizing',
+    (t) =>
+      t.status === 'planning' ||
+      t.status === 'running' ||
+      t.status === 'retrying' ||
+      t.status === 'organizing',
   ).length
   const primary = tasks[0]
   const primaryDone = primary.states.filter((s) => s.status === 'done').length
   const primaryActive = primary.states.filter((s) => s.status === 'running').length
   const primaryWorking =
-    primary.status === 'running' || primary.status === 'retrying' || primary.status === 'organizing'
+    primary.status === 'planning' ||
+    primary.status === 'running' ||
+    primary.status === 'retrying' ||
+    primary.status === 'organizing'
 
   return (
     <aside className="task-dock" aria-label="后台出题任务状态">
@@ -53,17 +60,19 @@ export function TaskDock({
           )}
           <div className="dock-title">
             <strong>
-              {primary.status === 'retrying'
-                ? `正在补提未出题文件（${primary.retriedFiles.length} 份）…`
-                : primary.status === 'organizing'
-                  ? '正在全局整理章节与知识点…'
-                  : runningCount > 0
-                    ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
-                    : primary.status === 'done'
-                      ? `已完成 · ${primary.questionCount} 道题`
-                      : primary.status === 'partial'
+              {primary.status === 'planning'
+                ? '正在识别课程章节大纲…'
+                : primary.status === 'retrying'
+                  ? `正在补提未出题文件（${primary.retriedFiles.length} 份）…`
+                  : primary.status === 'organizing'
+                    ? '正在全局整理章节与知识点…'
+                    : runningCount > 0
+                      ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
+                      : primary.status === 'done'
                         ? `已完成 · ${primary.questionCount} 道题`
-                        : '后台任务未提取到内容'}
+                        : primary.status === 'partial'
+                          ? `已完成 · ${primary.questionCount} 道题`
+                          : '后台任务未提取到内容'}
             </strong>
             <small>
               {primaryWorking
@@ -88,7 +97,10 @@ export function TaskDock({
             const active = task.states.filter((s) => s.status === 'running').length
             const failed = task.states.filter((s) => s.status === 'error').length
             const working =
-              task.status === 'running' || task.status === 'retrying' || task.status === 'organizing'
+              task.status === 'planning' ||
+              task.status === 'running' ||
+              task.status === 'retrying' ||
+              task.status === 'organizing'
             const canSave = !working && task.questionCount > 0
             return (
               <div key={task.id} className="dock-task stack">
@@ -96,15 +108,17 @@ export function TaskDock({
                   <div className="dock-task-name">
                     <strong>{task.name}</strong>
                     <small>
-                      {task.status === 'retrying'
-                        ? `对 ${task.retriedFiles.length} 份首轮未出题文件进行第二轮 AI 补提…`
-                        : task.status === 'organizing'
-                          ? `题目已提取（${task.questionCount} 题），正在统一归类章节…`
-                          : task.status === 'running'
-                            ? `已完成 ${done}/${task.jobs.length}${active ? ` · ${active} 个并行请求中` : ''}`
-                            : task.questionCount > 0
-                              ? `共提取 ${task.questionCount} 题${task.sections ? ' · 已自动归类章节' : ''}`
-                              : '未提取到可练习的题目'}
+                      {task.status === 'planning'
+                        ? '正在分析所有文件骨架，先锁定标准章节大纲…'
+                        : task.status === 'retrying'
+                          ? `对 ${task.retriedFiles.length} 份首轮未出题文件进行第二轮 AI 补提…`
+                          : task.status === 'organizing'
+                            ? `题目已提取（${task.questionCount} 题），正在统一归类章节…`
+                            : task.status === 'running'
+                              ? `已完成 ${done}/${task.jobs.length}${task.syllabus?.length ? ` · 已定 ${task.syllabus.length} 章` : ''}${active ? ` · ${active} 个并行请求中` : ''}`
+                              : task.questionCount > 0
+                                ? `共提取 ${task.questionCount} 题${task.syllabus?.length ? ` · ${task.syllabus.length} 个标准章节` : task.sections ? ' · 已自动归类章节' : ''}`
+                                : '未提取到可练习的题目'}
                     </small>
                   </div>
                   {!working && (
