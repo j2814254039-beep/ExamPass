@@ -64,6 +64,18 @@ export const THEMES: { id: ThemeId; name: string; desc: string; swatches: [strin
   { id: 'night', name: '星夜护眼', desc: '深蓝动漫夜色，适合夜间刷题', swatches: ['#121826', '#4ea1ff', '#f5c451'] },
   { id: 'manga', name: '学园漫画', desc: '原稿纸粗墨线与高光黄（备用）', swatches: ['#fbf8f1', '#2e7cf6', '#ffd84d'] },
 ]
+export type AiConfig = {
+  apiUrl: string
+  model: string
+  temperature?: number
+  frequencyPenalty?: number
+  presencePenalty?: number
+  systemPrompt?: string
+}
+export const DEFAULT_AI_CONFIG: AiConfig = {
+  apiUrl: 'https://api.deepseek.com/chat/completions',
+  model: 'deepseek-flash',
+}
 export type Data = {
   banks: Bank[]
   active: string
@@ -72,6 +84,7 @@ export type Data = {
   remember: boolean
   materials?: MaterialDoc[]
   theme?: ThemeId
+  ai?: Partial<AiConfig>
 }
 
 const clean = (s: string) => s.replace(/\s/g, '')

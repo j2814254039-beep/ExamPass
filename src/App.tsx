@@ -40,7 +40,7 @@ import { PracticeSetupView } from './PracticeSetupView.tsx'
 import { TaskDock } from './TaskDock.tsx'
 import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './session.ts'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
-import { grade, hasKey } from './ai.ts'
+import { grade, hasKey, setAiConfig } from './ai.ts'
 import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
 import { types, correctAnswer, sectionOf, sortSections, citations, originSummary } from './quiz.ts'
 import { initialData } from './example.ts'
@@ -91,6 +91,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
 
+  useEffect(() => {
+    setAiConfig(data.ai)
+  }, [data.ai])
   useEffect(() => {
     hasKey()
       .then(setReady)

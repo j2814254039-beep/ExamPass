@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { example, initialData } from '../src/example.ts'
-import { ask, grade, saveKey, hasKey, processJob } from '../src/ai.ts'
+import { ask, grade, saveKey, hasKey, processJob, normalizeApiUrl, setAiConfig } from '../src/ai.ts'
 test('DeepSeek request boundary and failure responses', async (t) => {
+  setAiConfig()
   const { pages, questions } = example()
   const [q] = questions
   const data = initialData()
@@ -35,4 +36,48 @@ test('DeepSeek request boundary and failure responses', async (t) => {
   await assert.rejects(grade(questions[5], pages, ['abc']), /API Key/)
   await saveKey('')
   assert.equal(await hasKey(), false)
+})
+
+test('custom AI channel URL, model, sampling params and system persona prompt', async (t) => {
+  assert.equal(normalizeApiUrl('https://api.openai.com/v1/'), 'https://api.openai.com/v1/chat/completions')
+  assert.equal(
+    normalizeApiUrl('https://openrouter.ai/api/v1/chat/completions'),
+    'https://openrouter.ai/api/v1/chat/completions',
+  )
+  assert.throws(() => normalizeApiUrl('ftp://bad.example.com'), /https:\/\/ 或 http:\/\//)
+
+  const { pages, questions } = example()
+  const [q] = questions
+  const data = initialData()
+  data.ai = {
+    apiUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+    temperature: 0.6,
+    frequencyPenalty: 0.3,
+    presencePenalty: 0.2,
+    systemPrompt: '你是傲娇猫娘指导老师，回答精准简洁。',
+  }
+  setAiConfig(data.ai)
+  await saveKey('custom-token')
+
+  let seenUrl = ''
+  let seenPayload = null
+  t.mock.method(globalThis, 'fetch', async (url, config) => {
+    seenUrl = url
+    seenPayload = JSON.parse(config.body)
+    return Response.json({ choices: [{ message: { content: '自定义渠道回复' } }] })
+  })
+
+  const reply = await ask(data, q, pages, [{ role: 'user', content: '给点思路' }], false, [])
+  assert.equal(reply, '自定义渠道回复')
+  assert.equal(seenUrl, 'https://api.openai.com/v1/chat/completions')
+  assert.equal(seenPayload.model, 'gpt-4o-mini')
+  assert.equal(seenPayload.temperature, 0.6)
+  assert.equal(seenPayload.frequency_penalty, 0.3)
+  assert.equal(seenPayload.presence_penalty, 0.2)
+  assert.equal(seenPayload.thinking, undefined)
+  assert.match(seenPayload.messages[0].content, /傲娇猫娘指导老师/)
+
+  setAiConfig()
+  await saveKey('')
 })

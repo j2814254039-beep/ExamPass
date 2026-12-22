@@ -312,9 +312,16 @@ try {
   await main.getByRole('heading', { name: 'AI归纳·核心栈' }).waitFor()
   await click('撤销本次整理')
 
-  // Full-page Settings view: delete key
+  // Full-page Settings view: custom AI channel, sampling params, persona prompt & delete key
   await click('设置')
   assert.equal(await page.locator('dialog').count(), 0)
+  await page.getByLabel('接口地址（API URL）').fill('https://api.openai.com/v1')
+  await page.getByLabel('模型名称（Model）').fill('gpt-4o-mini')
+  await page.getByLabel('温度 (0~2)').fill('0.7')
+  await page.getByLabel('重复惩罚 (-2~2)').fill('0.2')
+  await page.getByLabel('人设提示词（System Prompt）').fill('你是耐心的指导老师。')
+  await click('恢复默认')
+  assert.equal(await page.getByLabel('模型名称（Model）').inputValue(), 'deepseek-flash')
   await click('删除密钥')
   await page.locator('#secret[placeholder="输入你的 API Key"]').waitFor()
   assert.deepEqual(errors, [])

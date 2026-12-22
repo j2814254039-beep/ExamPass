@@ -93,6 +93,7 @@ internal sealed class ExamPass : Form {
         public int id {get;set;}
         public string action {get;set;}
         public string value {get;set;}
+        public string url {get;set;}
     }
     async void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
         if (args.Source != Home) return;
@@ -108,7 +109,8 @@ internal sealed class ExamPass : Form {
                 case "request":
                     var key=ReadKey();
                     if (key.Length==0) { status=401; break; }
-                    using(var request=new HttpRequestMessage(HttpMethod.Post,Endpoint)) {
+                    var target = (!string.IsNullOrWhiteSpace(m.url) && (m.url.StartsWith("https://") || m.url.StartsWith("http://"))) ? m.url : Endpoint;
+                    using(var request=new HttpRequestMessage(HttpMethod.Post,target)) {
                         request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
                         request.Content=new StringContent(m.value,Encoding.UTF8,"application/json");
                         using(var response=await http.SendAsync(request)) {

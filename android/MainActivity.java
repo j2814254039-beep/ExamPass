@@ -20,6 +20,7 @@ import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import java.io.*;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
@@ -160,10 +161,11 @@ public final class MainActivity extends Activity {
             view.evaluateJavascript("window.examReply("+id+","+status+","+JSONObject.quote(text)+")",null);
         });
     }
-    private void request(int id,String json) throws Exception {
+    private void request(int id,String json,String rawUrl) throws Exception {
         String key = credential(null);
         if (key.isEmpty()) { reply(id,401,""); return; }
-        HttpsURLConnection connection = (HttpsURLConnection)new URL(ENDPOINT).openConnection();
+        String target = (rawUrl != null && (rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) ? rawUrl : ENDPOINT;
+        HttpURLConnection connection = (HttpURLConnection)new URL(target).openConnection();
         try {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(12000);
@@ -265,7 +267,7 @@ public final class MainActivity extends Activity {
                     switch(m.getString("action")){
                         case "has": reply(id,200,Boolean.toString(!credential(null).isEmpty())); break;
                         case "save": reply(id,200,credential(m.getString("value"))); break;
-                        case "request": request(id,m.getString("value")); break;
+                        case "request": request(id,m.getString("value"),m.optString("url","")); break;
                         default: reply(id,400,"");
                     }
                 } catch(Exception e) { reply(id,500,""); }

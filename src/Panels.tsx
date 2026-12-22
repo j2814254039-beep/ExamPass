@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette } from 'lucide-react'
-import { citations, THEMES, type ThemeId } from './quiz.ts'
+import { citations, DEFAULT_AI_CONFIG, THEMES, type AiConfig, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
-import { saveKey, ask, native } from './ai.ts'
+import { saveKey, ask, native, setAiConfig } from './ai.ts'
 
 export function Panel({
   title,
@@ -65,7 +65,7 @@ export function KeyForm({ keys }: { keys: KeyProps }) {
     <div className="keybox">
       <label htmlFor="secret">
         <KeyRound size={17} />
-        DeepSeek API Key {keys.ready && <small className="good">已设置</small>}
+        API Key {keys.ready && <small className="good">已设置</small>}
       </label>
       <form
         className="row"
@@ -92,13 +92,35 @@ export function KeyForm({ keys }: { keys: KeyProps }) {
         )}
       </form>
       <small>
-        {native ? '密钥由本机系统加密保存。' : '预览版密钥仅在本次打开期间有效。'}AI 请求直连
-        DeepSeek，由你的账户付费。
+        {native ? '密钥由本机系统加密保存。' : '预览版密钥仅在本次打开期间有效。'}支持 DeepSeek 及任意
+        OpenAI 兼容接口。
       </small>
       {error && <p role="alert">{error}</p>}
     </div>
   )
 }
+
+const CHANNEL_PRESETS: { label: string; apiUrl: string; model: string }[] = [
+  { label: 'DeepSeek', apiUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash' },
+  { label: 'OpenAI', apiUrl: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
+  { label: 'OpenRouter', apiUrl: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-4o-mini' },
+  { label: '硅基流动', apiUrl: 'https://api.siliconflow.cn/v1/chat/completions', model: 'Qwen/Qwen2.5-7B-Instruct' },
+]
+
+const PERSONA_PRESETS: { label: string; prompt: string }[] = [
+  {
+    label: '严谨导师',
+    prompt: '你是一位逻辑严谨的计算机专业导师，善于一针见血指出概念漏洞，步骤清晰，不讲空话。',
+  },
+  {
+    label: '傲娇学姐',
+    prompt: '你是一位聪明又有点傲娇的实验室学姐，嘴上嫌弃对方粗心，但会非常认真地把易错点拆解清楚。',
+  },
+  {
+    label: '考前速通',
+    prompt: '你是考前急救教练，直接给核心结论、口诀和常见坑点，尽量控制在 3 句话以内。',
+  },
+]
 
 export function Settings({
   keys,
@@ -110,6 +132,18 @@ export function Settings({
   update: (patch: Partial<Data>) => void
 }) {
   const currentTheme: ThemeId = data.theme || 'anime'
+  const ai: Partial<AiConfig> = data.ai || {}
+  const updateAi = (patch: Partial<AiConfig>) => {
+    const next = { ...ai, ...patch }
+    setAiConfig(next)
+    update({ ai: next })
+  }
+  const parseNum = (raw: string): number | undefined => {
+    const trimmed = raw.trim()
+    if (!trimmed) return undefined
+    const n = Number(trimmed)
+    return Number.isFinite(n) ? n : undefined
+  }
   return (
     <div className="stack">
       <section className="card stack">
@@ -138,55 +172,162 @@ export function Settings({
         </div>
       </section>
       <div className="settings-grid">
-      <section className="card stack">
-        <h3>
-          <KeyRound />
-          模型与密钥
-        </h3>
-        <KeyForm keys={keys} />
-        <p className="muted">
-          <ShieldCheck size={17} /> 练习记录自动保存在本机。使用 AI 时，当前任务必要的资料和作答会发送到
-          DeepSeek。手机与电脑两端不做云同步。
-        </p>
-      </section>
-      <section className="card stack">
-        <h3>
-          <Sparkles />
-          AI 讲解偏好与学习备忘
-        </h3>
-        <label className="field">
-          讲解偏好
-          <textarea
-            maxLength={500}
-            value={data.persona}
-            onChange={(e) => update({ persona: e.target.value })}
-          />
-        </label>
-        <label className="row check-row">
-          <input
-            type="checkbox"
-            checked={data.remember}
-            onChange={(e) => update({ remember: e.target.checked })}
-          />
-          问 AI 时附上我的学习备忘
-        </label>
-        {data.remember && (
+        <section className="card stack">
+          <div className="between">
+            <h3>
+              <KeyRound />
+              AI 渠道与参数
+            </h3>
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                updateAi({
+                  apiUrl: DEFAULT_AI_CONFIG.apiUrl,
+                  model: DEFAULT_AI_CONFIG.model,
+                  temperature: undefined,
+                  frequencyPenalty: undefined,
+                  presencePenalty: undefined,
+                })
+              }
+            >
+              恢复默认
+            </button>
+          </div>
+          <KeyForm keys={keys} />
+          <div className="preset-pills" aria-label="快捷渠道预设">
+            {CHANNEL_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="outline"
+                onClick={() => updateAi({ apiUrl: p.apiUrl, model: p.model })}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
           <label className="field">
-            学习备忘
-            <textarea
-              value={data.memory}
-              maxLength={800}
-              placeholder="例如，我常把栈和队列的操作顺序弄混。"
-              onChange={(e) => update({ memory: e.target.value })}
+            接口地址（API URL）
+            <input
+              type="url"
+              value={ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl}
+              placeholder="https://api.deepseek.com/chat/completions 或 /v1"
+              onChange={(e) => updateAi({ apiUrl: e.target.value })}
             />
           </label>
-        )}
-        {data.memory && (
-          <button className="link" onClick={() => update({ memory: '' })}>
-            清空备忘
-          </button>
-        )}
-      </section>
+          <label className="field">
+            模型名称（Model）
+            <input
+              type="text"
+              value={ai.model ?? DEFAULT_AI_CONFIG.model}
+              placeholder="例如 deepseek-flash、gpt-4o-mini"
+              onChange={(e) => updateAi({ model: e.target.value })}
+            />
+          </label>
+          <div className="ai-param-grid">
+            <label className="field">
+              温度 (0~2)
+              <input
+                type="number"
+                min={0}
+                max={2}
+                step={0.1}
+                placeholder="默认"
+                value={ai.temperature ?? ''}
+                onChange={(e) => updateAi({ temperature: parseNum(e.target.value) })}
+              />
+            </label>
+            <label className="field">
+              重复惩罚 (-2~2)
+              <input
+                type="number"
+                min={-2}
+                max={2}
+                step={0.1}
+                placeholder="默认"
+                value={ai.frequencyPenalty ?? ''}
+                onChange={(e) => updateAi({ frequencyPenalty: parseNum(e.target.value) })}
+              />
+            </label>
+            <label className="field">
+              话题惩罚 (-2~2)
+              <input
+                type="number"
+                min={-2}
+                max={2}
+                step={0.1}
+                placeholder="默认"
+                value={ai.presencePenalty ?? ''}
+                onChange={(e) => updateAi({ presencePenalty: parseNum(e.target.value) })}
+              />
+            </label>
+          </div>
+          <p className="muted">
+            <ShieldCheck size={17} /> 练习记录保存在本机，不做云同步。留空参数将使用所选模型的默认值。
+          </p>
+        </section>
+        <section className="card stack">
+          <h3>
+            <Sparkles />
+            AI 人设提示词与备忘
+          </h3>
+          <div className="preset-pills" aria-label="人设快捷模板">
+            {PERSONA_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className="outline"
+                onClick={() => updateAi({ systemPrompt: p.prompt })}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            人设提示词（System Prompt）
+            <textarea
+              maxLength={1500}
+              rows={4}
+              placeholder="例如：你是一位傲娇但耐心的指导老师，讲解清晰并偶尔吐槽我的粗心。"
+              value={ai.systemPrompt || ''}
+              onChange={(e) => updateAi({ systemPrompt: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            讲解偏好
+            <textarea
+              maxLength={500}
+              rows={2}
+              value={data.persona}
+              onChange={(e) => update({ persona: e.target.value })}
+            />
+          </label>
+          <label className="row check-row">
+            <input
+              type="checkbox"
+              checked={data.remember}
+              onChange={(e) => update({ remember: e.target.checked })}
+            />
+            问 AI 时附上我的学习备忘
+          </label>
+          {data.remember && (
+            <label className="field">
+              学习备忘
+              <textarea
+                value={data.memory}
+                maxLength={800}
+                placeholder="例如，我常把栈和队列的操作顺序弄混。"
+                onChange={(e) => update({ memory: e.target.value })}
+              />
+            </label>
+          )}
+          {data.memory && (
+            <button className="link" onClick={() => update({ memory: '' })}>
+              清空备忘
+            </button>
+          )}
+        </section>
       </div>
     </div>
   )
