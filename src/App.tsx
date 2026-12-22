@@ -61,7 +61,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
   const [tasks, setTasks] = useState<BackgroundTask[]>([])
-  const [reviewData, setReviewData] = useState<{ taskId: string; bank: Bank; notice: string } | null>(null)
+  const [reviewData, setReviewData] = useState<{
+    taskId: string
+    bank: Bank
+    notice: string
+    missedFiles: string[]
+    retriedFiles: string[]
+  } | null>(null)
   const taskManager = useRef<ReturnType<typeof createTaskManager> | null>(null)
   if (!taskManager.current) taskManager.current = createTaskManager(setTasks)
   const [error, setError] = useState('')
@@ -175,7 +181,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function openTaskReview(task: BackgroundTask) {
     try {
       const { bank: built, notice } = buildBankFromTask(task)
-      setReviewData({ taskId: task.id, bank: built, notice })
+      setReviewData({
+        taskId: task.id,
+        bank: built,
+        notice,
+        missedFiles: task.missedFiles,
+        retriedFiles: task.retriedFiles,
+      })
       setModal(null)
       setView('核对题目')
       window.scrollTo(0, 0)
@@ -478,6 +490,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <ReviewView
             initial={reviewData.bank}
             notice={reviewData.notice}
+            missedFiles={reviewData.missedFiles}
+            retriedFiles={reviewData.retriedFiles}
             backLabel="返回练习"
             onBack={() => navigate('练习')}
             onSave={(b) => saveBank(b, reviewData.taskId)}

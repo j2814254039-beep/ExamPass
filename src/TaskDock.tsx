@@ -31,11 +31,14 @@ export function TaskDock({
   const [expanded, setExpanded] = useState(true)
   if (!tasks.length) return null
 
-  const runningCount = tasks.filter((t) => t.status === 'running' || t.status === 'organizing').length
+  const runningCount = tasks.filter(
+    (t) => t.status === 'running' || t.status === 'retrying' || t.status === 'organizing',
+  ).length
   const primary = tasks[0]
   const primaryDone = primary.states.filter((s) => s.status === 'done').length
   const primaryActive = primary.states.filter((s) => s.status === 'running').length
-  const primaryWorking = primary.status === 'running' || primary.status === 'organizing'
+  const primaryWorking =
+    primary.status === 'running' || primary.status === 'retrying' || primary.status === 'organizing'
 
   return (
     <aside className="task-dock" aria-label="后台出题任务状态">
@@ -50,15 +53,17 @@ export function TaskDock({
           )}
           <div className="dock-title">
             <strong>
-              {primary.status === 'organizing'
-                ? '正在全局整理章节与知识点…'
-                : runningCount > 0
-                  ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
-                  : primary.status === 'done'
-                    ? `已完成 · ${primary.questionCount} 道题`
-                    : primary.status === 'partial'
-                      ? `部分完成 · ${primary.questionCount} 道题`
-                      : '后台任务未完成'}
+              {primary.status === 'retrying'
+                ? `正在补提未出题文件（${primary.retriedFiles.length} 份）…`
+                : primary.status === 'organizing'
+                  ? '正在全局整理章节与知识点…'
+                  : runningCount > 0
+                    ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
+                    : primary.status === 'done'
+                      ? `已完成 · ${primary.questionCount} 道题`
+                      : primary.status === 'partial'
+                        ? `已完成 · ${primary.questionCount} 道题`
+                        : '后台任务未提取到内容'}
             </strong>
             <small>
               {primaryWorking
@@ -82,7 +87,8 @@ export function TaskDock({
             const done = task.states.filter((s) => s.status === 'done').length
             const active = task.states.filter((s) => s.status === 'running').length
             const failed = task.states.filter((s) => s.status === 'error').length
-            const working = task.status === 'running' || task.status === 'organizing'
+            const working =
+              task.status === 'running' || task.status === 'retrying' || task.status === 'organizing'
             const canSave = !working && task.questionCount > 0
             return (
               <div key={task.id} className="dock-task stack">
@@ -90,15 +96,15 @@ export function TaskDock({
                   <div className="dock-task-name">
                     <strong>{task.name}</strong>
                     <small>
-                      {task.status === 'organizing'
-                        ? `题目已提取（${task.questionCount} 题），正在统一归类章节…`
-                        : task.status === 'running'
-                          ? `已完成 ${done}/${task.jobs.length}${active ? ` · ${active} 个并行请求中` : ''}`
-                          : task.status === 'done'
-                            ? `全部完成 · 共 ${task.questionCount} 题${task.sections ? '（已自动归纳章节）' : ''}`
-                            : task.status === 'partial'
-                              ? `完成 ${done}/${task.jobs.length} · 已得 ${task.questionCount} 题`
-                              : task.error || '任务未完成'}
+                      {task.status === 'retrying'
+                        ? `对 ${task.retriedFiles.length} 份首轮未出题文件进行第二轮 AI 补提…`
+                        : task.status === 'organizing'
+                          ? `题目已提取（${task.questionCount} 题），正在统一归类章节…`
+                          : task.status === 'running'
+                            ? `已完成 ${done}/${task.jobs.length}${active ? ` · ${active} 个并行请求中` : ''}`
+                            : task.questionCount > 0
+                              ? `共提取 ${task.questionCount} 题${task.sections ? ' · 已自动归类章节' : ''}`
+                              : '未提取到可练习的题目'}
                     </small>
                   </div>
                   {!working && (
@@ -126,17 +132,18 @@ export function TaskDock({
                             <span>{job.label}</span>
                             <span
                               className={
-                                s?.status === 'done'
+                                s?.status === 'done' && s.result.questions.length > 0
                                   ? 'good'
-                                  : s?.status === 'error'
-                                    ? 'bad'
-                                    : 'muted'
+                                  : 'muted'
                               }
                             >
-                              {s?.status === 'running' && '并发处理中…'}
+                              {s?.status === 'running' && '处理中…'}
                               {s?.status === 'pending' && '排队中'}
-                              {s?.status === 'done' && `${s.result.questions.length} 题`}
-                              {s?.status === 'error' && s.error}
+                              {s?.status === 'done' &&
+                                (s.result.questions.length > 0
+                                  ? `${s.result.questions.length} 题`
+                                  : '未提取到内容')}
+                              {s?.status === 'error' && '待重试'}
                             </span>
                           </div>
                         )
@@ -145,19 +152,23 @@ export function TaskDock({
                   </details>
                 )}
 
-                {task.error && !working && <p role="alert">{task.error}</p>}
+                {!working && task.missedFiles.length > 0 && (
+                  <p className="soft-note">
+                    未提取到内容（{task.missedFiles.length} 份）：{task.missedFiles.join('、')}
+                  </p>
+                )}
 
                 <div className="row dock-actions">
-                  {task.status === 'running' && (
+                  {(task.status === 'running' || task.status === 'retrying') && (
                     <button type="button" className="outline" onClick={() => onStop(task.id)}>
                       <Square size={14} />
                       停止剩余
                     </button>
                   )}
-                  {!working && (failed > 0 || done < task.jobs.length) && (
+                  {!working && (failed > 0 || task.missedFiles.length > 0 || done < task.jobs.length) && (
                     <button type="button" className="outline" onClick={() => onRetry(task.id)}>
                       <RotateCcw size={15} />
-                      重试未完成
+                      再进一轮 AI
                     </button>
                   )}
                   {canSave && (

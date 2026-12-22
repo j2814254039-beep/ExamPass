@@ -58,12 +58,16 @@ function docChars(doc: SourceDoc) {
 export function ReviewView({
   initial,
   notice,
+  missedFiles = [],
+  retriedFiles = [],
   backLabel = '返回修改',
   onBack,
   onSave,
 }: {
   initial: Bank
   notice: string
+  missedFiles?: string[]
+  retriedFiles?: string[]
   backLabel?: string
   onBack: () => void
   onSave: (b: Bank) => void
@@ -118,13 +122,30 @@ export function ReviewView({
             onChange={(e) => setPreview({ ...preview, name: e.target.value })}
           />
         </label>
+        {retriedFiles.length > 0 && (
+          <p className="info-banner">
+            已对首轮未出题的 {retriedFiles.length} 份文件补充了一轮 AI 处理：{retriedFiles.join('、')}
+          </p>
+        )}
+        {missedFiles.length > 0 && (
+          <p className="soft-note">
+            以下 {missedFiles.length} 份文件仍未提取到内容：{missedFiles.join('、')}
+          </p>
+        )}
         {notice && <p className="muted">{notice}</p>}
-        {preview.review.map((r, i) => (
-          <div key={i} className="warning">
-            {r.refs.length ? r.refs.join('、') + ' · ' : ''}
-            {r.reason}
-          </div>
-        ))}
+        {preview.review.length > 0 && (
+          <details className="review-summary">
+            <summary>查看 {preview.review.length} 条核对细节（默认收起）</summary>
+            <div className="stack">
+              {preview.review.map((r, i) => (
+                <div key={i} className="soft-note">
+                  {r.refs.length ? r.refs.join('、') + ' · ' : ''}
+                  {r.reason}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
 
       <div className="card stack">
@@ -219,6 +240,7 @@ export function ImportView({
   const contentChars = contentPages.reduce((s, p) => s + p.text.length, 0)
   const templateChars = templatePages.reduce((s, p) => s + p.text.length, 0)
   const validDocs = docs.filter((d) => !d.error)
+  const failedDocs = docs.filter((d) => !!d.error)
   const sourceFiles = new Set(contentPages.map((p) => p.file).filter(Boolean)).size
   const isStyle = mode === 'style'
   const templateOnly = isStyle && contentPages.length === 0
@@ -487,10 +509,38 @@ export function ImportView({
               </div>
             </div>
 
-            {docs.length > 0 && (
+            {failedDocs.length > 0 && (
+              <div className="soft-note stack">
+                <div className="between">
+                  <span>
+                    以下 {failedDocs.length} 份文件未读取到文字：
+                    <b>{failedDocs.map((d) => d.path.split('/').pop()).join('、')}</b>
+                  </span>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => setDocs((prev) => prev.filter((d) => !d.error))}
+                  >
+                    清除
+                  </button>
+                </div>
+                <details>
+                  <summary>查看原因</summary>
+                  <div className="stack">
+                    {failedDocs.map((doc) => (
+                      <small key={doc.path}>
+                        {doc.path}：{doc.error}
+                      </small>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            )}
+
+            {validDocs.length > 0 && (
               <div className="doc-list stack">
                 <div className="between">
-                  <small>已导入资料（{docs.length}）</small>
+                  <small>已导入资料（{validDocs.length}）</small>
                   <button
                     type="button"
                     className="link"
@@ -502,19 +552,17 @@ export function ImportView({
                     清空文件
                   </button>
                 </div>
-                {docs.map((doc) => {
+                {validDocs.map((doc) => {
                   const selectedInDoc = doc.pages.filter(
                     (p) => p.text && !skip.has(`${doc.path}::${p.id}`),
                   ).length
                   return (
-                    <div key={doc.path} className={doc.error ? 'doc-item bad-item' : 'doc-item'}>
+                    <div key={doc.path} className="doc-item">
                       <div className="between">
                         <div className="doc-meta">
                           <strong>{doc.path}</strong>
                           <small>
-                            {doc.error
-                              ? doc.error
-                              : `已选 ${selectedInDoc} / ${doc.pages.length} 页 · ${docChars(doc).toLocaleString()} 字`}
+                            已选 {selectedInDoc} / {doc.pages.length} 页 · {docChars(doc).toLocaleString()} 字
                           </small>
                         </div>
                         <button
@@ -526,7 +574,7 @@ export function ImportView({
                           <Trash2 />
                         </button>
                       </div>
-                      {!doc.error && doc.pages.length > 0 && (
+                      {doc.pages.length > 0 && (
                         <details>
                           <summary>核对并选择范围（{selectedInDoc} / {doc.pages.length} 页）</summary>
                           <div className="stack">

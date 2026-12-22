@@ -93,3 +93,53 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
     ['统一章节一 · 栈', '统一章节二 · 队列'],
   )
 })
+
+test('zero-question files in round 1 automatically enter a second AI pass instead of being dropped', async () => {
+  const sample = example()
+  const p1 = sample.pages.find((p) => sample.questions[0].source.refs.includes(p.id))
+  const p2 = sample.pages.find((p) => sample.questions[2].source.refs.includes(p.id))
+  const q1 = {
+    ...sample.questions[0],
+    source: { kind: 'original', refs: ['P1'] },
+    answer: { ...sample.questions[0].answer, refs: ['P1'] },
+    explanation: { ...sample.questions[0].explanation, refs: ['P1'] },
+  }
+  const q2Derived = {
+    ...sample.questions[2],
+    source: { kind: 'derived', refs: ['P2'] },
+    answer: { ...sample.questions[2].answer, refs: ['P2'] },
+    explanation: { ...sample.questions[2].explanation, refs: ['P2'] },
+  }
+  const jobs = [
+    { pages: [{ ...p1, id: 'P1', file: '有原题.docx' }], label: '有原题.docx', templates: [], templateOnly: false },
+    { pages: [{ ...p2, id: 'P2', file: '纯讲义.docx' }], label: '纯讲义.docx', templates: [], templateOnly: false },
+  ]
+  const plan = { mode: 'original', strategy: 'separate', split: true, count: 5, notes: '', templates: [] }
+
+  const calls = []
+  let latest = []
+  const manager = createTaskManager(
+    (tasks) => {
+      latest = tasks
+    },
+    async (job, mode) => {
+      calls.push({ label: job.label, mode })
+      if (job.label === '有原题.docx') return { questions: [q1], review: [], notice: '' }
+      // Round 1 in original mode finds 0 originals; round 2 switches to extend and produces a derived question.
+      if (mode === 'original') return { questions: [], review: [], notice: '' }
+      return { questions: [q2Derived], review: [], notice: '' }
+    },
+    2,
+    null,
+  )
+
+  manager.enqueue({ name: '二次补提测试', file: '2 份资料', plan, jobs })
+  await new Promise((r) => setTimeout(r, 80))
+  assert.equal(latest[0].status, 'done')
+  assert.deepEqual(latest[0].retriedFiles, ['纯讲义.docx'])
+  assert.deepEqual(latest[0].missedFiles, [])
+  assert.equal(latest[0].questionCount, 2)
+  assert.ok(calls.some((c) => c.label === '纯讲义.docx' && c.mode === 'extend'))
+  const { bank } = buildBankFromTask(latest[0])
+  assert.equal(bank.questions.length, 2)
+})

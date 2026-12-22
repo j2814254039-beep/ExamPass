@@ -1714,6 +1714,23 @@ summary {
   background: var(--wash);
   color: #1945ad;
 }
+.soft-note {
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: #f5f7fb;
+  border: 1px solid var(--line);
+  color: #465874;
+  overflow-wrap: anywhere;
+}
+.soft-note .link {
+  min-height: 28px;
+  font-size: 13px;
+}
+.review-summary {
+  padding-top: 2px;
+}
 .good-blue {
   color: var(--blue);
 }

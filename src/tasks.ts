@@ -10,7 +10,7 @@ export type JobState =
   | { status: 'done'; result: Result }
   | { status: 'error'; error: string }
 
-export type TaskStatus = 'running' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
+export type TaskStatus = 'running' | 'retrying' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
 
 export type BackgroundTask = {
   id: string
@@ -24,6 +24,8 @@ export type BackgroundTask = {
   error: string
   questionCount: number
   sections?: string[]
+  retriedFiles: string[]
+  missedFiles: string[]
   createdAt: number
 }
 
@@ -52,20 +54,30 @@ export async function runConcurrent(
   await Promise.all(coroutines)
 }
 
-export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: string } {
+function combineTaskResults(task: Pick<BackgroundTask, 'jobs' | 'states' | 'plan' | 'retriedFiles'>) {
   const results = new Map<number, Result>()
+  let total = 0
   task.states.forEach((s, i) => {
-    if (s.status === 'done') results.set(i, s.result)
+    if (s.status === 'done') {
+      results.set(i, s.result)
+      total += s.result.questions.length
+    }
   })
-  const combined = combine(task.jobs, results, task.plan)
+  const effectivePlan: Plan =
+    task.retriedFiles.length > 0 && task.plan.mode === 'original'
+      ? { ...task.plan, mode: 'extend', count: Math.max(task.plan.count, total) }
+      : task.plan
+  return combine(task.jobs, results, effectivePlan)
+}
+
+export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: string } {
+  const combined = combineTaskResults(task)
   if (!combined.questions.length) {
-    const reasons = [
-      combined.notice,
-      ...combined.review.slice(0, 4).map((r) => r.refs.join('、') + ' ' + r.reason),
-    ]
-      .filter(Boolean)
-      .join(' ')
-    throw Error(reasons || '没有生成可练习的题目。请检查资料内容、模板或放宽要求后重试。')
+    throw Error(
+      task.missedFiles.length
+        ? `以下文件未提取到内容：${task.missedFiles.join('、')}`
+        : '没有生成可练习的题目。请检查资料内容、模板或放宽要求后重试。',
+    )
   }
   const questions =
     task.sections && task.sections.length === combined.questions.length
@@ -91,6 +103,7 @@ export function createTaskManager(
   runner: JobRunner = processJob,
   concurrency = DEFAULT_CONCURRENCY,
   organizer: SectionOrganizer | null = organizeSections,
+  autoSecondPass = true,
 ) {
   let tasks: BackgroundTask[] = []
   const stops = new Map<string, boolean>()
@@ -102,7 +115,7 @@ export function createTaskManager(
     emit()
   }
 
-  async function execute(id: string, targetIndices: number[]) {
+  async function execute(id: string, targetIndices: number[], allowSecondPass = autoSecondPass) {
     const current = tasks.find((t) => t.id === id)
     if (!current) return
     stops.set(id, false)
@@ -112,37 +125,70 @@ export function createTaskManager(
         ? Math.max(1, Math.ceil(plan.count / jobs.length))
         : plan.count
 
-    await runConcurrent(
-      targetIndices,
-      concurrency,
-      () => !!stops.get(id),
-      async (i) => {
-        updateTask(id, (t) => {
-          const states = [...t.states]
-          states[i] = { status: 'running' }
-          return { ...t, states, status: 'running', error: '' }
-        })
-        try {
-          const result = await runner(jobs[i], plan.mode, perJobCount, plan.notes)
+    async function runBatch(
+      indices: number[],
+      mode: Mode,
+      count: number,
+      notes: string,
+      statusWhileRunning: 'running' | 'retrying',
+    ) {
+      await runConcurrent(
+        indices,
+        concurrency,
+        () => !!stops.get(id),
+        async (i) => {
           updateTask(id, (t) => {
             const states = [...t.states]
-            states[i] = { status: 'done', result }
-            const questionCount = states.reduce(
-              (sum, s) => sum + (s.status === 'done' ? s.result.questions.length : 0),
-              0,
-            )
-            return { ...t, states, questionCount }
+            states[i] = { status: 'running' }
+            return { ...t, states, status: statusWhileRunning, error: '' }
           })
-        } catch (e) {
-          const err = e instanceof Error ? e.message : '请求失败，请重试。'
-          updateTask(id, (t) => {
-            const states = [...t.states]
-            states[i] = { status: 'error', error: err }
-            return { ...t, states }
-          })
-        }
-      },
-    )
+          try {
+            const result = await runner(jobs[i], mode, count, notes)
+            updateTask(id, (t) => {
+              const states = [...t.states]
+              states[i] = { status: 'done', result }
+              const questionCount = states.reduce(
+                (sum, s) => sum + (s.status === 'done' ? s.result.questions.length : 0),
+                0,
+              )
+              return { ...t, states, questionCount }
+            })
+          } catch (e) {
+            const err = e instanceof Error ? e.message : '请求失败，请重试。'
+            updateTask(id, (t) => {
+              const states = [...t.states]
+              states[i] = { status: 'error', error: err }
+              return { ...t, states }
+            })
+          }
+        },
+      )
+    }
+
+    await runBatch(targetIndices, plan.mode, perJobCount, plan.notes, 'running')
+
+    // Second pass: do not drop files that yielded 0 questions in round 1; give them one focused AI pass.
+    const afterRound1 = tasks.find((t) => t.id === id)
+    let retriedFiles: string[] = afterRound1?.retriedFiles || []
+    if (allowSecondPass && afterRound1 && !stops.get(id)) {
+      const zeroIndices = targetIndices.filter((i) => {
+        const s = afterRound1.states[i]
+        return s?.status === 'done' && s.result.questions.length === 0
+      })
+      if (zeroIndices.length > 0) {
+        retriedFiles = Array.from(new Set([...retriedFiles, ...zeroIndices.map((i) => jobs[i].label)]))
+        updateTask(id, (t) => ({ ...t, status: 'retrying', retriedFiles }))
+        const fallbackMode: Mode = plan.mode === 'original' ? 'extend' : plan.mode
+        const fallbackCount = plan.mode === 'original' ? 5 : Math.max(3, perJobCount)
+        const fallbackNotes = [
+          plan.notes,
+          '上一轮未从本文件提取到题目。请优先仔细查找遗漏原题；若本文件仅为知识点讲义，请严格依据本文件核心概念生成 3～5 道标记为 derived 的练习题，不要返回空列表。',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        await runBatch(zeroIndices, fallbackMode, fallbackCount, fallbackNotes, 'retrying')
+      }
+    }
 
     updateTask(id, (t) => {
       const done = t.states.filter((s) => s.status === 'done').length
@@ -152,29 +198,34 @@ export function createTaskManager(
       t.states.forEach((s, i) => {
         if (s.status === 'done') results.set(i, s.result)
       })
+      const missedFiles = t.jobs
+        .map((job, i) => {
+          const s = t.states[i]
+          if (s?.status === 'error') return job.label
+          if (s?.status === 'done' && s.result.questions.length === 0) return job.label
+          return ''
+        })
+        .filter(Boolean)
       let questionCount = 0
       let notice = ''
       let error = ''
       if (done > 0) {
         try {
-          const combined = combine(t.jobs, results, t.plan)
+          const combined = combineTaskResults({ jobs: t.jobs, states: t.states, plan: t.plan, retriedFiles })
           questionCount = combined.questions.length
           notice = combined.notice
           if (done === t.jobs.length && questionCount === 0) {
-            error =
-              [
-                combined.notice,
-                ...combined.review.slice(0, 4).map((r) => r.refs.join('、') + ' ' + r.reason),
-              ]
-                .filter(Boolean)
-                .join(' ') || '没有生成可练习的题目，请检查资料或调整出题设置。'
+            error = missedFiles.length
+              ? `以下文件未提取到内容：${missedFiles.join('、')}`
+              : '未提取到可练习的题目，请检查资料内容或调整出题设置。'
           }
         } catch (e) {
           error = e instanceof Error ? e.message : '合并结果失败。'
         }
       } else if (failed > 0) {
-        const first = t.states.find((s) => s.status === 'error')
-        error = first && first.status === 'error' ? first.error : '任务执行失败。'
+        error = missedFiles.length
+          ? `以下文件处理未完成：${missedFiles.join('、')}`
+          : '任务执行失败，请重试。'
       } else if (stopped) {
         error = '已停止任务。'
       }
@@ -186,7 +237,7 @@ export function createTaskManager(
             : stopped
               ? 'stopped'
               : 'error'
-      return { ...t, status, questionCount, notice, error, sections: undefined }
+      return { ...t, status, questionCount, notice, error, sections: undefined, retriedFiles, missedFiles }
     })
 
     // Reduce phase: when multiple batches finished with >= 2 questions, run one lightweight global section pass.
@@ -202,11 +253,7 @@ export function createTaskManager(
       const finalStatus = latest.status
       updateTask(id, (t) => ({ ...t, status: 'organizing' }))
       try {
-        const results = new Map<number, Result>()
-        latest.states.forEach((s, i) => {
-          if (s.status === 'done') results.set(i, s.result)
-        })
-        const combined = combine(latest.jobs, results, latest.plan)
+        const combined = combineTaskResults(latest)
         const sections = await organizer(combined.questions, combined.pages, latest.name)
         updateTask(id, (t) => ({ ...t, status: finalStatus, sections }))
       } catch {
@@ -230,6 +277,8 @@ export function createTaskManager(
         notice: '',
         error: '',
         questionCount: 0,
+        retriedFiles: [],
+        missedFiles: [],
         createdAt: Date.now(),
       }
       tasks = [task, ...tasks]
@@ -247,7 +296,7 @@ export function createTaskManager(
       const task = tasks.find((t) => t.id === id)
       if (!task || task.status === 'running') return
       const pending = task.states
-        .map((s, i) => (s.status !== 'done' ? i : -1))
+        .map((s, i) => (s.status !== 'done' || s.result.questions.length === 0 ? i : -1))
         .filter((i) => i >= 0)
       if (!pending.length) return
       updateTask(id, (t) => ({
