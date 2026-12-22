@@ -563,12 +563,9 @@ export function BankManageView({
                     <div className="row record-actions">
                       <button
                         className="solid"
-                        onClick={() => {
-                          onUpdateBank((b) => ({
-                            entries: { ...b.entries, [i]: { ...e, result: undefined, draft: [] } },
-                          }))
-                          onPractice({ bankId: bank.id, onlyWrong: true, label: '本库错题专项' }, i)
-                        }}
+                        onClick={() =>
+                          onPractice({ bankId: bank.id, onlyWrong: true, label: '本库错题专项' }, i, true)
+                        }
                       >
                         重新练习
                       </button>

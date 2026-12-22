@@ -60,3 +60,16 @@ test('combine keeps unique references and one overall target', () => {
   assert.equal(result.questions.length, 1)
   assert.equal(result.pages.length, 2)
 })
+test('module context is passed without extensions and questions inherit section fallback', () => {
+  const multi = [
+    { file: '数据结构/第一章_栈.docx', id: 'P1', label: '1', text: 'stack LIFO' },
+    { file: '数据结构/第二章_队列.docx', id: 'P2', label: '1', text: 'queue FIFO' },
+  ]
+  const [job] = prepare(multi, plan)
+  const { input } = instruction(job, 'original', 5, '')
+  assert.ok(input.includes('模块：数据结构 · 第一章_栈'))
+  assert.ok(input.includes('模块：数据结构 · 第二章_队列'))
+  assert.ok(!input.includes('.docx'))
+  const out = checkBatch(batch({ ...derived('P2', '队列特性'), section: undefined }), job, 'extend', 5)
+  assert.equal(out.questions[0].section, '数据结构 · 第二章_队列')
+})

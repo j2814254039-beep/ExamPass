@@ -59,7 +59,7 @@ try {
   assert.match(await main.innerText(), /第 32 页/)
   await click('返回当前题')
 
-  // Bookmark -> full-page Saved view -> reload persistence -> Wrong book retry
+  // Bookmark -> full-page Saved view -> reload persistence -> Per-bank Wrong book in Bank Management
   await click('收藏本题')
   await click('收藏')
   assert.equal(await page.locator('dialog').count(), 0)
@@ -67,12 +67,15 @@ try {
   await click('返回练习')
   await page.reload()
   await page.getByText('回答错误').waitFor()
-  await click('错题本')
+  await click('题库')
   assert.equal(await page.locator('dialog').count(), 0)
+  await page.getByRole('button', { name: /错题本 \(1\)/ }).click()
+  await main.getByText(/栈顶元素是多少/).waitFor()
   await click('重新练习')
   await page.locator('.options button').nth(1).click()
   await click('提交答案')
   await page.getByText('回答正确').waitFor()
+  await click('退出专项，查看全部')
   await click('下一题')
   await click('答题卡')
   await click('第 6 题 未答')
@@ -82,6 +85,16 @@ try {
   assert.equal(await page.getByLabel('你的答案').inputValue(), '后进先出，先进先出')
   await click('自行核对')
   await click('回答正确')
+
+  // Bank Management: chapter grouping, type stats and scoped practice
+  await click('题库')
+  await click('管理题库')
+  await main.getByRole('heading', { name: '队列与典型应用' }).waitFor()
+  await page.getByRole('tab', { name: /题型与结构/ }).click()
+  await main.getByText('题型分布管理').waitFor()
+  await page.getByRole('button', { name: '专练该题型' }).first().click()
+  await page.locator('.scope-banner').waitFor()
+  await click('退出专项，查看全部')
 
   // Inline AI tutor is directly accessible on the practice page
   await click('问 AI')
