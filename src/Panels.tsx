@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck } from 'lucide-react'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen } from 'lucide-react'
 import { citations } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
 import { saveKey, ask, native } from './ai.ts'
@@ -110,56 +110,82 @@ export function Settings({
   update: (patch: Partial<Data>) => void
 }) {
   return (
-    <>
-      <KeyForm keys={keys} />
-      <label>
-        讲解偏好
-        <textarea
-          maxLength={500}
-          value={data.persona}
-          onChange={(e) => update({ persona: e.target.value })}
-        />
-      </label>
-      <label className="row">
-        <input
-          type="checkbox"
-          checked={data.remember}
-          onChange={(e) => update({ remember: e.target.checked })}
-        />
-        问 AI 时附上我的学习备忘
-      </label>
-      {data.remember && (
-        <label>
-          学习备忘
+    <div className="settings-grid">
+      <section className="card stack">
+        <h3>
+          <KeyRound />
+          模型与密钥
+        </h3>
+        <KeyForm keys={keys} />
+        <p className="muted">
+          <ShieldCheck size={17} /> 练习记录自动保存在本机。使用 AI 时，当前任务必要的资料和作答会发送到
+          DeepSeek。手机与电脑两端不做云同步。
+        </p>
+      </section>
+      <section className="card stack">
+        <h3>
+          <Sparkles />
+          AI 讲解偏好与学习备忘
+        </h3>
+        <label className="field">
+          讲解偏好
           <textarea
-            value={data.memory}
-            maxLength={800}
-            placeholder="例如，我常把栈和队列的操作顺序弄混。"
-            onChange={(e) => update({ memory: e.target.value })}
+            maxLength={500}
+            value={data.persona}
+            onChange={(e) => update({ persona: e.target.value })}
           />
         </label>
-      )}
-      {data.memory && (
-        <button className="link" onClick={() => update({ memory: '' })}>
-          清空备忘
-        </button>
-      )}
-      <p className="muted">
-        <ShieldCheck size={17} /> 练习记录自动保存在本机。使用 AI 时，当前任务必要的资料和作答会发送到
-        DeepSeek。两端不做同步。
-      </p>
-    </>
+        <label className="row check-row">
+          <input
+            type="checkbox"
+            checked={data.remember}
+            onChange={(e) => update({ remember: e.target.checked })}
+          />
+          问 AI 时附上我的学习备忘
+        </label>
+        {data.remember && (
+          <label className="field">
+            学习备忘
+            <textarea
+              value={data.memory}
+              maxLength={800}
+              placeholder="例如，我常把栈和队列的操作顺序弄混。"
+              onChange={(e) => update({ memory: e.target.value })}
+            />
+          </label>
+        )}
+        {data.memory && (
+          <button className="link" onClick={() => update({ memory: '' })}>
+            清空备忘
+          </button>
+        )}
+      </section>
+    </div>
   )
 }
 
-export function Sources({ bank, q, answered }: { bank: Bank; q: Question; answered: boolean }) {
+export function Sources({
+  bank,
+  q,
+  answered,
+  showAll = false,
+}: {
+  bank: Bank
+  q: Question
+  answered: boolean
+  showAll?: boolean
+}) {
   const pages = citations(q, bank.pages, answered)
+  const citedIds = new Set(pages.map((p) => p.id))
   return (
-    <>
-      <h3>
-        <FileText />
-        {pages[0]?.file?.split('/').pop() || bank.file}
-      </h3>
+    <div className="stack">
+      <div className="between">
+        <h3>
+          <FileText />
+          {pages[0]?.file?.split('/').pop() || bank.file}
+        </h3>
+        <span className="muted">共引用 {pages.length} 处片段</span>
+      </div>
       {pages.map((p) => (
         <div className="extract" key={p.id}>
           <strong>
@@ -172,7 +198,26 @@ export function Sources({ bank, q, answered }: { bank: Bank; q: Question; answer
       <small>
         {bank.id === 'sample' ? '内置教学示例，课件片段为演示内容。' : '内容来自导入时保存在本机的文字片段。'}
       </small>
-    </>
+      {showAll && bank.pages.length > pages.length && (
+        <details className="all-pages">
+          <summary>
+            <BookOpen size={16} /> 查看本题库全部已保存页面（{bank.pages.length} 页）
+          </summary>
+          <div className="stack">
+            {bank.pages.map((p) => (
+              <div className={citedIds.has(p.id) ? 'extract cited' : 'extract'} key={p.id}>
+                <strong>
+                  {p.file && p.file + ' · '}
+                  {p.label}
+                  {citedIds.has(p.id) && ' · 本题引用'}
+                </strong>
+                <p>{p.text}</p>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
   )
 }
 
@@ -183,6 +228,7 @@ export function Tutor({
   data,
   change,
   keys,
+  inputRef,
 }: {
   bank: Bank
   q: Question
@@ -190,6 +236,7 @@ export function Tutor({
   data: Data
   change: (patch: Partial<Entry>) => void
   keys: KeyProps
+  inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -197,17 +244,21 @@ export function Tutor({
   const log = useRef<HTMLDivElement>(null)
   const messages = entry.messages || []
   useEffect(() => {
+    setError('')
+  }, [bank.id, q.stem])
+  useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [messages, busy])
-  async function send() {
-    if (!input.trim() || busy) return
-    const pending: DialogMessage[] = [...messages, { role: 'user', content: input.trim() }]
+  }, [messages.length, busy])
+  async function send(override?: string) {
+    const text = (override ?? input).trim()
+    if (!text || busy) return
+    const pending: DialogMessage[] = [...messages, { role: 'user', content: text }]
     setBusy(true)
     setError('')
     try {
       const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [])
       change({ messages: [...pending, { role: 'assistant', content }] })
-      setInput('')
+      if (!override) setInput('')
     } catch (e) {
       setError(message(e))
     } finally {
@@ -215,36 +266,84 @@ export function Tutor({
     }
   }
   return (
-    <>
-      <p className="extract">{q.stem}</p>
-      {!keys.ready && <KeyForm keys={keys} />}
-      <div className="messages" ref={log} aria-live="polite">
-        {messages.map((m, i) => (
-          <p key={i} className={m.role}>
-            {m.content}
-          </p>
-        ))}
-        {busy && <p>DeepSeek 正在思考…</p>}
+    <section className="paper tutor-card" aria-label="本题 AI 追问">
+      <div className="between tutor-head">
+        <div className="row">
+          <h3>
+            <Sparkles size={19} />
+            本题 AI 追问
+          </h3>
+          {messages.length > 0 && <span className="badge">{messages.length} 条记录</span>}
+        </div>
+        <div className="row">
+          <small>{entry.result ? '已交卷，可深入追问易错步骤' : '提交前仅提示思路，不给最终答案'}</small>
+          {!!messages.length && (
+            <button disabled={busy} className="link" onClick={() => change({ messages: [] })}>
+              清空对话
+            </button>
+          )}
+        </div>
       </div>
-      {!messages.length && (
-        <button
-          className="outline"
-          onClick={() => setInput(entry.result ? '我的思路哪里可以改进？' : '给我一点提示，先不要说答案。')}
-        >
-          {entry.result ? '分析我的思路' : '给我一点提示'}
-        </button>
+
+      {!keys.ready && <KeyForm keys={keys} />}
+
+      {messages.length > 0 || busy ? (
+        <div className="messages inline-messages" ref={log} aria-live="polite">
+          {messages.map((m, i) => (
+            <div key={i} className={`msg ${m.role}`}>
+              <small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>
+              <p>{m.content}</p>
+            </div>
+          ))}
+          {busy && (
+            <div className="msg assistant">
+              <small>AI 老师</small>
+              <p>DeepSeek 正在思考…</p>
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="muted tutor-empty">
+          针对本题的提问与 AI 解答会直接保存在这里，随时回看。
+        </p>
       )}
+
+      {!messages.length && (
+        <div className="row tutor-chips">
+          <button
+            type="button"
+            className="outline"
+            onClick={() =>
+              setInput(entry.result ? '我的思路哪里可以改进？' : '给我一点提示，先不要说答案。')
+            }
+          >
+            {entry.result ? '分析我的思路' : '给我一点提示'}
+          </button>
+          <button
+            type="button"
+            className="outline"
+            onClick={() =>
+              setInput(entry.result ? '这道题对应的核心考点是什么？' : '帮我拆解一下题干的关键条件。')
+            }
+          >
+            {entry.result ? '梳理核心考点' : '拆解题干条件'}
+          </button>
+        </div>
+      )}
+
       {error && <p role="alert">{error}</p>}
+
       <form
-        className="row"
+        className="row tutor-form"
         onSubmit={(e) => {
           e.preventDefault()
           send()
         }}
       >
         <input
+          ref={inputRef}
           aria-label="提问内容"
-          placeholder="针对这道题提问…"
+          placeholder="针对这道题提问，追问记录将镶嵌保留在本题下方…"
           maxLength={1500}
           value={input}
           disabled={busy}
@@ -252,14 +351,10 @@ export function Tutor({
         />
         <button className="solid" aria-label="发送问题" disabled={!input.trim() || !keys.ready || busy}>
           <Send size={18} />
+          发送
         </button>
       </form>
-      <small>发送时会附上本题、相关课件片段与当前作答。{!entry.result && '提交前优先提供提示。'}</small>
-      {!!messages.length && (
-        <button disabled={busy} className="link" onClick={() => change({ messages: [] })}>
-          清空本题对话
-        </button>
-      )}
-    </>
+      <small>发送时会附上本题、相关课件片段与当前作答。</small>
+    </section>
   )
 }

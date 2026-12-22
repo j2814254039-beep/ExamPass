@@ -42,31 +42,28 @@ const tabs = [
   ['收藏', Bookmark],
 ] as const
 type Tab = (typeof tabs)[number][0]
-type Open =
-  | Tab
-  | '设置'
-  | '导入资料'
-  | '课件原文'
-  | '问 AI'
-  | '答题卡'
-  | '重置进度'
-  | '删除题库'
-  | '练习结果'
-  | '评分设置'
-  | null
+type PageView = Tab | '导入资料' | '设置' | '课件原文'
+type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
+
 function App({ data: initial, save }: { data: Data; save?: (value: Data) => Promise<void> }) {
   const [data, setData] = useState(initial)
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
-  const [open, setOpen] = useState<Open>(null)
+  const [view, setView] = useState<PageView>('练习')
+  const [modal, setModal] = useState<Modal>(null)
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
   const [importBusy, setImportBusy] = useState(false)
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState('')
+  const [resetTarget, setResetTarget] = useState('')
   const [search, setSearch] = useState('')
+  const [bankFilter, setBankFilter] = useState('all')
   const card = useRef<HTMLDivElement>(null)
+  const tutorWrap = useRef<HTMLDivElement>(null)
+  const tutorInput = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     hasKey()
       .then(setReady)
@@ -77,9 +74,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   }, [data])
   useEffect(() => {
     setSearch('')
-  }, [open])
+    setBankFilter('all')
+  }, [view])
+
   const keys = { ready, onKey: setReady }
-  const bank = data.banks.find((b) => b.id === data.active)!
+  const bank = data.banks.find((b) => b.id === data.active) || data.banks[0]
   const { questions, entries, index } = bank
   const q = questions[index]
   const entry = entries[index] || empty
@@ -113,26 +112,37 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const isOriginal = q.source.kind === 'original'
   const hasMixed =
     questions.some((x) => x.source.kind === 'derived') && questions.some((x) => x.source.kind === 'original')
+
   function update(patch: Partial<Data>) {
     setData((d) => ({ ...d, ...patch }))
   }
-  function edit(fn: (b: Bank) => Partial<Bank>) {
-    setData((d) => ({ ...d, banks: d.banks.map((b) => (b.id === bank.id ? { ...b, ...fn(b) } : b)) }))
+  function edit(fn: (b: Bank) => Partial<Bank>, id = bank.id) {
+    setData((d) => ({ ...d, banks: d.banks.map((b) => (b.id === id ? { ...b, ...fn(b) } : b)) }))
   }
   function change(patch: Partial<Entry>) {
     edit((b) => ({ entries: { ...b.entries, [index]: { ...b.entries[index], ...patch } } }))
   }
-  function show(panel: Open) {
-    if (!busy && !importBusy) setOpen(panel)
+  function navigate(target: PageView) {
+    if (busy || importBusy) return
+    setModal(null)
+    setView(target)
+    window.scrollTo(0, 0)
   }
-  function close() {
-    if (!importBusy) setOpen(null)
+  function openModal(target: Modal) {
+    if (!busy && !importBusy) setModal(target)
+  }
+  function closeModal() {
+    setModal(null)
   }
   useEffect(() => {
     const win = window as Window & { examBack?: () => boolean }
     win.examBack = () => {
-      if (open) {
-        if (!busy && !importBusy) setOpen(null)
+      if (modal) {
+        if (!busy) setModal(null)
+        return true
+      }
+      if (view !== '练习') {
+        if (!busy && !importBusy) setView('练习')
         return true
       }
       return false
@@ -140,15 +150,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     return () => {
       delete win.examBack
     }
-  }, [open, busy, importBusy])
+  }, [view, modal, busy, importBusy])
+
   function go(i: number) {
     if (busy) return
     edit(() => ({ index: i }))
-    close()
+    setModal(null)
+    setView('练习')
     setError('')
     window.scrollTo(0, 0)
   }
-  function select(b: Bank, i = b.index) {
+  function select(b: Bank, i = b.index, targetView: PageView = '练习') {
     update({
       active: b.id,
       banks: data.banks.map((t) =>
@@ -157,9 +169,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           : t,
       ),
     })
-    close()
+    setModal(null)
+    setView(targetView)
     setError('')
     window.scrollTo(0, 0)
+  }
+  function jumpToTutor() {
+    tutorWrap.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTimeout(() => {
+      if (ready) tutorInput.current?.focus()
+      else (tutorWrap.current?.querySelector('#secret') as HTMLInputElement | null)?.focus()
+    }, 180)
   }
   function choose(value: string) {
     if (answered || busy) return
@@ -188,7 +208,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setError('')
     if (!short) return finish({ values: draft, correct: correctAnswer(q, draft) })
     if (self !== undefined) return finish({ values: draft, correct: self, feedback: '已自行核对' })
-    if (!ready) return show('评分设置')
+    if (!ready) return openModal('评分设置')
     setBusy(true)
     try {
       finish({ values: draft, ...(await grade(q, bank.pages, draft)) })
@@ -199,7 +219,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     }
   }
   function advance() {
-    if (done === allowed.length) show('练习结果')
+    if (done === allowed.length) openModal('练习结果')
     else if (next !== undefined && next !== index) go(next)
   }
   const [selfCheck, setSelfCheck] = useState(false)
@@ -210,7 +230,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
-        open ||
+        view !== '练习' ||
+        modal ||
         busy ||
         e.ctrlKey ||
         e.metaKey ||
@@ -231,6 +252,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+
   const sheet = (
     <>
       <div className="between">
@@ -279,7 +301,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 onlyOriginal: on,
                 index: on && !isOriginal ? questions.findIndex((x) => x.source.kind === 'original') : index,
               }))
-              close()
+              setModal(null)
             }}
           />
           只看原题
@@ -287,17 +309,32 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       )}
     </>
   )
-  const listEntries = data.banks
-    .flatMap((b) => b.questions.map((item, i) => ({ b, item, i, e: b.entries[i] })))
-    .filter(({ item, e }) => (open === '收藏' ? e?.saved : e?.wrong) && item.stem.includes(search))
-  const topTab = tabs.find((x) => x[0] === open)?.[0] || '练习'
-  const trigger = (tab: Tab) => (tab === '练习' ? close() : show(tab))
+
+  const allItems = data.banks.flatMap((b) =>
+    b.questions.map((item, i) => ({ b, item, i, e: b.entries[i] })),
+  )
+  const listEntries = allItems.filter(
+    ({ b, item, e }) =>
+      (view === '收藏' ? e?.saved : e?.wrong) &&
+      (bankFilter === 'all' || b.id === bankFilter) &&
+      (!search.trim() || item.stem.toLowerCase().includes(search.trim().toLowerCase())),
+  )
+  const totalWrong = allItems.filter(({ e }) => e?.wrong).length
+  const totalSaved = allItems.filter(({ e }) => e?.saved).length
+  const totalQuestions = data.banks.reduce((s, b) => s + b.questions.length, 0)
+  const totalAnswered = data.banks.reduce(
+    (s, b) => s + Object.values(b.entries).filter((e) => e.result).length,
+    0,
+  )
+  const topTab = tabs.find((x) => x[0] === view)?.[0] || (view === '课件原文' ? '练习' : null)
   const showExplanation = answered || selfCheck
+  const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank.id)) || bank
+
   return (
-    <div className={focus ? 'app focused' : 'app'}>
+    <div className={focus && view === '练习' ? 'app focused' : 'app'}>
       <header className="top">
         <div className="wrap">
-          <button className="brand" onClick={close}>
+          <button className="brand" onClick={() => navigate('练习')}>
             <Logo />
             ExamPass
           </button>
@@ -306,7 +343,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               <button
                 key={label}
                 aria-current={topTab === label ? 'page' : undefined}
-                onClick={() => trigger(label)}
+                onClick={() => navigate(label)}
               >
                 <Icon />
                 {label}
@@ -314,367 +351,692 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             ))}
           </nav>
           <div className="row actions">
-            <button className="icon" aria-label="设置" title="设置" onClick={() => show('设置')}>
+            <button
+              className="icon"
+              aria-label="设置"
+              title="设置"
+              aria-pressed={view === '设置'}
+              onClick={() => navigate(view === '设置' ? '练习' : '设置')}
+            >
               <Gear />
             </button>
-            <button className="solid" onClick={() => show('导入资料')}>
+            <button className="solid" onClick={() => navigate('导入资料')}>
               <Plus size={20} />
               导入资料
             </button>
           </div>
         </div>
       </header>
+
       <main className="wrap">
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
-        {open === '导入资料' ? (
+
+        {view === '导入资料' && (
           <ImportView
             keys={keys}
-            close={close}
+            close={() => navigate('练习')}
             onBusy={setImportBusy}
             add={(b) => {
               update({ banks: [b, ...data.banks], active: b.id })
               setImportBusy(false)
-              setOpen(null)
+              setView('练习')
               window.scrollTo(0, 0)
             }}
           />
-        ) : (
-          <>
-        <div className="heading between">
-          <h1>
-            <button onClick={() => show('题库')}>
-              {bank.name}
-              <ChevronDown />
-            </button>
-            {bank.id === 'sample' && <small>示例</small>}
-          </h1>
-          <button className="link desktop" onClick={() => setFocus(!focus)}>
-            {focus ? <Minimize /> : <Expand />}
-            {focus ? '退出专注' : '专注模式'}
-          </button>
-          <button className="link mobile" onClick={() => show('答题卡')}>
-            <LayoutGrid />
-            答题卡
-          </button>
-        </div>
-        <div className="workspace">
-          <section>
-            <div className="paper" ref={card}>
-              <div className="meta between">
-                <div className="tags">
-                  <span className="number">
-                    <b>{String(pos + 1).padStart(2, '0')}</b> / {allowed.length}
-                  </span>
-                  <span className="type">{types[q.type]}</span>
-                  <button
-                    className={isOriginal ? 'origin' : 'origin derived'}
-                    aria-label="查看题目出处"
-                    onClick={() => show('课件原文')}
-                  >
-                    {isOriginal ? '课件原题' : '非原题 · 依据资料新编'}
-                  </button>
-                </div>
-                <div className="row tools">
-                  <button
-                    className="icon"
-                    title={entry.saved ? '取消收藏' : '收藏本题'}
-                    aria-label={entry.saved ? '取消收藏' : '收藏本题'}
-                    aria-pressed={!!entry.saved}
-                    onClick={() => change({ saved: !entry.saved })}
-                  >
-                    <Bookmark fill={entry.saved ? 'currentColor' : 'none'} />
-                  </button>
-                  <button className="ask" onClick={() => show('问 AI')}>
-                    <Sparkles size={18} />问 AI
-                  </button>
+        )}
+
+        {view === '设置' && (
+          <div className="page-view">
+            <div className="page-head between">
+              <div className="row">
+                <button className="outline" onClick={() => navigate('练习')}>
+                  <ArrowLeft />
+                  返回练习
+                </button>
+                <div>
+                  <h1>设置与偏好</h1>
+                  <p className="muted">管理 DeepSeek API Key、AI 讲解风格与本地学习备忘</p>
                 </div>
               </div>
-              <h2 className="stem">{q.stem}</h2>
-              {many && <small>可选择多个选项</small>}
-              {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
-              <div className="options">
-                {matching &&
-                  q.left!.map((item, i) => (
-                    <label className="pair" key={item.id}>
-                      <span>
-                        {item.id}. {item.text}
-                      </span>
-                      <select
-                        value={draft[i] || ''}
-                        aria-label={'配对 ' + item.id}
-                        disabled={answered}
-                        onChange={(e) => {
-                          const values = [...draft]
-                          values[i] = e.target.value
-                          change({ draft: values })
-                        }}
-                      >
-                        <option value="">选择对应项</option>
-                        {q.options.map((o) => (
-                          <option
-                            key={o.id}
-                            value={o.id}
-                            disabled={draft.includes(o.id) && draft[i] !== o.id}
-                          >
-                            {o.id}. {o.text}
-                          </option>
-                        ))}
-                      </select>
-                      {draft[i] && (
-                        <small className={answered ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}>
-                          {answered ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
-                          {q.options.find((o) => o.id === draft[i])?.text}
-                        </small>
+            </div>
+            <Settings keys={keys} data={data} update={update} />
+          </div>
+        )}
+
+        {view === '课件原文' && (
+          <div className="page-view">
+            <div className="page-head between">
+              <div className="row">
+                <button className="outline" onClick={() => navigate('练习')}>
+                  <ArrowLeft />
+                  返回当前题
+                </button>
+                <div>
+                  <h1>课件原文</h1>
+                  <p className="muted">
+                    {bank.name} · 第 {pos + 1} 题（{types[q.type]}）
+                  </p>
+                </div>
+              </div>
+            </div>
+            <section className="card stack">
+              <div className="between">
+                <span className="badge">{isOriginal ? '课件原题' : '非原题 · 依据资料新编'}</span>
+                <small>{source?.label || ''}</small>
+              </div>
+              <p className="source-stem">{q.stem}</p>
+            </section>
+            <section className="card">
+              <Sources bank={bank} q={q} answered={showExplanation} showAll={true} />
+            </section>
+          </div>
+        )}
+
+        {view === '题库' && (
+          <div className="page-view">
+            <div className="page-head between">
+              <div>
+                <h1>题库管理</h1>
+                <p className="muted">查看各题库练习进度、原题占比与来源资料，随时切换或导入新资料</p>
+              </div>
+              <button className="solid" onClick={() => navigate('导入资料')}>
+                <Plus size={18} />
+                导入资料
+              </button>
+            </div>
+
+            <div className="stat-grid">
+              <div className="card stat">
+                <span className="muted">题库总数</span>
+                <strong>{data.banks.length}</strong>
+              </div>
+              <div className="card stat">
+                <span className="muted">题目总数</span>
+                <strong>{totalQuestions}</strong>
+              </div>
+              <div className="card stat">
+                <span className="muted">累计已答</span>
+                <strong>{totalAnswered}</strong>
+              </div>
+              <div className="card stat">
+                <span className="muted">错题 / 收藏</span>
+                <strong>
+                  {totalWrong} / {totalSaved}
+                </strong>
+              </div>
+            </div>
+
+            <div className="bank-grid">
+              {data.banks.map((b) => {
+                const answeredList = Object.values(b.entries).filter((e) => e.result)
+                const bDone = answeredList.length
+                const bRight = answeredList.filter((e) => e.result?.correct).length
+                const bWrong = Object.values(b.entries).filter((e) => e.wrong).length
+                const bSaved = Object.values(b.entries).filter((e) => e.saved).length
+                const bOrig = b.questions.filter((x) => x.source.kind === 'original').length
+                const bDerived = b.questions.length - bOrig
+                const rate = bDone ? Math.round((bRight / bDone) * 100) : 0
+                const isActive = bank.id === b.id
+                return (
+                  <article key={b.id} className={isActive ? 'card bank-card active' : 'card bank-card'}>
+                    <div className="between">
+                      <div className="row">
+                        <Library size={20} />
+                        <h3>{b.name}</h3>
+                        {b.id === 'sample' && <span className="badge">示例</span>}
+                        {isActive && <span className="badge active-badge">当前练习</span>}
+                      </div>
+                      {b.id !== 'sample' && (
+                        <button
+                          className="icon"
+                          aria-label={'删除' + b.name}
+                          onClick={() => {
+                            setRemoving(b.id)
+                            openModal('删除题库')
+                          }}
+                        >
+                          <Trash2 />
+                        </button>
                       )}
-                    </label>
-                  ))}
-                {options.map((o, i) => {
-                  const selected = draft.includes(o.id)
-                  const right = answered && q.answer.values.includes(o.id)
-                  return (
-                    <button
-                      key={o.id}
-                      className={right ? 'right' : answered && selected ? 'wrong' : ''}
-                      aria-pressed={selected}
-                      disabled={answered}
-                      onClick={() => choose(o.id)}
-                    >
-                      <span className={many ? 'letter square' : 'letter'}>
-                        {q.type === 'true_false' ? 'AB'[i] : o.id}
-                      </span>
-                      {o.text}
-                      {right ? <Check /> : answered && selected ? <XCircle /> : selected ? <Check /> : null}
-                    </button>
-                  )
-                })}
-                {fill &&
-                  q.answer.values.map((_, i) => (
-                    <input
-                      key={i}
-                      aria-label={`第 ${i + 1} 空`}
-                      placeholder={`请输入第 ${i + 1} 空的答案`}
-                      value={draft[i] || ''}
-                      disabled={answered}
-                      onChange={(e) => {
-                        const values = [...draft]
-                        values[i] = e.target.value
-                        change({ draft: values })
-                      }}
-                    />
-                  ))}
-                {short && (
-                  <textarea
-                    aria-label="你的答案"
-                    value={draft[0] || ''}
-                    placeholder="写下你的理解和推导过程…"
-                    maxLength={5000}
-                    disabled={answered || busy || selfCheck}
-                    onChange={(e) => choose(e.target.value)}
-                  />
-                )}
-              </div>
-              {error && <p role="alert">{error}</p>}
-              {showExplanation && (
-                <div className="feedback" aria-live="polite">
-                  {result && (
-                    <h3 className={result.correct ? 'good' : 'bad'}>
-                      {result.correct ? <CheckCircle2 /> : <XCircle />}
-                      {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
-                    </h3>
-                  )}
-                  {result?.feedback && <p>{result.feedback}</p>}
-                  <p>
-                    <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : '参考答案'}　</b>
-                    {q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}
-                  </p>
-                  <p>
-                    <b>
-                      {q.explanation.comparison
-                        ? '答案对照'
-                        : q.explanation.origin === 'ai'
-                          ? 'AI 解析'
-                          : '文字解析'}
-                      　
-                    </b>
-                    {q.explanation.text}
-                  </p>
-                  {q.rubric && (
-                    <small>
-                      {q.rubric.origin === 'ai' ? 'AI 建议得分点' : '得分点'}　
-                      {q.rubric.criteria.map((c) => `${c.criterion}（${c.points} 分）`).join('，')}
+                    </div>
+                    <small className="bank-file">
+                      来源：{b.file} · 共 {b.pages.length} 页资料
                     </small>
-                  )}
-                  <div className="row">
-                    <button className="link" onClick={() => show('课件原文')}>
-                      <FileText />
-                      核对原文
-                    </button>
-                    {answered && (
+                    <div className="bank-progress">
+                      <div className="between">
+                        <small>
+                          已答 {bDone} / {b.questions.length} 题
+                        </small>
+                        <small>{bDone ? `正确率 ${rate}%` : '尚未作答'}</small>
+                      </div>
+                      <progress value={bDone} max={b.questions.length} />
+                    </div>
+                    <div className="bank-meta">
+                      <span>原题 {bOrig}</span>
+                      <span>非原题 {bDerived}</span>
+                      <span>错题 {bWrong}</span>
+                      <span>收藏 {bSaved}</span>
+                    </div>
+                    <div className="between bank-actions">
                       <button
                         className="link"
                         onClick={() => {
-                          change({ draft: [], result: undefined })
-                          setSelfCheck(false)
+                          setResetTarget(b.id)
+                          openModal('重置进度')
                         }}
                       >
-                        <RotateCcw />
-                        重做本题
+                        <RotateCcw size={16} />
+                        重置进度
                       </button>
-                    )}
-                  </div>
-                  {!answered && (
-                    <div className="row">
-                      <button className="outline" onClick={() => submit(false)}>
-                        需要复习
-                      </button>
-                      <button className="solid" onClick={() => submit(true)}>
-                        回答正确
+                      <button className={isActive ? 'solid' : 'outline'} onClick={() => select(b)}>
+                        {isActive ? '继续练习' : '开始练习'}
+                        <ChevronRight size={17} />
                       </button>
                     </div>
-                  )}
-                </div>
-              )}
-              <div className="foot between">
-                <button className="outline" disabled={pos === 0 || busy} onClick={() => go(allowed[pos - 1])}>
-                  <ChevronLeft />
-                  上一题
-                </button>
-                <div className="row">
-                  {!answered && short && !selfCheck && (
-                    <button className="link" disabled={!canSubmit || busy} onClick={() => setSelfCheck(true)}>
-                      自行核对
-                    </button>
-                  )}
-                  {!answered && !short && pos < allowed.length - 1 && (
-                    <button className="link" onClick={advance}>
-                      跳过
-                    </button>
-                  )}
-                  {!answered && !selfCheck ? (
-                    <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
-                      {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
-                    </button>
-                  ) : !answered ? (
-                    <button className="outline" onClick={() => setSelfCheck(false)}>
-                      修改作答
-                    </button>
-                  ) : (
-                    <button className="solid" onClick={advance}>
-                      {done === allowed.length
-                        ? '查看结果'
-                        : pos < allowed.length - 1
-                          ? '下一题'
-                          : '回到未答题'}
-                      <ChevronRight />
-                    </button>
-                  )}
-                </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {(view === '错题本' || view === '收藏') && (
+          <div className="page-view">
+            <div className="page-head between">
+              <div>
+                <h1>{view === '错题本' ? '错题本' : '我的收藏'}</h1>
+                <p className="muted">
+                  {view === '错题本'
+                    ? `共 ${totalWrong} 道待巩固错题，保留每次作答记录，支持针对性重练`
+                    : `共 ${totalSaved} 道已收藏题目，方便考前快速回看重点`}
+                </p>
               </div>
+              <button className="outline" onClick={() => navigate('练习')}>
+                <ArrowLeft />
+                返回练习
+              </button>
             </div>
-            <div className="keys desktop">
-              {options.length > 0 && q.type !== 'true_false' && (
-                <span>
-                  <kbd>A</kbd>–<kbd>{options.at(-1)?.id}</kbd> 选择选项
-                </span>
-              )}
-              <span>
-                <kbd>
-                  <ArrowLeft />
-                </kbd>
-                <kbd>
-                  <ArrowRight />
-                </kbd>{' '}
-                切换题目
-              </span>
-              <span>
-                <kbd>
-                  <CornerDownLeft />
-                </kbd>{' '}
-                {answered ? '下一题' : '提交答案'}
-              </span>
+
+            <div className="card filter-bar">
+              <input
+                placeholder="按题干关键词搜索…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select
+                aria-label="按题库筛选"
+                value={bankFilter}
+                onChange={(e) => setBankFilter(e.target.value)}
+              >
+                <option value="all">全部题库（{data.banks.length}）</option>
+                {data.banks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </section>
-          <aside>
-            <section className="sheet desktop">{sheet}</section>
-            <button className="source" aria-label="查看原文" onClick={() => show('课件原文')}>
-              <span>
-                <strong>题目来源</strong>
-                <span className="file" title={source?.file || bank.file}>
-                  {source?.file?.split('/').pop() || bank.file}
-                </span>
-                <span>{source?.label}</span>
-                <b>
-                  查看原文
-                  <ArrowUpRight />
-                </b>
-              </span>
-              <Books />
-            </button>
-          </aside>
-        </div>
+
+            {!listEntries.length ? (
+              <div className="card empty-state">
+                <p className="muted">
+                  {search || bankFilter !== 'all'
+                    ? '没有匹配的题目，试试清空筛选条件。'
+                    : view === '收藏'
+                      ? '还没有收藏的题目。练习时点击题目旁的书签图标即可加入这里。'
+                      : '当前没有错题。练习中答错的题目会自动收集在这里。'}
+                </p>
+              </div>
+            ) : (
+              <div className="record-list stack">
+                {listEntries.map(({ b, i, item, e }) => {
+                  const ansText = item.answer.values
+                    .map((v, idx) => (item.type === 'matching' ? item.left![idx].id + ' → ' + v : v))
+                    .join('、')
+                  return (
+                    <article className="card record-card stack" key={b.id + '-' + i}>
+                      <div className="between record-meta">
+                        <div className="row">
+                          <span className="badge">{b.name}</span>
+                          <span className="badge">{types[item.type]}</span>
+                          <span className={item.source.kind === 'original' ? 'badge' : 'badge derived'}>
+                            {item.source.kind === 'original' ? '课件原题' : '非原题'}
+                          </span>
+                        </div>
+                        <small>
+                          {e?.result
+                            ? e.result.correct
+                              ? '最近作答：正确'
+                              : '最近作答：有误'
+                            : '未作答'}
+                        </small>
+                      </div>
+
+                      <h3 className="record-stem">{item.stem}</h3>
+
+                      {item.options.length > 0 && item.type !== 'matching' && (
+                        <div className="record-options">
+                          {item.options.map((o) => (
+                            <span key={o.id}>
+                              <b>{o.id}.</b> {o.text}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <details>
+                        <summary>查看参考答案与解析</summary>
+                        <div className="stack">
+                          <p>
+                            <b>参考答案：</b>
+                            {ansText}
+                          </p>
+                          <p>
+                            <b>解析：</b>
+                            {item.explanation.text}
+                          </p>
+                        </div>
+                      </details>
+
+                      {view === '错题本' && e?.history && e.history.length > 0 && (
+                        <details>
+                          <summary>历史作答记录（{e.history.length} 次）</summary>
+                          <div className="stack">
+                            {e.history.map((a, n) => (
+                              <p key={n} className={a.correct ? 'good' : 'bad'}>
+                                第 {n + 1} 次：{a.correct ? '正确' : '有误'}　作答：{a.values.join('、')}
+                              </p>
+                            ))}
+                          </div>
+                        </details>
+                      )}
+
+                      <div className="row record-actions">
+                        {view === '错题本' ? (
+                          <>
+                            <button
+                              className="solid"
+                              onClick={() => {
+                                select(
+                                  {
+                                    ...b,
+                                    entries: { ...b.entries, [i]: { ...e, result: undefined, draft: [] } },
+                                  },
+                                  i,
+                                )
+                                setSelfCheck(false)
+                              }}
+                            >
+                              重新练习
+                            </button>
+                            <button
+                              className="outline"
+                              onClick={() => select(b, i, '课件原文')}
+                            >
+                              <FileText size={16} />
+                              查看原文
+                            </button>
+                            <button
+                              className="link"
+                              onClick={() =>
+                                update({
+                                  banks: data.banks.map((t) =>
+                                    t === b
+                                      ? { ...b, entries: { ...b.entries, [i]: { ...e, wrong: false } } }
+                                      : t,
+                                  ),
+                                })
+                              }
+                            >
+                              标记掌握
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button className="solid" onClick={() => select(b, i)}>
+                              前往练习
+                              <ChevronRight size={17} />
+                            </button>
+                            <button
+                              className="outline"
+                              onClick={() => select(b, i, '课件原文')}
+                            >
+                              <FileText size={16} />
+                              查看原文
+                            </button>
+                            <button
+                              className="link"
+                              onClick={() =>
+                                update({
+                                  banks: data.banks.map((t) =>
+                                    t === b
+                                      ? { ...b, entries: { ...b.entries, [i]: { ...e, saved: false } } }
+                                      : t,
+                                  ),
+                                })
+                              }
+                            >
+                              取消收藏
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {view === '练习' && (
+          <>
+            <div className="heading between">
+              <h1>
+                <button onClick={() => navigate('题库')}>
+                  {bank.name}
+                  <ChevronDown />
+                </button>
+                {bank.id === 'sample' && <small>示例</small>}
+              </h1>
+              <button className="link desktop" onClick={() => setFocus(!focus)}>
+                {focus ? <Minimize /> : <Expand />}
+                {focus ? '退出专注' : '专注模式'}
+              </button>
+              <button className="link mobile" onClick={() => openModal('答题卡')}>
+                <LayoutGrid />
+                答题卡
+              </button>
+            </div>
+            <div className="workspace">
+              <section className="practice-col">
+                <div className="paper" ref={card}>
+                  <div className="meta between">
+                    <div className="tags">
+                      <span className="number">
+                        <b>{String(pos + 1).padStart(2, '0')}</b> / {allowed.length}
+                      </span>
+                      <span className="type">{types[q.type]}</span>
+                      <button
+                        className={isOriginal ? 'origin' : 'origin derived'}
+                        aria-label="查看题目出处"
+                        onClick={() => navigate('课件原文')}
+                      >
+                        {isOriginal ? '课件原题' : '非原题 · 依据资料新编'}
+                      </button>
+                    </div>
+                    <div className="row tools">
+                      <button
+                        className="icon"
+                        title={entry.saved ? '取消收藏' : '收藏本题'}
+                        aria-label={entry.saved ? '取消收藏' : '收藏本题'}
+                        aria-pressed={!!entry.saved}
+                        onClick={() => change({ saved: !entry.saved })}
+                      >
+                        <Bookmark fill={entry.saved ? 'currentColor' : 'none'} />
+                      </button>
+                      <button className="ask" onClick={jumpToTutor}>
+                        <Sparkles size={18} />问 AI
+                      </button>
+                    </div>
+                  </div>
+                  <h2 className="stem">{q.stem}</h2>
+                  {many && <small>可选择多个选项</small>}
+                  {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
+                  <div className="options">
+                    {matching &&
+                      q.left!.map((item, i) => (
+                        <label className="pair" key={item.id}>
+                          <span>
+                            {item.id}. {item.text}
+                          </span>
+                          <select
+                            value={draft[i] || ''}
+                            aria-label={'配对 ' + item.id}
+                            disabled={answered}
+                            onChange={(e) => {
+                              const values = [...draft]
+                              values[i] = e.target.value
+                              change({ draft: values })
+                            }}
+                          >
+                            <option value="">选择对应项</option>
+                            {q.options.map((o) => (
+                              <option
+                                key={o.id}
+                                value={o.id}
+                                disabled={draft.includes(o.id) && draft[i] !== o.id}
+                              >
+                                {o.id}. {o.text}
+                              </option>
+                            ))}
+                          </select>
+                          {draft[i] && (
+                            <small
+                              className={answered ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}
+                            >
+                              {answered ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
+                              {q.options.find((o) => o.id === draft[i])?.text}
+                            </small>
+                          )}
+                        </label>
+                      ))}
+                    {options.map((o, i) => {
+                      const selected = draft.includes(o.id)
+                      const right = answered && q.answer.values.includes(o.id)
+                      return (
+                        <button
+                          key={o.id}
+                          className={right ? 'right' : answered && selected ? 'wrong' : ''}
+                          aria-pressed={selected}
+                          disabled={answered}
+                          onClick={() => choose(o.id)}
+                        >
+                          <span className={many ? 'letter square' : 'letter'}>
+                            {q.type === 'true_false' ? 'AB'[i] : o.id}
+                          </span>
+                          {o.text}
+                          {right ? <Check /> : answered && selected ? <XCircle /> : selected ? <Check /> : null}
+                        </button>
+                      )
+                    })}
+                    {fill &&
+                      q.answer.values.map((_, i) => (
+                        <input
+                          key={i}
+                          aria-label={`第 ${i + 1} 空`}
+                          placeholder={`请输入第 ${i + 1} 空的答案`}
+                          value={draft[i] || ''}
+                          disabled={answered}
+                          onChange={(e) => {
+                            const values = [...draft]
+                            values[i] = e.target.value
+                            change({ draft: values })
+                          }}
+                        />
+                      ))}
+                    {short && (
+                      <textarea
+                        aria-label="你的答案"
+                        value={draft[0] || ''}
+                        placeholder="写下你的理解和推导过程…"
+                        maxLength={5000}
+                        disabled={answered || busy || selfCheck}
+                        onChange={(e) => choose(e.target.value)}
+                      />
+                    )}
+                  </div>
+                  {error && <p role="alert">{error}</p>}
+                  {showExplanation && (
+                    <div className="feedback" aria-live="polite">
+                      {result && (
+                        <h3 className={result.correct ? 'good' : 'bad'}>
+                          {result.correct ? <CheckCircle2 /> : <XCircle />}
+                          {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
+                        </h3>
+                      )}
+                      {result?.feedback && <p>{result.feedback}</p>}
+                      <p>
+                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : '参考答案'}　</b>
+                        {q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}
+                      </p>
+                      <p>
+                        <b>
+                          {q.explanation.comparison
+                            ? '答案对照'
+                            : q.explanation.origin === 'ai'
+                              ? 'AI 解析'
+                              : '文字解析'}
+                          　
+                        </b>
+                        {q.explanation.text}
+                      </p>
+                      {q.rubric && (
+                        <small>
+                          {q.rubric.origin === 'ai' ? 'AI 建议得分点' : '得分点'}　
+                          {q.rubric.criteria.map((c) => `${c.criterion}（${c.points} 分）`).join('，')}
+                        </small>
+                      )}
+                      <div className="row">
+                        <button className="link" onClick={() => navigate('课件原文')}>
+                          <FileText />
+                          核对原文
+                        </button>
+                        {answered && (
+                          <button
+                            className="link"
+                            onClick={() => {
+                              change({ draft: [], result: undefined })
+                              setSelfCheck(false)
+                            }}
+                          >
+                            <RotateCcw />
+                            重做本题
+                          </button>
+                        )}
+                      </div>
+                      {!answered && (
+                        <div className="row">
+                          <button className="outline" onClick={() => submit(false)}>
+                            需要复习
+                          </button>
+                          <button className="solid" onClick={() => submit(true)}>
+                            回答正确
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="foot between">
+                    <button className="outline" disabled={pos === 0 || busy} onClick={() => go(allowed[pos - 1])}>
+                      <ChevronLeft />
+                      上一题
+                    </button>
+                    <div className="row">
+                      {!answered && short && !selfCheck && (
+                        <button className="link" disabled={!canSubmit || busy} onClick={() => setSelfCheck(true)}>
+                          自行核对
+                        </button>
+                      )}
+                      {!answered && !short && pos < allowed.length - 1 && (
+                        <button className="link" onClick={advance}>
+                          跳过
+                        </button>
+                      )}
+                      {!answered && !selfCheck ? (
+                        <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
+                          {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
+                        </button>
+                      ) : !answered ? (
+                        <button className="outline" onClick={() => setSelfCheck(false)}>
+                          修改作答
+                        </button>
+                      ) : (
+                        <button className="solid" onClick={advance}>
+                          {done === allowed.length
+                            ? '查看结果'
+                            : pos < allowed.length - 1
+                              ? '下一题'
+                              : '回到未答题'}
+                          <ChevronRight />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="keys desktop">
+                  {options.length > 0 && q.type !== 'true_false' && (
+                    <span>
+                      <kbd>A</kbd>–<kbd>{options.at(-1)?.id}</kbd> 选择选项
+                    </span>
+                  )}
+                  <span>
+                    <kbd>
+                      <ArrowLeft />
+                    </kbd>
+                    <kbd>
+                      <ArrowRight />
+                    </kbd>{' '}
+                    切换题目
+                  </span>
+                  <span>
+                    <kbd>
+                      <CornerDownLeft />
+                    </kbd>{' '}
+                    {answered ? '下一题' : '提交答案'}
+                  </span>
+                </div>
+
+                <div ref={tutorWrap}>
+                  <Tutor
+                    keys={keys}
+                    data={data}
+                    q={q}
+                    bank={bank}
+                    entry={entry}
+                    change={change}
+                    inputRef={tutorInput}
+                  />
+                </div>
+              </section>
+              <aside>
+                <section className="sheet desktop">{sheet}</section>
+                <button className="source" aria-label="查看原文" onClick={() => navigate('课件原文')}>
+                  <span>
+                    <strong>题目来源</strong>
+                    <span className="file" title={source?.file || bank.file}>
+                      {source?.file?.split('/').pop() || bank.file}
+                    </span>
+                    <span>{source?.label}</span>
+                    <b>
+                      查看原文
+                      <ArrowUpRight />
+                    </b>
+                  </span>
+                  <Books />
+                </button>
+              </aside>
+            </div>
           </>
         )}
       </main>
-      {open && open !== '导入资料' && (
-        <Panel key={open} title={open} close={close}>
-          {open === '答题卡' && <div className="sheet">{sheet}</div>}
-          {open === '课件原文' && <Sources bank={bank} q={q} answered={showExplanation} />}
-          {open === '设置' && <Settings keys={keys} data={data} update={update} />}
-          {open === '评分设置' && (
+
+      {modal && (
+        <Panel key={modal} title={modal} close={closeModal}>
+          {modal === '答题卡' && <div className="sheet">{sheet}</div>}
+          {modal === '评分设置' && (
             <>
               <p>AI 判题需要提交本题、作答、参考答案和评分标准。也可以关闭此窗口，选择「自行核对」。</p>
               <KeyForm keys={keys} />
               {ready && (
-                <button className="solid" onClick={close}>
+                <button className="solid" onClick={closeModal}>
                   返回答题
                 </button>
               )}
             </>
           )}
-          {open === '问 AI' && (
-            <Tutor keys={keys} data={data} q={q} bank={bank} entry={entry} change={change} />
-          )}
-          {open === '题库' && (
-            <>
-              <button className="solid" onClick={() => show('导入资料')}>
-                <Plus />
-                导入资料
-              </button>
-              {data.banks.map((b) => (
-                <div className="library row" key={b.id}>
-                  <button onClick={() => select(b)}>
-                    <Library />
-                    <span>
-                      {b.name}
-                      {b.id === 'sample' ? '（示例）' : ''}
-                      <small>
-                        已答 {Object.values(b.entries).filter((e) => e.result).length} / {b.questions.length}{' '}
-                        题
-                      </small>
-                    </span>
-                    {bank.id === b.id && <Check />}
-                  </button>
-                  {b.id !== 'sample' && (
-                    <button
-                      className="icon"
-                      aria-label={'删除' + b.name}
-                      onClick={() => {
-                        setRemoving(b.id)
-                        show('删除题库')
-                      }}
-                    >
-                      <Trash2 />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button className="link" onClick={() => show('重置进度')}>
-                <RotateCcw />
-                重置当前题库进度
-              </button>
-            </>
-          )}
-          {open === '删除题库' && (
+          {modal === '删除题库' && (
             <>
               <p>
                 从本机删除「{data.banks.find((b) => b.id === removing)?.name}
@@ -687,126 +1049,62 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     banks: data.banks.filter((b) => b.id !== removing),
                     active: bank.id === removing ? 'sample' : data.active,
                   })
-                  close()
+                  closeModal()
                 }}
               >
                 确认删除
               </button>
             </>
           )}
-          {open === '练习结果' && (
+          {modal === '练习结果' && (
             <>
               <h3>{bank.name}</h3>
               <p>
                 已答 {done} 题，答对 {passed} 题。
                 {passed !== done ? '需要巩固的题目已收进错题本。' : '本轮全部答对。'}
               </p>
-              <button className="outline" onClick={() => show('错题本')}>
+              <button
+                className="outline"
+                onClick={() => {
+                  closeModal()
+                  navigate('错题本')
+                }}
+              >
                 查看错题
               </button>
-              <button className="solid" onClick={() => show('重置进度')}>
+              <button
+                className="solid"
+                onClick={() => {
+                  setResetTarget(bank.id)
+                  openModal('重置进度')
+                }}
+              >
                 再练一次
               </button>
             </>
           )}
-          {open === '重置进度' && (
+          {modal === '重置进度' && (
             <>
-              <p>清除「{bank.name}」本轮作答，保留历史、错题、对话和收藏。</p>
+              <p>清除「{resetBankObj.name}」本轮作答，保留历史、错题、对话和收藏。</p>
               <button
                 className="solid"
                 onClick={() => {
-                  edit((b) => ({
-                    index: allowed[0],
-                    entries: Object.fromEntries(
-                      Object.entries(b.entries).map(([i, e]) => [i, { ...e, draft: [], result: undefined }]),
-                    ),
-                  }))
+                  edit(
+                    (b) => ({
+                      index: 0,
+                      entries: Object.fromEntries(
+                        Object.entries(b.entries).map(([i, e]) => [i, { ...e, draft: [], result: undefined }]),
+                      ),
+                    }),
+                    resetBankObj.id,
+                  )
                   setSelfCheck(false)
-                  close()
+                  setResetTarget('')
+                  closeModal()
                 }}
               >
                 重新开始
               </button>
-            </>
-          )}
-          {(open === '错题本' || open === '收藏') && (
-            <>
-              <input placeholder="搜索题目" value={search} onChange={(e) => setSearch(e.target.value)} />
-              {!listEntries.length && (
-                <p className="muted">
-                  {search
-                    ? '没有匹配的题目'
-                    : open === '收藏'
-                      ? '点题目旁的书签，可在这里找到它。'
-                      : '答错的题会自动保存在这里。'}
-                </p>
-              )}
-              {listEntries.map(({ b, i, item, e }) => (
-                <div className="list-item" key={b.id + i}>
-                  <button onClick={() => select(b, i)}>
-                    <small>
-                      {b.name}　{item.source.kind === 'original' ? '课件原题' : '非原题'}
-                    </small>
-                    {item.stem}
-                  </button>
-                  {open === '错题本' ? (
-                    <>
-                      <details>
-                        <summary>历史作答（{e.history?.length}）</summary>
-                        {e.history?.map((a, n) => (
-                          <p key={n}>
-                            {a.correct ? '正确' : '有误'}　{a.values.join('、')}
-                          </p>
-                        ))}
-                      </details>
-                      <div className="row">
-                        <button
-                          className="link"
-                          onClick={() => {
-                            select(
-                              {
-                                ...b,
-                                entries: { ...b.entries, [i]: { ...e, result: undefined, draft: [] } },
-                              },
-                              i,
-                            )
-                            setSelfCheck(false)
-                          }}
-                        >
-                          重新练习
-                        </button>
-                        <button
-                          className="link"
-                          onClick={() =>
-                            update({
-                              banks: data.banks.map((t) =>
-                                t === b
-                                  ? { ...b, entries: { ...b.entries, [i]: { ...e, wrong: false } } }
-                                  : t,
-                              ),
-                            })
-                          }
-                        >
-                          标记掌握
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <button
-                      className="link"
-                      onClick={() =>
-                        update({
-                          banks: data.banks.map((t) =>
-                            t === b ? { ...b, entries: { ...b.entries, [i]: { ...e, saved: false } } } : t,
-                          ),
-                        })
-                      }
-                    >
-                      取消收藏
-                    </button>
-                  )}
-                </div>
-              ))}
             </>
           )}
         </Panel>
