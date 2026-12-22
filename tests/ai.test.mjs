@@ -1,0 +1,33 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {example,initialData} from '../src/example.ts'
+import {ask,grade,saveKey,hasKey,generate} from '../src/ai.ts'
+test('DeepSeek request boundary and failure responses',async t=>{
+  const {pages,questions}=example()
+  const [q]=questions
+  const data=initialData()
+  data.memory='private-note'
+  const mock=t.mock.method(globalThis,'fetch',async(url,config)=>{
+    assert.equal(url,'https://api.deepseek.com/chat/completions')
+    assert.equal(config.redirect,'error')
+    assert.ok(!config.body.includes('private-note'))
+    assert.ok(!config.body.includes('test-token'))
+    return Response.json({choices:[{message:{content:'提示'}}]})
+  })
+  assert.equal(await hasKey(),false)
+  await saveKey('test-token')
+  const reply=await ask(data,q,pages,[{role:'user',content:'提示'}],false,[])
+  assert.equal(reply,'提示')
+  const body=mock.mock.calls[0].arguments[1].body
+  assert.ok(body.includes('[P12]')&&!body.includes('[P32]')&&!body.includes('[P13]'))
+  globalThis.__EXTRACTION_RULES__='test'
+  const content=JSON.stringify({questions:[questions[2],q],review:[],notice:''})
+  mock.mock.mockImplementation(async()=>Response.json({choices:[{message:{content}}]}))
+  const result=await generate(pages,false,5,'')
+  assert.equal(result.questions.length,1)
+  assert.equal(result.questions[0].source.kind,'original')
+  mock.mock.mockImplementation(async()=>new Response(null,{status:401}))
+  await assert.rejects(grade(questions[5],pages,['abc']),/API Key/)
+  await saveKey('')
+  assert.equal(await hasKey(),false)
+})
