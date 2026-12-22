@@ -181,8 +181,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     }
   }
   function advance() {
-    if (next !== undefined && next !== index) go(next)
-    else if (done === allowed.length) show('练习结果')
+    if (done === allowed.length) show('练习结果')
+    else if (next !== undefined && next !== index) go(next)
   }
   const [selfCheck, setSelfCheck] = useState(false)
   useEffect(() => {
@@ -334,9 +334,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     <b>{String(pos + 1).padStart(2, '0')}</b> / {allowed.length}
                   </span>
                   <span className="type">{types[q.type]}</span>
-                  <span className={isOriginal ? 'origin' : 'origin derived'}>
+                  <button
+                    className={isOriginal ? 'origin' : 'origin derived'}
+                    aria-label="查看题目出处"
+                    onClick={() => show('课件原文')}
+                  >
                     {isOriginal ? '课件原题' : '非原题 · 依据资料新编'}
-                  </span>
+                  </button>
                 </div>
                 <div className="row tools">
                   <button
@@ -474,6 +478,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   {!answered && !selfCheck ? (
                     <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
                       {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
+                    </button>
+                  ) : !answered ? (
+                    <button className="outline" onClick={() => setSelfCheck(false)}>
+                      修改作答
                     </button>
                   ) : (
                     <button className="solid" onClick={advance}>
