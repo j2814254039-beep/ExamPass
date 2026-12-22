@@ -6,13 +6,11 @@ import {
   Plus,
   SlidersHorizontal,
 } from 'lucide-react'
-import { sectionOf, sortSections, type Bank, type ThemeId } from './quiz.ts'
-import { MASCOTS } from './mascots.ts'
+import { sectionOf, sortSections, type Bank } from './quiz.ts'
 
 export function HomeView({
   banks,
   activeBank,
-  theme,
   materialCount,
   onContinuePractice,
   onOpenSetup,
@@ -25,7 +23,6 @@ export function HomeView({
 }: {
   banks: Bank[]
   activeBank: Bank
-  theme: ThemeId
   materialCount: number
   onContinuePractice: () => void
   onOpenSetup: (bank: Bank) => void
@@ -36,7 +33,6 @@ export function HomeView({
   onOpenMaterials: () => void
   onOpenImport: () => void
 }) {
-  const mascot = MASCOTS[theme]
   const totalQuestions = banks.reduce((s, b) => s + b.questions.length, 0)
   const totalAnswered = banks.reduce(
     (s, b) => s + Object.values(b.entries).filter((e) => e.result).length,
@@ -72,8 +68,7 @@ export function HomeView({
             {activeDone} 题{activeWrong ? `，待巩固错题 ${activeWrong} 道` : ''}。所有学习记录均保存在本机。
           </p>
           <div className="row hero-actions">
-            <button className="solid hero-light peek-host" onClick={() => onOpenSetup(activeBank)}>
-              <img className="peek-mascot" src={mascot} alt="" aria-hidden="true" />
+            <button className="solid hero-light" onClick={() => onOpenSetup(activeBank)}>
               <Play size={17} />
               配置并开始刷题
             </button>
@@ -86,9 +81,6 @@ export function HomeView({
               导入新资料
             </button>
           </div>
-        </div>
-        <div className="hero-mascot" aria-hidden="true">
-          <img src={mascot} alt="" />
         </div>
       </section>
 
