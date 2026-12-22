@@ -190,6 +190,31 @@ public final class MainActivity extends Activity {
             }
         } finally { connection.disconnect(); }
     }
+    private void models(int id,String rawUrl) throws Exception {
+        String key = credential(null);
+        if (key.isEmpty()) { reply(id,401,""); return; }
+        String defaultModels = ENDPOINT.replace("/chat/completions","/models");
+        String target = (rawUrl != null && (rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) ? rawUrl : defaultModels;
+        HttpURLConnection connection = (HttpURLConnection)new URL(target).openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(12000);
+            connection.setReadTimeout(20000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Authorization","Bearer "+key);
+            int code = connection.getResponseCode();
+            if (code != 200) { reply(id,code,""); return; }
+            try(InputStream in = connection.getInputStream()){
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] chunk=new byte[8192];
+                for(int n;(n=in.read(chunk))!=-1;) {
+                    bytes.write(chunk,0,n);
+                    if(bytes.size()>2097152)throw new IOException();
+                }
+                reply(id,200,bytes.toString("UTF-8"));
+            }
+        } finally { connection.disconnect(); }
+    }
     public final class Bridge {
         private final ArrayList<Uri> folderFiles=new ArrayList<>();
         private InputStream stream;
@@ -268,6 +293,7 @@ public final class MainActivity extends Activity {
                         case "has": reply(id,200,Boolean.toString(!credential(null).isEmpty())); break;
                         case "save": reply(id,200,credential(m.getString("value"))); break;
                         case "request": request(id,m.getString("value"),m.optString("url","")); break;
+                        case "models": models(id,m.optString("url","")); break;
                         default: reply(id,400,"");
                     }
                 } catch(Exception e) { reply(id,500,""); }

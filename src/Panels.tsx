@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette } from 'lucide-react'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw } from 'lucide-react'
 import { citations, DEFAULT_AI_CONFIG, THEMES, type AiConfig, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
-import { saveKey, ask, native, setAiConfig } from './ai.ts'
+import { saveKey, ask, native, setAiConfig, testAndFetchModels } from './ai.ts'
 
 export function Panel({
   title,
@@ -133,6 +133,10 @@ export function Settings({
 }) {
   const currentTheme: ThemeId = data.theme || 'anime'
   const ai: Partial<AiConfig> = data.ai || {}
+  const [testing, setTesting] = useState(false)
+  const [models, setModels] = useState<string[]>([])
+  const [checkMsg, setCheckMsg] = useState('')
+  const [checkErr, setCheckErr] = useState('')
   const updateAi = (patch: Partial<AiConfig>) => {
     const next = { ...ai, ...patch }
     setAiConfig(next)
@@ -143,6 +147,21 @@ export function Settings({
     if (!trimmed) return undefined
     const n = Number(trimmed)
     return Number.isFinite(n) ? n : undefined
+  }
+  async function checkConnection() {
+    if (testing) return
+    setTesting(true)
+    setCheckMsg('')
+    setCheckErr('')
+    try {
+      const list = await testAndFetchModels(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl)
+      setModels(list)
+      setCheckMsg(list.length ? `连接成功，Key 有效（已获取 ${list.length} 个模型）` : '连接成功，Key 有效')
+    } catch (e) {
+      setCheckErr(message(e))
+    } finally {
+      setTesting(false)
+    }
   }
   return (
     <div className="stack">
@@ -218,13 +237,44 @@ export function Settings({
           </label>
           <label className="field">
             模型名称（Model）
-            <input
-              type="text"
-              value={ai.model ?? DEFAULT_AI_CONFIG.model}
-              placeholder="例如 deepseek-flash、gpt-4o-mini"
-              onChange={(e) => updateAi({ model: e.target.value })}
-            />
+            <div className="row">
+              <input
+                type="text"
+                value={ai.model ?? DEFAULT_AI_CONFIG.model}
+                placeholder="例如 deepseek-flash、gpt-4o-mini"
+                onChange={(e) => updateAi({ model: e.target.value })}
+              />
+              <button
+                type="button"
+                className="outline"
+                disabled={testing || !keys.ready}
+                onClick={checkConnection}
+              >
+                <RefreshCw size={15} />
+                {testing ? '校验中…' : '校验并获取模型'}
+              </button>
+            </div>
           </label>
+          {checkMsg && <p className="good">{checkMsg}</p>}
+          {checkErr && <p role="alert">{checkErr}</p>}
+          {models.length > 0 && (
+            <label className="field">
+              选择已获取的模型（{models.length} 个）
+              <select
+                value={models.includes(ai.model ?? DEFAULT_AI_CONFIG.model) ? (ai.model ?? DEFAULT_AI_CONFIG.model) : ''}
+                onChange={(e) => {
+                  if (e.target.value) updateAi({ model: e.target.value })
+                }}
+              >
+                <option value="">点击从列表中选用模型…</option>
+                {models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="ai-param-grid">
             <label className="field">
               温度 (0~2)

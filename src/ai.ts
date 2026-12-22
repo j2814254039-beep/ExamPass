@@ -25,7 +25,7 @@ webview?.addEventListener('message', (event) => {
   const { id, status, body } = JSON.parse(event.data)
   host.examReply!(id, status, body)
 })
-function device(action: 'has' | 'save' | 'request', value = '', url = '') {
+function device(action: 'has' | 'save' | 'request' | 'models', value = '', url = '') {
   return new Promise<{ status: number; body: string }>((resolve, reject) => {
     const id = ++sequence
     const timer = setTimeout(
@@ -54,6 +54,59 @@ export function normalizeApiUrl(raw?: string) {
   if (!/^https?:\/\/[^/\s]+/i.test(s)) throw Error('接口地址需以 https:// 或 http:// 开头。')
   if (/\/chat\/completions$/i.test(s)) return s
   return s + '/chat/completions'
+}
+export function modelsUrl(raw?: string) {
+  return normalizeApiUrl(raw).replace(/\/chat\/completions$/i, '/models')
+}
+export async function testAndFetchModels(apiUrl?: string): Promise<string[]> {
+  const endpoint = modelsUrl(apiUrl ?? activeConfig.apiUrl)
+  let status = 0,
+    body = ''
+  if (native) ({ status, body } = await device('models', '', endpoint))
+  else {
+    if (!sessionKey) throw Error('请先保存 API Key。')
+    try {
+      const res = await fetch(endpoint, {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + sessionKey },
+        redirect: 'error',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(20000),
+      })
+      status = res.status
+      if (res.ok) body = await res.text()
+    } catch {
+      throw Error('未连接到 AI 接口，请检查接口地址与网络。')
+    }
+  }
+  if (status === 401 || status === 403) throw Error('API Key 无效或无权限，请检查密钥。')
+  if (status === 404) throw Error('未找到模型列表接口（404），请检查接口地址。')
+  if (status !== 200) throw Error(`连接校验失败（HTTP ${status}），请检查接口地址与网络。`)
+  try {
+    const json = JSON.parse(body) as { data?: unknown; models?: unknown } | unknown[]
+    const list = Array.isArray(json)
+      ? json
+      : Array.isArray(json?.data)
+        ? json.data
+        : Array.isArray(json?.models)
+          ? json.models
+          : []
+    const ids = list
+      .map((item) => {
+        if (typeof item === 'string') return item.trim()
+        if (item && typeof item === 'object') {
+          const rec = item as { id?: unknown; name?: unknown }
+          if (typeof rec.id === 'string') return rec.id.trim()
+          if (typeof rec.name === 'string') return rec.name.trim()
+        }
+        return ''
+      })
+      .filter(Boolean)
+    return Array.from(new Set(ids)).sort((a, b) => a.localeCompare(b))
+  } catch {
+    return []
+  }
 }
 export function setAiConfig(cfg?: Partial<AiConfig>) {
   activeConfig = {

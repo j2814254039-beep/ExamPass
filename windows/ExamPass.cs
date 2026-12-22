@@ -119,6 +119,18 @@ internal sealed class ExamPass : Form {
                         }
                     }
                     break;
+                case "models":
+                    var mkey=ReadKey();
+                    if (mkey.Length==0) { status=401; break; }
+                    var mtarget = (!string.IsNullOrWhiteSpace(m.url) && (m.url.StartsWith("https://") || m.url.StartsWith("http://"))) ? m.url : Endpoint.Replace("/chat/completions","/models");
+                    using(var request=new HttpRequestMessage(HttpMethod.Get,mtarget)) {
+                        request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",mkey);
+                        using(var response=await http.SendAsync(request)) {
+                            status=(int)response.StatusCode;
+                            if (status==200) body=await response.Content.ReadAsStringAsync();
+                        }
+                    }
+                    break;
                 default: status=400; break;
             }
         } catch { status=500; body=""; }

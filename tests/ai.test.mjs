@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { example, initialData } from '../src/example.ts'
-import { ask, grade, saveKey, hasKey, processJob, normalizeApiUrl, setAiConfig } from '../src/ai.ts'
+import { ask, grade, saveKey, hasKey, processJob, normalizeApiUrl, modelsUrl, setAiConfig, testAndFetchModels } from '../src/ai.ts'
 test('DeepSeek request boundary and failure responses', async (t) => {
   setAiConfig()
   const { pages, questions } = example()
@@ -77,6 +77,20 @@ test('custom AI channel URL, model, sampling params and system persona prompt', 
   assert.equal(seenPayload.presence_penalty, 0.2)
   assert.equal(seenPayload.thinking, undefined)
   assert.match(seenPayload.messages[0].content, /傲娇猫娘指导老师/)
+
+  assert.equal(modelsUrl('https://api.openai.com/v1'), 'https://api.openai.com/v1/models')
+  assert.equal(modelsUrl('https://api.deepseek.com/chat/completions'), 'https://api.deepseek.com/models')
+
+  t.mock.method(globalThis, 'fetch', async (url, config) => {
+    assert.equal(url, 'https://api.openai.com/v1/models')
+    assert.equal(config.method, 'GET')
+    return Response.json({ data: [{ id: 'gpt-4o-mini' }, { id: 'gpt-4o' }] })
+  })
+  const fetched = await testAndFetchModels('https://api.openai.com/v1')
+  assert.deepEqual(fetched, ['gpt-4o', 'gpt-4o-mini'])
+
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }))
+  await assert.rejects(testAndFetchModels('https://api.openai.com/v1'), /API Key 无效/)
 
   setAiConfig()
   await saveKey('')
