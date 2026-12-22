@@ -27,7 +27,7 @@ import {
   type Picked,
   type SourceDoc,
 } from './picker.ts'
-import { localExtract, types, type Bank, type Page } from './quiz.ts'
+import { localExtract, sectionOf, types, type Bank, type Page } from './quiz.ts'
 
 const format =
   '1. 栈的特点是什么？\nA. 先进先出\nB. 后进先出\n答案：B\n解析：最后进入栈的元素最先被移除。'
@@ -128,10 +128,14 @@ export function ReviewView({
       </div>
 
       <div className="card stack">
-        <h3>题目清单（{preview.questions.length} 道）</h3>
+        <h3>
+          题目清单（{preview.questions.length} 道 ·{' '}
+          {new Set(preview.questions.map((q) => sectionOf(q, preview.pages))).size} 个章节）
+        </h3>
         {preview.questions.map((q, i) => (
           <details key={i} className="preview-q" open={i < 3}>
             <summary>
+              <span className="badge">{sectionOf(q, preview.pages)}</span>{' '}
               <span className="badge">{types[q.type]}</span>{' '}
               {q.source.kind === 'derived' && <span className="badge derived">非原题</span>}{' '}
               {i + 1}. {q.stem}

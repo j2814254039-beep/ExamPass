@@ -1,0 +1,671 @@
+import { useState } from 'react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  ChevronRight,
+  FileText,
+  FolderTree,
+  Layers,
+  NotebookPen,
+  Pencil,
+  Play,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react'
+import { sectionOf, types, type Bank, type Entry, type Question } from './quiz.ts'
+
+export type ManageTab = 'chapters' | 'wrong' | 'types'
+export type PracticeScope = {
+  bankId: string
+  section?: string
+  type?: Question['type']
+  origin?: 'original' | 'derived'
+  onlyWrong?: boolean
+  label: string
+}
+
+function removeQuestionFromBank(bank: Bank, targetIdx: number): Partial<Bank> {
+  const questions = bank.questions.filter((_, i) => i !== targetIdx)
+  const entries: Record<number, Entry> = {}
+  Object.entries(bank.entries).forEach(([k, v]) => {
+    const idx = Number(k)
+    if (idx < targetIdx) entries[idx] = v
+    else if (idx > targetIdx) entries[idx - 1] = v
+  })
+  const nextIndex = Math.max(0, Math.min(bank.index > targetIdx ? bank.index - 1 : bank.index, questions.length - 1))
+  return { questions, entries, index: nextIndex }
+}
+
+export function BankManageView({
+  bank,
+  initialTab = 'chapters',
+  onBack,
+  onPractice,
+  onViewSource,
+  onUpdateBank,
+  onReset,
+  onDelete,
+}: {
+  bank: Bank
+  initialTab?: ManageTab
+  onBack: () => void
+  onPractice: (scope?: PracticeScope, startIndex?: number, clearResult?: boolean) => void
+  onViewSource: (index: number) => void
+  onUpdateBank: (fn: (b: Bank) => Partial<Bank>) => void
+  onReset: () => void
+  onDelete?: () => void
+}) {
+  const [tab, setTab] = useState<ManageTab>(initialTab)
+  const [search, setSearch] = useState('')
+  const [sectionFilter, setSectionFilter] = useState('all')
+  const [typeFilter, setTypeFilter] = useState<'all' | Question['type']>('all')
+  const [originFilter, setOriginFilter] = useState<'all' | 'original' | 'derived'>('all')
+  const [editingBankName, setEditingBankName] = useState(false)
+  const [bankNameDraft, setBankNameDraft] = useState(bank.name)
+  const [renamingSection, setRenamingSection] = useState<string | null>(null)
+  const [sectionDraft, setSectionDraft] = useState('')
+
+  const items = bank.questions.map((q, i) => ({
+    q,
+    i,
+    e: bank.entries[i],
+    section: sectionOf(q, bank.pages),
+  }))
+
+  const sections = Array.from(new Set(items.map((x) => x.section)))
+  const answered = items.filter((x) => x.e?.result)
+  const correctCount = answered.filter((x) => x.e?.result?.correct).length
+  const wrongItems = items.filter((x) => x.e?.wrong)
+  const rate = answered.length ? Math.round((correctCount / answered.length) * 100) : 0
+
+  const matchFilters = (x: (typeof items)[number]) =>
+    (sectionFilter === 'all' || x.section === sectionFilter) &&
+    (typeFilter === 'all' || x.q.type === typeFilter) &&
+    (originFilter === 'all' || x.q.source.kind === originFilter) &&
+    (!search.trim() ||
+      x.q.stem.toLowerCase().includes(search.trim().toLowerCase()) ||
+      x.section.toLowerCase().includes(search.trim().toLowerCase()))
+
+  const filteredItems = items.filter(matchFilters)
+  const filteredWrong = wrongItems.filter(matchFilters)
+
+  const grouped = new Map<string, typeof filteredItems>()
+  for (const item of filteredItems) {
+    if (!grouped.has(item.section)) grouped.set(item.section, [])
+    grouped.get(item.section)!.push(item)
+  }
+
+  const typeStats = (Object.keys(types) as Question['type'][])
+    .map((key) => {
+      const list = items.filter((x) => x.q.type === key)
+      return {
+        key,
+        label: types[key],
+        count: list.length,
+        done: list.filter((x) => x.e?.result).length,
+        wrong: list.filter((x) => x.e?.wrong).length,
+      }
+    })
+    .filter((s) => s.count > 0)
+
+  function saveBankName() {
+    const trimmed = bankNameDraft.trim()
+    if (trimmed && trimmed !== bank.name) onUpdateBank(() => ({ name: trimmed }))
+    setEditingBankName(false)
+  }
+
+  function renameSection(oldName: string) {
+    const next = sectionDraft.trim()
+    if (next && next !== oldName) {
+      onUpdateBank((b) => ({
+        questions: b.questions.map((q) =>
+          sectionOf(q, b.pages) === oldName ? { ...q, section: next } : q,
+        ),
+      }))
+      if (sectionFilter === oldName) setSectionFilter(next)
+    }
+    setRenamingSection(null)
+  }
+
+  function changeQuestionSection(idx: number, nextSection: string) {
+    const trimmed = nextSection.trim()
+    if (!trimmed) return
+    onUpdateBank((b) => ({
+      questions: b.questions.map((q, i) => (i === idx ? { ...q, section: trimmed } : q)),
+    }))
+  }
+
+  function startFilteredPractice() {
+    if (!filteredItems.length) return
+    const parts = [
+      sectionFilter !== 'all' ? sectionFilter : '',
+      typeFilter !== 'all' ? types[typeFilter] : '',
+      originFilter === 'original' ? '仅原题' : originFilter === 'derived' ? '仅非原题' : '',
+    ].filter(Boolean)
+    const scope: PracticeScope | undefined = parts.length
+      ? {
+          bankId: bank.id,
+          section: sectionFilter !== 'all' ? sectionFilter : undefined,
+          type: typeFilter !== 'all' ? typeFilter : undefined,
+          origin: originFilter !== 'all' ? originFilter : undefined,
+          label: parts.join(' · '),
+        }
+      : undefined
+    onPractice(scope, filteredItems[0].i)
+  }
+
+  return (
+    <div className="page-view">
+      <div className="page-head between">
+        <div className="row">
+          <button className="outline" onClick={onBack}>
+            <ArrowLeft />
+            题库列表
+          </button>
+          <div>
+            {editingBankName ? (
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  saveBankName()
+                }}
+              >
+                <input
+                  aria-label="修改题库名称"
+                  value={bankNameDraft}
+                  maxLength={80}
+                  autoFocus
+                  onChange={(e) => setBankNameDraft(e.target.value)}
+                />
+                <button className="solid" type="submit">
+                  <Check size={16} />
+                  保存
+                </button>
+              </form>
+            ) : (
+              <div className="row">
+                <h1>{bank.name}</h1>
+                {bank.id !== 'sample' && (
+                  <button
+                    className="icon"
+                    aria-label="重命名题库"
+                    title="重命名题库"
+                    onClick={() => {
+                      setBankNameDraft(bank.name)
+                      setEditingBankName(true)
+                    }}
+                  >
+                    <Pencil size={17} />
+                  </button>
+                )}
+              </div>
+            )}
+            <p className="muted">
+              来源：{bank.file} · {bank.pages.length} 页资料 · 管理章节划分、题型分布与本库错题
+            </p>
+          </div>
+        </div>
+        <div className="row manage-head-actions">
+          <button className="outline" onClick={onReset}>
+            <RotateCcw size={16} />
+            重置进度
+          </button>
+          {onDelete && (
+            <button className="outline danger-outline" onClick={onDelete}>
+              <Trash2 size={16} />
+              删除题库
+            </button>
+          )}
+          <button className="solid" onClick={() => onPractice(undefined, bank.index)}>
+            <Play size={16} />
+            全部练习
+          </button>
+        </div>
+      </div>
+
+      <div className="stat-grid">
+        <div className="card stat">
+          <span className="muted">总题数</span>
+          <strong>{bank.questions.length}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted">章节 / 知识点</span>
+          <strong>{sections.length}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted">已答 / 正确率</span>
+          <strong>
+            {answered.length} · {answered.length ? `${rate}%` : '--'}
+          </strong>
+        </div>
+        <div className="card stat">
+          <span className="muted">本库错题</span>
+          <strong className={wrongItems.length ? 'bad' : ''}>{wrongItems.length}</strong>
+        </div>
+      </div>
+
+      <div className="mode three manage-tabs" role="tablist" aria-label="题库管理视图">
+        <button
+          role="tab"
+          aria-selected={tab === 'chapters'}
+          aria-pressed={tab === 'chapters'}
+          onClick={() => setTab('chapters')}
+        >
+          <FolderTree size={16} />
+          章节与题目（{bank.questions.length}）
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'wrong'}
+          aria-pressed={tab === 'wrong'}
+          onClick={() => setTab('wrong')}
+        >
+          <NotebookPen size={16} />
+          本库错题本（{wrongItems.length}）
+        </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'types'}
+          aria-pressed={tab === 'types'}
+          onClick={() => setTab('types')}
+        >
+          <Layers size={16} />
+          题型与结构（{typeStats.length}）
+        </button>
+      </div>
+
+      {(tab === 'chapters' || tab === 'wrong') && (
+        <div className="card manage-filter">
+          <input
+            placeholder="搜索题干或章节名…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select
+            aria-label="按章节筛选"
+            value={sectionFilter}
+            onChange={(e) => setSectionFilter(e.target.value)}
+          >
+            <option value="all">全部章节（{sections.length}）</option>
+            {sections.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="按题型筛选"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value as 'all' | Question['type'])}
+          >
+            <option value="all">全部题型</option>
+            {typeStats.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}（{s.count}）
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="按来源筛选"
+            value={originFilter}
+            onChange={(e) => setOriginFilter(e.target.value as 'all' | 'original' | 'derived')}
+          >
+            <option value="all">全部来源</option>
+            <option value="original">仅课件原题</option>
+            <option value="derived">仅非原题 / 仿题</option>
+          </select>
+        </div>
+      )}
+
+      {tab === 'chapters' && (
+        <div className="stack">
+          <div className="between">
+            <span className="muted">
+              当前匹配 {filteredItems.length} 题，分布在 {grouped.size} 个章节/模块中
+            </span>
+            {filteredItems.length > 0 &&
+              (sectionFilter !== 'all' || typeFilter !== 'all' || originFilter !== 'all') && (
+                <button className="solid" onClick={startFilteredPractice}>
+                  <Play size={16} />
+                  练习当前筛选（{filteredItems.length} 题）
+                </button>
+              )}
+          </div>
+
+          {!filteredItems.length ? (
+            <div className="card empty-state">
+              <p className="muted">没有符合当前筛选条件的题目。</p>
+            </div>
+          ) : (
+            Array.from(grouped.entries()).map(([sec, list]) => {
+              const secWrong = list.filter((x) => x.e?.wrong).length
+              const secDone = list.filter((x) => x.e?.result).length
+              return (
+                <section key={sec} className="card section-group stack">
+                  <div className="between section-group-head">
+                    {renamingSection === sec ? (
+                      <form
+                        className="row"
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          renameSection(sec)
+                        }}
+                      >
+                        <input
+                          aria-label="新章节名称"
+                          value={sectionDraft}
+                          maxLength={60}
+                          autoFocus
+                          onChange={(e) => setSectionDraft(e.target.value)}
+                        />
+                        <button className="solid" type="submit">
+                          保存
+                        </button>
+                        <button
+                          className="outline"
+                          type="button"
+                          onClick={() => setRenamingSection(null)}
+                        >
+                          取消
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="row">
+                        <BookOpen size={18} />
+                        <h3>{sec}</h3>
+                        <span className="badge">{list.length} 题</span>
+                        <small>
+                          已答 {secDone} · 错题 {secWrong}
+                        </small>
+                        <button
+                          className="icon"
+                          aria-label={'重命名章节 ' + sec}
+                          title="重命名章节"
+                          onClick={() => {
+                            setRenamingSection(sec)
+                            setSectionDraft(sec)
+                          }}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      className="outline"
+                      onClick={() =>
+                        onPractice({ bankId: bank.id, section: sec, label: sec }, list[0].i)
+                      }
+                    >
+                      <Play size={15} />
+                      专练本章
+                    </button>
+                  </div>
+
+                  <div className="stack">
+                    {list.map(({ q, i, e }) => (
+                      <article key={i} className="q-row stack">
+                        <div className="between record-meta">
+                          <div className="row">
+                            <span className="badge">#{i + 1}</span>
+                            <span className="badge">{types[q.type]}</span>
+                            <span className={q.source.kind === 'original' ? 'badge' : 'badge derived'}>
+                              {q.source.kind === 'original' ? '课件原题' : '非原题'}
+                            </span>
+                            {e?.wrong && <span className="badge wrong-badge">错题</span>}
+                          </div>
+                          <div className="row">
+                            <select
+                              className="mini-select"
+                              aria-label={`修改第 ${i + 1} 题所属章节`}
+                              value={sec}
+                              onChange={(ev) => changeQuestionSection(i, ev.target.value)}
+                            >
+                              {sections.map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              className="link"
+                              onClick={() =>
+                                onPractice(
+                                  { bankId: bank.id, section: sec, label: sec },
+                                  i,
+                                )
+                              }
+                            >
+                              去练习
+                            </button>
+                            <button className="link" onClick={() => onViewSource(i)}>
+                              看原文
+                            </button>
+                            {bank.questions.length > 1 && (
+                              <button
+                                className="icon"
+                                aria-label={`删除第 ${i + 1} 题`}
+                                title="从本题库删除"
+                                onClick={() => onUpdateBank((b) => removeQuestionFromBank(b, i))}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <p className="q-row-stem">{q.stem}</p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )
+            })
+          )}
+        </div>
+      )}
+
+      {tab === 'wrong' && (
+        <div className="stack">
+          <div className="between">
+            <span className="muted">
+              当前题库共 {wrongItems.length} 道错题{filteredWrong.length !== wrongItems.length ? `（筛选出 ${filteredWrong.length} 道）` : ''}
+            </span>
+            {filteredWrong.length > 0 && (
+              <button
+                className="solid"
+                onClick={() =>
+                  onPractice(
+                    {
+                      bankId: bank.id,
+                      onlyWrong: true,
+                      section: sectionFilter !== 'all' ? sectionFilter : undefined,
+                      type: typeFilter !== 'all' ? typeFilter : undefined,
+                      label: '本库错题专项',
+                    },
+                    filteredWrong[0].i,
+                    true,
+                  )
+                }
+              >
+                <Play size={16} />
+                重练本库错题（{filteredWrong.length} 题）
+              </button>
+            )}
+          </div>
+
+          {!filteredWrong.length ? (
+            <div className="card empty-state">
+              <p className="muted">
+                {wrongItems.length
+                  ? '没有匹配当前筛选条件的错题。'
+                  : '当前题库暂无错题！答错的题目会自动归档到对应题库的错题本中。'}
+              </p>
+            </div>
+          ) : (
+            <div className="record-list stack">
+              {filteredWrong.map(({ i, q, e, section }) => {
+                const ansText = q.answer.values
+                  .map((v, idx) => (q.type === 'matching' ? q.left![idx].id + ' → ' + v : v))
+                  .join('、')
+                return (
+                  <article className="card record-card stack" key={i}>
+                    <div className="between record-meta">
+                      <div className="row">
+                        <span className="badge">{section}</span>
+                        <span className="badge">{types[q.type]}</span>
+                        <span className={q.source.kind === 'original' ? 'badge' : 'badge derived'}>
+                          {q.source.kind === 'original' ? '课件原题' : '非原题'}
+                        </span>
+                      </div>
+                      <small>历史作答 {e?.history?.length || 0} 次</small>
+                    </div>
+
+                    <h3 className="record-stem">{q.stem}</h3>
+
+                    {q.options.length > 0 && q.type !== 'matching' && (
+                      <div className="record-options">
+                        {q.options.map((o) => (
+                          <span key={o.id}>
+                            <b>{o.id}.</b> {o.text}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <details>
+                      <summary>查看参考答案与解析</summary>
+                      <div className="stack">
+                        <p>
+                          <b>参考答案：</b>
+                          {ansText}
+                        </p>
+                        <p>
+                          <b>解析：</b>
+                          {q.explanation.text}
+                        </p>
+                      </div>
+                    </details>
+
+                    {e?.history && e.history.length > 0 && (
+                      <details>
+                        <summary>历史作答记录（{e.history.length} 次）</summary>
+                        <div className="stack">
+                          {e.history.map((a, n) => (
+                            <p key={n} className={a.correct ? 'good' : 'bad'}>
+                              第 {n + 1} 次：{a.correct ? '正确' : '有误'}　作答：{a.values.join('、')}
+                            </p>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+
+                    <div className="row record-actions">
+                      <button
+                        className="solid"
+                        onClick={() => {
+                          onUpdateBank((b) => ({
+                            entries: { ...b.entries, [i]: { ...e, result: undefined, draft: [] } },
+                          }))
+                          onPractice({ bankId: bank.id, onlyWrong: true, label: '本库错题专项' }, i)
+                        }}
+                      >
+                        重新练习
+                      </button>
+                      <button className="outline" onClick={() => onViewSource(i)}>
+                        <FileText size={16} />
+                        查看原文
+                      </button>
+                      <button
+                        className="link"
+                        onClick={() =>
+                          onUpdateBank((b) => ({
+                            entries: { ...b.entries, [i]: { ...e, wrong: false } },
+                          }))
+                        }
+                      >
+                        标记掌握
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'types' && (
+        <div className="settings-grid">
+          <section className="card stack">
+            <h3>
+              <Layers size={19} />
+              题型分布管理
+            </h3>
+            {typeStats.map((s) => {
+              const pct = Math.round((s.count / Math.max(1, bank.questions.length)) * 100)
+              return (
+                <div key={s.key} className="type-stat-row stack">
+                  <div className="between">
+                    <div className="row">
+                      <strong>{s.label}</strong>
+                      <span className="badge">{s.count} 题（{pct}%）</span>
+                    </div>
+                    <button
+                      className="outline"
+                      onClick={() => {
+                        const firstIdx = items.find((x) => x.q.type === s.key)?.i ?? 0
+                        onPractice({ bankId: bank.id, type: s.key, label: s.label }, firstIdx)
+                      }}
+                    >
+                      专练该题型
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                  <progress value={s.count} max={bank.questions.length} />
+                  <small>
+                    已答 {s.done} / {s.count} · 错题 {s.wrong}
+                  </small>
+                </div>
+              )
+            })}
+          </section>
+
+          <section className="card stack">
+            <h3>
+              <FolderTree size={19} />
+              章节 / 知识点结构
+            </h3>
+            {sections.map((sec) => {
+              const list = items.filter((x) => x.section === sec)
+              const orig = list.filter((x) => x.q.source.kind === 'original').length
+              const wrong = list.filter((x) => x.e?.wrong).length
+              return (
+                <div key={sec} className="type-stat-row stack">
+                  <div className="between">
+                    <div className="row">
+                      <strong>{sec}</strong>
+                      <span className="badge">{list.length} 题</span>
+                    </div>
+                    <button
+                      className="outline"
+                      onClick={() =>
+                        onPractice({ bankId: bank.id, section: sec, label: sec }, list[0].i)
+                      }
+                    >
+                      专练本章
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                  <small>
+                    原题 {orig} · 非原题 {list.length - orig} · 错题 {wrong}
+                  </small>
+                </div>
+              )
+            })}
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}

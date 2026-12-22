@@ -1817,3 +1817,140 @@ summary {
     bottom: 78px;
   }
 }
+
+/* Bank management, chapter grouping & practice scope */
+.section-tag {
+  font-size: 13px;
+  font-weight: 600;
+  color: #36507d;
+  background: #edf2fb;
+  padding: 4px 10px;
+  border-radius: 7px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scope-banner {
+  background: var(--wash);
+  border: 1px solid #c9dafc;
+  color: #1945ad;
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.scope-banner .link {
+  color: var(--blue);
+  min-height: 32px;
+}
+.sheet-section {
+  margin-top: 12px;
+}
+.sheet-section select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #ced9ea;
+  background: #fbfcfe;
+  font-size: 13px;
+}
+.manage-head-actions {
+  flex-wrap: wrap;
+}
+.danger-outline {
+  color: var(--red);
+  border-color: #f0c0c4;
+}
+.danger-outline:hover:not(:disabled) {
+  color: var(--red);
+  border-color: var(--red);
+  background: var(--rose);
+}
+.manage-tabs button {
+  padding: 11px 10px;
+}
+.manage-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(130px, 1fr));
+  gap: 10px;
+  padding: 16px;
+}
+.section-group-head {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.section-group-head h3 {
+  font-size: 18px;
+}
+.q-row {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f9fbff;
+  border: 1px solid var(--line);
+  gap: 8px;
+}
+.q-row-stem {
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mini-select {
+  width: auto !important;
+  max-width: 180px;
+  padding: 5px 8px !important;
+  font-size: 13px !important;
+}
+.wrong-badge {
+  background: var(--rose);
+  color: var(--red);
+}
+.type-stat-row {
+  padding: 12px 14px;
+  background: var(--bg);
+  border-radius: 12px;
+  gap: 8px;
+}
+.type-stat-row progress {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  border: 0;
+  background: #dde6f5;
+  overflow: hidden;
+}
+.type-stat-row progress::-webkit-progress-bar {
+  background: #dde6f5;
+}
+.type-stat-row progress::-webkit-progress-value {
+  background: var(--blue);
+}
+.bank-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bank-actions .outline,
+.bank-actions .solid {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .manage-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .manage-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .section-tag {
+    font-size: 12px;
+    padding: 3px 7px;
+    max-width: 140px;
+  }
+}

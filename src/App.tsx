@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
   Layers,
-  NotebookPen,
   Bookmark,
   Plus,
   ChevronDown,
@@ -24,27 +23,29 @@ import {
   ArrowLeft,
   Library,
   FileText,
+  NotebookPen,
+  SlidersHorizontal,
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
 import { Panel, Settings, Sources, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
+import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
 import { TaskDock } from './TaskDock.tsx'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey } from './ai.ts'
 import type { Bank, Entry, Data, Attempt } from './quiz.ts'
-import { types, correctAnswer } from './quiz.ts'
+import { types, correctAnswer, sectionOf } from './quiz.ts'
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
 const tabs = [
   ['练习', BookOpen],
   ['题库', Layers],
-  ['错题本', NotebookPen],
   ['收藏', Bookmark],
 ] as const
 type Tab = (typeof tabs)[number][0]
-type PageView = Tab | '导入资料' | '设置' | '课件原文' | '核对题目'
+type PageView = Tab | '导入资料' | '设置' | '课件原文' | '核对题目' | '题库管理'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
 
@@ -54,6 +55,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<PageView>('练习')
   const [modal, setModal] = useState<Modal>(null)
+  const [managingId, setManagingId] = useState('')
+  const [manageTab, setManageTab] = useState<ManageTab>('chapters')
+  const [scope, setScope] = useState<PracticeScope | null>(null)
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
   const [tasks, setTasks] = useState<BackgroundTask[]>([])
@@ -84,8 +88,24 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
   const keys = { ready, onKey: setReady }
   const bank = data.banks.find((b) => b.id === data.active) || data.banks[0]
-  const { questions, entries, index } = bank
+  const { questions, entries } = bank
+  const activeScope = scope && scope.bankId === bank.id ? scope : null
+  const rawAllowed = questions
+    .map((_, i) => i)
+    .filter((i) => {
+      const item = questions[i]
+      if (bank.onlyOriginal && item.source.kind !== 'original') return false
+      if (!activeScope) return true
+      if (activeScope.section && sectionOf(item, bank.pages) !== activeScope.section) return false
+      if (activeScope.type && item.type !== activeScope.type) return false
+      if (activeScope.origin && item.source.kind !== activeScope.origin) return false
+      if (activeScope.onlyWrong && !entries[i]?.wrong) return false
+      return true
+    })
+  const allowed = rawAllowed.length ? rawAllowed : questions.map((_, i) => i)
+  const index = allowed.includes(bank.index) ? bank.index : allowed[0]
   const q = questions[index]
+  const bankSections = Array.from(new Set(questions.map((item) => sectionOf(item, bank.pages))))
   const entry = entries[index] || empty
   const result = entry.result
   const draft = entry.draft || []
@@ -103,9 +123,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       : matching
         ? []
         : q.options
-  const allowed = questions
-    .map((_, i) => i)
-    .filter((i) => !bank.onlyOriginal || questions[i].source.kind === 'original')
   const pos = allowed.indexOf(index)
   const done = allowed.filter((i) => entries[i]?.result).length
   const passed = allowed.filter((i) => entries[i]?.result?.correct).length
@@ -139,9 +156,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function closeModal() {
     setModal(null)
   }
+  function openBankManage(bankId: string, tab: ManageTab = 'chapters') {
+    if (busy) return
+    setManagingId(bankId)
+    setManageTab(tab)
+    setModal(null)
+    setView('题库管理')
+    window.scrollTo(0, 0)
+  }
   function saveBank(b: Bank, taskId?: string) {
     update({ banks: [b, ...data.banks], active: b.id })
     if (taskId) taskManager.current!.remove(taskId)
+    setScope(null)
     setReviewData(null)
     setView('练习')
     window.scrollTo(0, 0)
@@ -172,6 +198,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         if (!busy) setModal(null)
         return true
       }
+      if (view === '题库管理') {
+        if (!busy) setView('题库')
+        return true
+      }
       if (view !== '练习') {
         if (!busy) setView('练习')
         return true
@@ -191,15 +221,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setError('')
     window.scrollTo(0, 0)
   }
-  function select(b: Bank, i = b.index, targetView: PageView = '练习') {
+  function select(b: Bank, i = b.index, targetView: PageView = '练习', nextScope: PracticeScope | null = null) {
+    const safeIdx = Math.max(0, Math.min(i, b.questions.length - 1))
     update({
       active: b.id,
       banks: data.banks.map((t) =>
         t.id === b.id
-          ? { ...b, index: i, onlyOriginal: b.onlyOriginal && b.questions[i].source.kind === 'original' }
+          ? { ...b, index: safeIdx, onlyOriginal: b.onlyOriginal && b.questions[safeIdx].source.kind === 'original' }
           : t,
       ),
     })
+    setScope(nextScope)
     setModal(null)
     setView(targetView)
     setError('')
@@ -320,6 +352,34 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         <span>错误</span>
         <span>未答</span>
       </div>
+      {bankSections.length > 1 && (
+        <label className="field sheet-section">
+          <small>按章节筛选</small>
+          <select
+            aria-label="答题卡按章节筛选"
+            value={activeScope?.section || 'all'}
+            disabled={busy}
+            onChange={(e) => {
+              const sec = e.target.value
+              if (sec === 'all') {
+                setScope(null)
+              } else {
+                const first = questions.findIndex((item) => sectionOf(item, bank.pages) === sec)
+                setScope({ bankId: bank.id, section: sec, label: sec })
+                if (first >= 0) edit(() => ({ index: first }))
+              }
+              setModal(null)
+            }}
+          >
+            <option value="all">全部章节（{questions.length} 题）</option>
+            {bankSections.map((sec) => (
+              <option key={sec} value={sec}>
+                {sec}（{questions.filter((item) => sectionOf(item, bank.pages) === sec).length}）
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {hasMixed && (
         <label className="only">
           <input
@@ -344,9 +404,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const allItems = data.banks.flatMap((b) =>
     b.questions.map((item, i) => ({ b, item, i, e: b.entries[i] })),
   )
-  const listEntries = allItems.filter(
+  const savedEntries = allItems.filter(
     ({ b, item, e }) =>
-      (view === '收藏' ? e?.saved : e?.wrong) &&
+      e?.saved &&
       (bankFilter === 'all' || b.id === bankFilter) &&
       (!search.trim() || item.stem.toLowerCase().includes(search.trim().toLowerCase())),
   )
@@ -357,9 +417,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     (s, b) => s + Object.values(b.entries).filter((e) => e.result).length,
     0,
   )
-  const topTab = tabs.find((x) => x[0] === view)?.[0] || (view === '课件原文' ? '练习' : null)
+  const topTab =
+    tabs.find((x) => x[0] === view)?.[0] ||
+    (view === '课件原文' ? '练习' : view === '题库管理' ? '题库' : null)
   const showExplanation = answered || selfCheck
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank.id)) || bank
+  const managedBank = data.banks.find((b) => b.id === managingId) || bank
 
   return (
     <div className={focus && view === '练习' ? 'app focused' : 'app'}>
@@ -468,12 +531,47 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </div>
         )}
 
+        {view === '题库管理' && (
+          <BankManageView
+            key={managedBank.id + '-' + manageTab}
+            bank={managedBank}
+            initialTab={manageTab}
+            onBack={() => navigate('题库')}
+            onPractice={(nextScope, startIndex = managedBank.index, clearWrongResults = false) => {
+              let targetBank = managedBank
+              if (clearWrongResults) {
+                const nextEntries = { ...managedBank.entries }
+                Object.entries(nextEntries).forEach(([k, v]) => {
+                  if (v?.wrong) nextEntries[Number(k)] = { ...v, result: undefined, draft: [] }
+                })
+                targetBank = { ...managedBank, entries: nextEntries }
+              }
+              setSelfCheck(false)
+              select(targetBank, startIndex, '练习', nextScope || null)
+            }}
+            onViewSource={(idx) => select(managedBank, idx, '课件原文', null)}
+            onUpdateBank={(fn) => edit(fn, managedBank.id)}
+            onReset={() => {
+              setResetTarget(managedBank.id)
+              openModal('重置进度')
+            }}
+            onDelete={
+              managedBank.id !== 'sample'
+                ? () => {
+                    setRemoving(managedBank.id)
+                    openModal('删除题库')
+                  }
+                : undefined
+            }
+          />
+        )}
+
         {view === '题库' && (
           <div className="page-view">
             <div className="page-head between">
               <div>
                 <h1>题库管理</h1>
-                <p className="muted">查看各题库练习进度、原题占比与来源资料，随时切换或导入新资料</p>
+                <p className="muted">按题库独立管理章节、题型与专属错题本，随时切换或导入新资料</p>
               </div>
               <button className="solid" onClick={() => navigate('导入资料')}>
                 <Plus size={18} />
@@ -511,6 +609,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 const bSaved = Object.values(b.entries).filter((e) => e.saved).length
                 const bOrig = b.questions.filter((x) => x.source.kind === 'original').length
                 const bDerived = b.questions.length - bOrig
+                const bSections = new Set(b.questions.map((x) => sectionOf(x, b.pages))).size
+                const bTypes = new Set(b.questions.map((x) => x.type)).size
                 const rate = bDone ? Math.round((bRight / bDone) * 100) : 0
                 const isActive = bank.id === b.id
                 return (
@@ -536,7 +636,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       )}
                     </div>
                     <small className="bank-file">
-                      来源：{b.file} · 共 {b.pages.length} 页资料
+                      来源：{b.file} · {b.pages.length} 页 · {bSections} 个章节 · {bTypes} 种题型
                     </small>
                     <div className="bank-progress">
                       <div className="between">
@@ -554,16 +654,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <span>收藏 {bSaved}</span>
                     </div>
                     <div className="between bank-actions">
-                      <button
-                        className="link"
-                        onClick={() => {
-                          setResetTarget(b.id)
-                          openModal('重置进度')
-                        }}
-                      >
-                        <RotateCcw size={16} />
-                        重置进度
-                      </button>
+                      <div className="row">
+                        <button className="outline" onClick={() => openBankManage(b.id, 'chapters')}>
+                          <SlidersHorizontal size={15} />
+                          管理题库
+                        </button>
+                        <button className="outline" onClick={() => openBankManage(b.id, 'wrong')}>
+                          <NotebookPen size={15} />
+                          错题本{bWrong > 0 ? ` (${bWrong})` : ''}
+                        </button>
+                      </div>
                       <button className={isActive ? 'solid' : 'outline'} onClick={() => select(b)}>
                         {isActive ? '继续练习' : '开始练习'}
                         <ChevronRight size={17} />
@@ -576,16 +676,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </div>
         )}
 
-        {(view === '错题本' || view === '收藏') && (
+        {view === '收藏' && (
           <div className="page-view">
             <div className="page-head between">
               <div>
-                <h1>{view === '错题本' ? '错题本' : '我的收藏'}</h1>
-                <p className="muted">
-                  {view === '错题本'
-                    ? `共 ${totalWrong} 道待巩固错题，保留每次作答记录，支持针对性重练`
-                    : `共 ${totalSaved} 道已收藏题目，方便考前快速回看重点`}
-                </p>
+                <h1>我的收藏</h1>
+                <p className="muted">共 {totalSaved} 道已收藏题目，方便考前快速回看重点</p>
               </div>
               <button className="outline" onClick={() => navigate('练习')}>
                 <ArrowLeft />
@@ -613,19 +709,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               </select>
             </div>
 
-            {!listEntries.length ? (
+            {!savedEntries.length ? (
               <div className="card empty-state">
                 <p className="muted">
                   {search || bankFilter !== 'all'
                     ? '没有匹配的题目，试试清空筛选条件。'
-                    : view === '收藏'
-                      ? '还没有收藏的题目。练习时点击题目旁的书签图标即可加入这里。'
-                      : '当前没有错题。练习中答错的题目会自动收集在这里。'}
+                    : '还没有收藏的题目。练习时点击题目旁的书签图标即可加入这里。'}
                 </p>
               </div>
             ) : (
               <div className="record-list stack">
-                {listEntries.map(({ b, i, item, e }) => {
+                {savedEntries.map(({ b, i, item, e }) => {
                   const ansText = item.answer.values
                     .map((v, idx) => (item.type === 'matching' ? item.left![idx].id + ' → ' + v : v))
                     .join('、')
@@ -634,6 +728,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <div className="between record-meta">
                         <div className="row">
                           <span className="badge">{b.name}</span>
+                          <span className="badge">{sectionOf(item, b.pages)}</span>
                           <span className="badge">{types[item.type]}</span>
                           <span className={item.source.kind === 'original' ? 'badge' : 'badge derived'}>
                             {item.source.kind === 'original' ? '课件原题' : '非原题'}
@@ -674,88 +769,29 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </div>
                       </details>
 
-                      {view === '错题本' && e?.history && e.history.length > 0 && (
-                        <details>
-                          <summary>历史作答记录（{e.history.length} 次）</summary>
-                          <div className="stack">
-                            {e.history.map((a, n) => (
-                              <p key={n} className={a.correct ? 'good' : 'bad'}>
-                                第 {n + 1} 次：{a.correct ? '正确' : '有误'}　作答：{a.values.join('、')}
-                              </p>
-                            ))}
-                          </div>
-                        </details>
-                      )}
-
                       <div className="row record-actions">
-                        {view === '错题本' ? (
-                          <>
-                            <button
-                              className="solid"
-                              onClick={() => {
-                                select(
-                                  {
-                                    ...b,
-                                    entries: { ...b.entries, [i]: { ...e, result: undefined, draft: [] } },
-                                  },
-                                  i,
-                                )
-                                setSelfCheck(false)
-                              }}
-                            >
-                              重新练习
-                            </button>
-                            <button
-                              className="outline"
-                              onClick={() => select(b, i, '课件原文')}
-                            >
-                              <FileText size={16} />
-                              查看原文
-                            </button>
-                            <button
-                              className="link"
-                              onClick={() =>
-                                update({
-                                  banks: data.banks.map((t) =>
-                                    t === b
-                                      ? { ...b, entries: { ...b.entries, [i]: { ...e, wrong: false } } }
-                                      : t,
-                                  ),
-                                })
-                              }
-                            >
-                              标记掌握
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button className="solid" onClick={() => select(b, i)}>
-                              前往练习
-                              <ChevronRight size={17} />
-                            </button>
-                            <button
-                              className="outline"
-                              onClick={() => select(b, i, '课件原文')}
-                            >
-                              <FileText size={16} />
-                              查看原文
-                            </button>
-                            <button
-                              className="link"
-                              onClick={() =>
-                                update({
-                                  banks: data.banks.map((t) =>
-                                    t === b
-                                      ? { ...b, entries: { ...b.entries, [i]: { ...e, saved: false } } }
-                                      : t,
-                                  ),
-                                })
-                              }
-                            >
-                              取消收藏
-                            </button>
-                          </>
-                        )}
+                        <button className="solid" onClick={() => select(b, i)}>
+                          前往练习
+                          <ChevronRight size={17} />
+                        </button>
+                        <button className="outline" onClick={() => select(b, i, '课件原文')}>
+                          <FileText size={16} />
+                          查看原文
+                        </button>
+                        <button
+                          className="link"
+                          onClick={() =>
+                            update({
+                              banks: data.banks.map((t) =>
+                                t === b
+                                  ? { ...b, entries: { ...b.entries, [i]: { ...e, saved: false } } }
+                                  : t,
+                              ),
+                            })
+                          }
+                        >
+                          取消收藏
+                        </button>
                       </div>
                     </article>
                   )
@@ -784,6 +820,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 答题卡
               </button>
             </div>
+            {activeScope && (
+              <div className="scope-banner between">
+                <span>
+                  当前专项范围：<b>{activeScope.label}</b>（共 {allowed.length} 题）
+                </span>
+                <button className="link" onClick={() => setScope(null)}>
+                  退出专项，查看全部
+                </button>
+              </div>
+            )}
             <div className="workspace">
               <section className="practice-col">
                 <div className="paper" ref={card}>
@@ -792,6 +838,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <span className="number">
                         <b>{String(pos + 1).padStart(2, '0')}</b> / {allowed.length}
                       </span>
+                      <span className="section-tag">{sectionOf(q, bank.pages)}</span>
                       <span className="type">{types[q.type]}</span>
                       <button
                         className={isOriginal ? 'origin' : 'origin derived'}
@@ -1094,6 +1141,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     banks: data.banks.filter((b) => b.id !== removing),
                     active: bank.id === removing ? 'sample' : data.active,
                   })
+                  if (managingId === removing) setView('题库')
                   closeModal()
                 }}
               >
@@ -1112,10 +1160,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 className="outline"
                 onClick={() => {
                   closeModal()
-                  navigate('错题本')
+                  openBankManage(bank.id, 'wrong')
                 }}
               >
-                查看错题
+                查看本库错题
               </button>
               <button
                 className="solid"
