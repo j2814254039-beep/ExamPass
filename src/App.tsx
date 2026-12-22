@@ -28,7 +28,9 @@ import {
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
 import { Panel, Settings, Sources, Tutor, message, KeyForm } from './Panels.tsx'
-import { ImportView } from './ImportView.tsx'
+import { ImportView, ReviewView } from './ImportView.tsx'
+import { TaskDock } from './TaskDock.tsx'
+import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey } from './ai.ts'
 import type { Bank, Entry, Data, Attempt } from './quiz.ts'
 import { types, correctAnswer } from './quiz.ts'
@@ -42,7 +44,7 @@ const tabs = [
   ['收藏', Bookmark],
 ] as const
 type Tab = (typeof tabs)[number][0]
-type PageView = Tab | '导入资料' | '设置' | '课件原文'
+type PageView = Tab | '导入资料' | '设置' | '课件原文' | '核对题目'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
 
@@ -54,7 +56,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [modal, setModal] = useState<Modal>(null)
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [importBusy, setImportBusy] = useState(false)
+  const [tasks, setTasks] = useState<BackgroundTask[]>([])
+  const [reviewData, setReviewData] = useState<{ taskId: string; bank: Bank; notice: string } | null>(null)
+  const taskManager = useRef<ReturnType<typeof createTaskManager> | null>(null)
+  if (!taskManager.current) taskManager.current = createTaskManager(setTasks)
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState('')
   const [resetTarget, setResetTarget] = useState('')
@@ -123,16 +128,42 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     edit((b) => ({ entries: { ...b.entries, [index]: { ...b.entries[index], ...patch } } }))
   }
   function navigate(target: PageView) {
-    if (busy || importBusy) return
+    if (busy) return
     setModal(null)
     setView(target)
     window.scrollTo(0, 0)
   }
   function openModal(target: Modal) {
-    if (!busy && !importBusy) setModal(target)
+    if (!busy) setModal(target)
   }
   function closeModal() {
     setModal(null)
+  }
+  function saveBank(b: Bank, taskId?: string) {
+    update({ banks: [b, ...data.banks], active: b.id })
+    if (taskId) taskManager.current!.remove(taskId)
+    setReviewData(null)
+    setView('练习')
+    window.scrollTo(0, 0)
+  }
+  function openTaskReview(task: BackgroundTask) {
+    try {
+      const { bank: built, notice } = buildBankFromTask(task)
+      setReviewData({ taskId: task.id, bank: built, notice })
+      setModal(null)
+      setView('核对题目')
+      window.scrollTo(0, 0)
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+  function saveTaskDirect(task: BackgroundTask) {
+    try {
+      const { bank: built } = buildBankFromTask(task)
+      saveBank(built, task.id)
+    } catch (e) {
+      setError(message(e))
+    }
   }
   useEffect(() => {
     const win = window as Window & { examBack?: () => boolean }
@@ -142,7 +173,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         return true
       }
       if (view !== '练习') {
-        if (!busy && !importBusy) setView('练习')
+        if (!busy) setView('练习')
         return true
       }
       return false
@@ -150,7 +181,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     return () => {
       delete win.examBack
     }
-  }, [view, modal, busy, importBusy])
+  }, [view, modal, busy])
 
   function go(i: number) {
     if (busy) return
@@ -375,13 +406,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <ImportView
             keys={keys}
             close={() => navigate('练习')}
-            onBusy={setImportBusy}
-            add={(b) => {
-              update({ banks: [b, ...data.banks], active: b.id })
-              setImportBusy(false)
-              setView('练习')
-              window.scrollTo(0, 0)
-            }}
+            add={(b) => saveBank(b)}
+            onEnqueue={(task) => taskManager.current!.enqueue(task)}
+          />
+        )}
+
+        {view === '核对题目' && reviewData && (
+          <ReviewView
+            initial={reviewData.bank}
+            notice={reviewData.notice}
+            backLabel="返回练习"
+            onBack={() => navigate('练习')}
+            onSave={(b) => saveBank(b, reviewData.taskId)}
           />
         )}
 
@@ -1021,6 +1057,15 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </>
         )}
       </main>
+
+      <TaskDock
+        tasks={tasks}
+        onStop={(id) => taskManager.current!.stop(id)}
+        onRetry={(id) => taskManager.current!.retry(id)}
+        onRemove={(id) => taskManager.current!.remove(id)}
+        onReview={openTaskReview}
+        onSave={saveTaskDirect}
+      />
 
       {modal && (
         <Panel key={modal} title={modal} close={closeModal}>

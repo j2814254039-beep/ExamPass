@@ -1,0 +1,84 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createTaskManager, runConcurrent } from '../src/tasks.ts'
+import { example } from '../src/example.ts'
+
+test('runConcurrent executes tasks in parallel up to concurrency limit', async () => {
+  let active = 0
+  let peak = 0
+  const finished = []
+  await runConcurrent(
+    [0, 1, 2, 3, 4, 5],
+    3,
+    () => false,
+    async (i) => {
+      active++
+      peak = Math.max(peak, active)
+      await new Promise((r) => setTimeout(r, 15))
+      finished.push(i)
+      active--
+    },
+  )
+  assert.equal(peak, 3)
+  assert.equal(finished.length, 6)
+})
+
+test('createTaskManager runs jobs concurrently, supports partial failure retry and stop', async () => {
+  const sample = example()
+  const q1 = {
+    ...sample.questions[0],
+    source: { kind: 'original', refs: ['P1'] },
+    answer: { ...sample.questions[0].answer, refs: ['P1'] },
+    explanation: { ...sample.questions[0].explanation, refs: ['P1'] },
+  }
+  const q2 = {
+    ...sample.questions[1],
+    source: { kind: 'original', refs: ['P2'] },
+    answer: { ...sample.questions[1].answer, refs: ['P2'] },
+    explanation: { ...sample.questions[1].explanation, refs: ['P2'] },
+  }
+  const p1 = sample.pages.find((p) => sample.questions[0].source.refs.includes(p.id))
+  const p2 = sample.pages.find((p) => sample.questions[1].source.refs.includes(p.id))
+  const jobs = [
+    { pages: [{ ...p1, id: 'P1', file: 'a.txt' }], label: 'a.txt', templates: [], templateOnly: false },
+    { pages: [{ ...p2, id: 'P2', file: 'b.txt' }], label: 'b.txt', templates: [], templateOnly: false },
+  ]
+  const plan = { mode: 'original', strategy: 'separate', split: true, count: 5, notes: '', templates: [] }
+
+  let failSecondOnce = true
+  let inFlight = 0
+  let maxInFlight = 0
+  let latest = []
+  const manager = createTaskManager(
+    (tasks) => {
+      latest = tasks
+    },
+    async (job) => {
+      inFlight++
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      await new Promise((r) => setTimeout(r, 15))
+      inFlight--
+      if (job.label === 'b.txt' && failSecondOnce) {
+        failSecondOnce = false
+        throw Error('临时网络波动')
+      }
+      return {
+        questions: [job.label === 'a.txt' ? q1 : q2],
+        review: [],
+        notice: '',
+      }
+    },
+    2,
+  )
+
+  const id = manager.enqueue({ name: '并发测试', file: '2 份资料', plan, jobs })
+  await new Promise((r) => setTimeout(r, 60))
+  assert.equal(maxInFlight, 2)
+  assert.equal(latest[0].status, 'partial')
+  assert.equal(latest[0].questionCount, 1)
+
+  manager.retry(id)
+  await new Promise((r) => setTimeout(r, 60))
+  assert.equal(latest[0].status, 'done')
+  assert.equal(latest[0].questionCount, 2)
+})

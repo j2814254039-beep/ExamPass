@@ -198,14 +198,19 @@ try {
   await page.locator('#secret').fill('fake-key')
   await click('保存')
 
-  // Test 1: per-file processing invokes AI once per file
+  // Test 1: per-file concurrent background processing does NOT block main page
   await page.getByLabel('选择文件', { exact: true }).setInputFiles([
     { name: '第一章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text) },
     { name: '第二章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text + '\n补充') },
   ])
-  await click('逐文件调用 AI')
+  await click('逐文件并发调用 AI')
   await click('使用 DeepSeek 提取原题')
-  await page.getByRole('button', { name: '保存并练习' }).first().click()
+  // Immediately switch back to Practice while background tasks run; main page stays interactive.
+  await click('返回练习')
+  await page.locator('.stem').waitFor()
+  const dock = page.locator('.task-dock')
+  await dock.waitFor()
+  await dock.getByRole('button', { name: '保存并练习' }).click()
   assert.equal(await page.evaluate(() => window.__aiCalls), 2)
 
   // Inline AI tutor conversation persists right inside the practice page
@@ -214,7 +219,7 @@ try {
   await page.locator('.tutor-card').getByText(/哪一个最晚入栈/).waitFor()
   assert.equal(await page.locator('dialog').count(), 0)
 
-  // Test 2: style template generation mode
+  // Test 2: style template generation mode via background dock -> full-page review -> save
   await click('导入资料')
   await click('按模板风格')
   await page.getByLabel('选择文件', { exact: true }).setInputFiles({
@@ -227,6 +232,7 @@ try {
     { name: '模板2.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题2：队列的特征是什么？') },
   ])
   await click('使用 DeepSeek 按模板出题')
+  await dock.getByRole('button', { name: '核对题目' }).click()
   await page.getByRole('button', { name: '保存并练习' }).first().click()
   await page.locator('.stem').getByText(/仿照模板生成的新题/).waitFor()
 

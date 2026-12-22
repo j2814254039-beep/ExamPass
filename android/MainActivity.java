@@ -34,7 +34,7 @@ import org.json.JSONArray;
 public final class MainActivity extends Activity {
     private static final String START = "https://exampass.invalid/index.html";
     private static final String ENDPOINT = "https://api.deepseek.com/chat/completions";
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = Executors.newFixedThreadPool(4);
     private WebView view;
     private ValueCallback<Uri[]> chooser;
     private final Bridge bridge = new Bridge();

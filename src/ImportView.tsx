@@ -9,23 +9,12 @@ import {
   FolderOpen,
   Layers,
   LoaderCircle,
-  RotateCcw,
   Sparkles,
-  Square,
   Trash2,
   Upload,
 } from 'lucide-react'
 import { KeyForm, Sources, message, type KeyProps } from './Panels.tsx'
-import { processJob } from './ai.ts'
-import {
-  combine,
-  prepare,
-  type Job,
-  type Mode,
-  type Plan,
-  type Result,
-  type Strategy,
-} from './batch.ts'
+import { prepare, type Job, type Mode, type Plan, type Strategy } from './batch.ts'
 import { textPages } from './files.ts'
 import {
   accept,
@@ -42,12 +31,6 @@ import { localExtract, types, type Bank, type Page } from './quiz.ts'
 
 const format =
   '1. 栈的特点是什么？\nA. 先进先出\nB. 后进先出\n答案：B\n解析：最后进入栈的元素最先被移除。'
-
-type JobState =
-  | { status: 'pending' }
-  | { status: 'running' }
-  | { status: 'done'; result: Result }
-  | { status: 'error'; error: string }
 
 function flattenPages(docs: SourceDoc[], pasted: string, skip: Set<string>, pastedName: string): Page[] {
   const out: Page[] = []
@@ -72,16 +55,135 @@ function docChars(doc: SourceDoc) {
   return doc.pages.reduce((s, p) => s + p.text.length, 0)
 }
 
+export function ReviewView({
+  initial,
+  notice,
+  backLabel = '返回修改',
+  onBack,
+  onSave,
+}: {
+  initial: Bank
+  notice: string
+  backLabel?: string
+  onBack: () => void
+  onSave: (b: Bank) => void
+}) {
+  const [preview, setPreview] = useState(initial)
+  const originals = preview.questions.filter((q) => q.source.kind === 'original').length
+  const derived = preview.questions.length - originals
+  return (
+    <div className="page-view">
+      <div className="page-head between">
+        <div className="row">
+          <button className="outline" onClick={onBack}>
+            <ArrowLeft />
+            {backLabel}
+          </button>
+          <div>
+            <h1>核对题目</h1>
+            <p className="muted">保存前检查题目、答案、解析与原文出处</p>
+          </div>
+        </div>
+        <button className="solid" onClick={() => onSave(preview)}>
+          保存并练习
+          <ChevronRight />
+        </button>
+      </div>
+
+      <div className="stat-grid">
+        <div className="card stat">
+          <span className="muted">总题数</span>
+          <strong>{preview.questions.length}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted">课件原题</span>
+          <strong>{originals}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted">非原题 / 仿题</span>
+          <strong>{derived}</strong>
+        </div>
+        <div className="card stat">
+          <span className="muted">待核对提醒</span>
+          <strong>{preview.review.length}</strong>
+        </div>
+      </div>
+
+      <div className="card stack">
+        <label className="field">
+          题库名称
+          <input
+            value={preview.name}
+            maxLength={80}
+            onChange={(e) => setPreview({ ...preview, name: e.target.value })}
+          />
+        </label>
+        {notice && <p className="muted">{notice}</p>}
+        {preview.review.map((r, i) => (
+          <div key={i} className="warning">
+            {r.refs.length ? r.refs.join('、') + ' · ' : ''}
+            {r.reason}
+          </div>
+        ))}
+      </div>
+
+      <div className="card stack">
+        <h3>题目清单（{preview.questions.length} 道）</h3>
+        {preview.questions.map((q, i) => (
+          <details key={i} className="preview-q" open={i < 3}>
+            <summary>
+              <span className="badge">{types[q.type]}</span>{' '}
+              {q.source.kind === 'derived' && <span className="badge derived">非原题</span>}{' '}
+              {i + 1}. {q.stem}
+            </summary>
+            <div className="preview-body stack">
+              {q.type === 'matching' && q.left && (
+                <p className="muted">
+                  配对项：{q.left.map((l) => `${l.id}. ${l.text}`).join('；')}
+                </p>
+              )}
+              {q.options.length > 0 && (
+                <p>{q.options.map((o) => `${o.id}. ${o.text}`).join('　')}</p>
+              )}
+              <p>
+                <b>参考答案：</b>
+                {q.answer.values
+                  .map((v, idx) => (q.type === 'matching' ? q.left![idx].id + ' → ' + v : v))
+                  .join('、')}
+              </p>
+              <p>
+                <b>解析：</b>
+                {q.explanation.text}
+              </p>
+              <Sources bank={preview} q={q} answered={true} />
+            </div>
+          </details>
+        ))}
+      </div>
+
+      <div className="page-foot between">
+        <button className="outline" onClick={onBack}>
+          {backLabel}
+        </button>
+        <button className="solid" onClick={() => onSave(preview)}>
+          保存并练习
+          <ChevronRight />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function ImportView({
   keys,
   close,
   add,
-  onBusy,
+  onEnqueue,
 }: {
   keys: KeyProps
   close: () => void
   add: (b: Bank) => void
-  onBusy?: (busy: boolean) => void
+  onEnqueue: (task: { name: string; file: string; plan: Plan; jobs: Job[] }) => void
 }) {
   const [name, setName] = useState('')
   const [docs, setDocs] = useState<SourceDoc[]>([])
@@ -95,20 +197,12 @@ export function ImportView({
   const [templates, setTemplates] = useState<SourceDoc[]>([])
   const [templateText, setTemplateText] = useState('')
   const [reading, setReading] = useState('')
-  const [running, setRunning] = useState(false)
-  const [jobs, setJobs] = useState<Job[]>([])
-  const [states, setStates] = useState<JobState[]>([])
-  const [activePlan, setActivePlan] = useState<Plan | null>(null)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [preview, setPreview] = useState<Bank | null>(null)
   const [notice, setNotice] = useState('')
   const stopRef = useRef(false)
 
-  const busy = !!reading || running
-  useEffect(() => {
-    onBusy?.(busy)
-  }, [busy, onBusy])
   useEffect(() => {
     return () => {
       stopRef.current = true
@@ -129,9 +223,21 @@ export function ImportView({
       ? (templateOnly ? templateChars : contentChars) + (isStyle && !templateOnly ? templateChars : 0)
       : 0
   const combinedTooLong = strategy === 'combined' && effectiveChars > 40000
+  const countInvalid = mode !== 'original' && (!Number.isInteger(count) || count < 1 || count > 50)
+  const blockReason = !keys.ready
+    ? '请先填写 DeepSeek API Key 并点击「保存」。'
+    : isStyle && templatePages.length === 0
+      ? '请先添加至少一份风格模板文件或粘贴样题。'
+      : !isStyle && contentPages.length === 0
+        ? '请先导入学习资料文件或粘贴文字内容。'
+        : combinedTooLong
+          ? `当前合并字数 ${effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限，请切换为「逐文件调用 AI」或减少页数。`
+          : countInvalid
+            ? '请输入 1～50 之间的目标题数。'
+            : ''
 
   async function ingest(picked: Picked[], target: 'content' | 'template') {
-    if (!picked.length || busy) return
+    if (!picked.length || reading) return
     stopRef.current = false
     setError('')
     setInfo('')
@@ -159,7 +265,7 @@ export function ImportView({
           const total = next.reduce((s, d) => s + docChars(d), 0)
           if (total > 35000) {
             setStrategy('separate')
-            setInfo('资料字数较多，已自动切换为「逐文件调用 AI（含大文件分段）」以便稳定出题。')
+            setInfo('资料字数较多，已自动切换为「逐文件调用 AI（含大文件分段）」以并发处理。')
           }
         }
       } else {
@@ -175,7 +281,7 @@ export function ImportView({
   }
 
   async function pickFolder(target: 'content' | 'template') {
-    if (!androidFolder || busy) return
+    if (!androidFolder || reading) return
     setError('')
     setInfo('')
     try {
@@ -220,89 +326,8 @@ export function ImportView({
     return '粘贴的资料'
   }
 
-  function finalize(jobList: Job[], resultMap: Map<number, Result>, plan: Plan) {
-    const combined = combine(jobList, resultMap, plan)
-    if (!combined.questions.length) {
-      const reasons = [
-        combined.notice,
-        ...combined.review.slice(0, 4).map((r) => r.refs.join('、') + ' ' + r.reason),
-      ]
-        .filter(Boolean)
-        .join(' ')
-      setError(reasons || '没有生成可练习的题目。请检查资料内容、模板或放宽要求后重试。')
-      return
-    }
-    setPreview({
-      id: crypto.randomUUID(),
-      name: defaultBankName(),
-      file: defaultFileLabel(),
-      entries: {},
-      index: 0,
-      pages: combined.pages,
-      questions: combined.questions,
-      review: combined.review,
-    })
-    setNotice(combined.notice)
-  }
-
-  async function executeJobs(jobList: Job[], plan: Plan, initial: JobState[]) {
-    stopRef.current = false
-    setRunning(true)
-    setError('')
-    const nextStates = [...initial]
-    setStates(nextStates)
-    const results = new Map<number, Result>()
-    nextStates.forEach((s, i) => {
-      if (s.status === 'done') results.set(i, s.result)
-    })
-    const perJobCount =
-      plan.strategy === 'separate' && plan.mode === 'style'
-        ? Math.max(1, Math.ceil(plan.count / jobList.length))
-        : plan.count
-
-    for (let i = 0; i < jobList.length; i++) {
-      if (stopRef.current) break
-      if (nextStates[i].status === 'done') continue
-      nextStates[i] = { status: 'running' }
-      setStates([...nextStates])
-      try {
-        const res = await processJob(jobList[i], plan.mode, perJobCount, plan.notes)
-        results.set(i, res)
-        nextStates[i] = { status: 'done', result: res }
-      } catch (e) {
-        nextStates[i] = { status: 'error', error: message(e) }
-      }
-      setStates([...nextStates])
-    }
-    setRunning(false)
-
-    const allDone = nextStates.every((s) => s.status === 'done')
-    if (allDone && results.size) {
-      finalize(jobList, results, plan)
-    } else if (results.size === 0) {
-      const firstErr = nextStates.find((s) => s.status === 'error')
-      if (firstErr && firstErr.status === 'error') setError(firstErr.error)
-      else if (stopRef.current) setError('已停止任务。')
-    }
-  }
-
-  const doneCount = states.filter((s) => s.status === 'done').length
-  const failedCount = states.filter((s) => s.status === 'error').length
-  const countInvalid = mode !== 'original' && (!Number.isInteger(count) || count < 1 || count > 50)
-  const blockReason = !keys.ready
-    ? '请先填写 DeepSeek API Key 并点击「保存」。'
-    : isStyle && templatePages.length === 0
-      ? '请先添加至少一份风格模板文件或粘贴样题。'
-      : !isStyle && contentPages.length === 0
-        ? '请先导入学习资料文件或粘贴文字内容。'
-        : combinedTooLong
-          ? `当前合并字数 ${effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限，请切换为「逐文件调用 AI」或减少页数。`
-          : countInvalid
-            ? '请输入 1～50 之间的目标题数。'
-            : ''
-
-  async function runAI() {
-    if (busy) return
+  function submitAI() {
+    if (reading) return
     if (blockReason) {
       setError(blockReason)
       if (!keys.ready) (document.getElementById('secret') as HTMLInputElement | null)?.focus()
@@ -322,29 +347,20 @@ export function ImportView({
       setError(isStyle ? '请先提供至少一份风格模板。' : '请先导入文件或粘贴学习资料。')
       return
     }
-    setJobs(jobList)
-    setActivePlan(plan)
-    const initial: JobState[] = jobList.map(() => ({ status: 'pending' }))
-    await executeJobs(jobList, plan, initial)
-  }
-
-  async function retryFailed() {
-    if (!activePlan || !jobs.length || busy) return
-    const next = states.map((s) => (s.status === 'error' ? ({ status: 'pending' } as JobState) : s))
-    await executeJobs(jobs, activePlan, next)
-  }
-
-  function finishPartial() {
-    if (!activePlan || !jobs.length) return
-    const results = new Map<number, Result>()
-    states.forEach((s, i) => {
-      if (s.status === 'done') results.set(i, s.result)
+    const bankName = defaultBankName()
+    onEnqueue({
+      name: bankName,
+      file: defaultFileLabel(),
+      plan,
+      jobs: jobList,
     })
-    finalize(jobs, results, activePlan)
+    setInfo(
+      `已将「${bankName}」（${jobList.length} 个任务）加入后台并发队列，可在右下角随时查看进度，主页面不受影响。`,
+    )
   }
 
   function runLocal() {
-    if (!contentPages.length || busy) return
+    if (!contentPages.length || reading) return
     setError('')
     try {
       const result = localExtract(contentPages)
@@ -376,108 +392,13 @@ export function ImportView({
   }
 
   if (preview) {
-    const originals = preview.questions.filter((q) => q.source.kind === 'original').length
-    const derived = preview.questions.length - originals
     return (
-      <div className="page-view">
-        <div className="page-head between">
-          <div className="row">
-            <button className="outline" onClick={() => setPreview(null)}>
-              <ArrowLeft />
-              返回修改
-            </button>
-            <div>
-              <h1>核对题目</h1>
-              <p className="muted">保存前检查题目、答案、解析与原文出处</p>
-            </div>
-          </div>
-          <button className="solid" onClick={() => add(preview)}>
-            保存并练习
-            <ChevronRight />
-          </button>
-        </div>
-
-        <div className="stat-grid">
-          <div className="card stat">
-            <span className="muted">总题数</span>
-            <strong>{preview.questions.length}</strong>
-          </div>
-          <div className="card stat">
-            <span className="muted">课件原题</span>
-            <strong>{originals}</strong>
-          </div>
-          <div className="card stat">
-            <span className="muted">非原题 / 仿题</span>
-            <strong>{derived}</strong>
-          </div>
-          <div className="card stat">
-            <span className="muted">待核对提醒</span>
-            <strong>{preview.review.length}</strong>
-          </div>
-        </div>
-
-        <div className="card stack">
-          <label className="field">
-            题库名称
-            <input
-              value={preview.name}
-              maxLength={80}
-              onChange={(e) => setPreview({ ...preview, name: e.target.value })}
-            />
-          </label>
-          {notice && <p className="muted">{notice}</p>}
-          {preview.review.map((r, i) => (
-            <div key={i} className="warning">
-              {r.refs.length ? r.refs.join('、') + ' · ' : ''}
-              {r.reason}
-            </div>
-          ))}
-        </div>
-
-        <div className="card stack">
-          <h3>题目清单（{preview.questions.length} 道）</h3>
-          {preview.questions.map((q, i) => (
-            <details key={i} className="preview-q" open={i < 3}>
-              <summary>
-                <span className="badge">{types[q.type]}</span>{' '}
-                {q.source.kind === 'derived' && <span className="badge derived">非原题</span>}{' '}
-                {i + 1}. {q.stem}
-              </summary>
-              <div className="preview-body stack">
-                {q.type === 'matching' && q.left && (
-                  <p className="muted">
-                    配对项：{q.left.map((l) => `${l.id}. ${l.text}`).join('；')}
-                  </p>
-                )}
-                {q.options.length > 0 && (
-                  <p>{q.options.map((o) => `${o.id}. ${o.text}`).join('　')}</p>
-                )}
-                <p>
-                  <b>参考答案：</b>
-                  {q.answer.values
-                    .map((v, idx) => (q.type === 'matching' ? q.left![idx].id + ' → ' + v : v))
-                    .join('、')}
-                </p>
-                <p>
-                  <b>解析：</b>
-                  {q.explanation.text}
-                </p>
-                <Sources bank={preview} q={q} answered={true} />
-              </div>
-            </details>
-          ))}
-        </div>
-
-        <div className="page-foot between">
-          <button className="outline" onClick={() => setPreview(null)}>
-            返回修改
-          </button>
-          <button className="solid" onClick={() => add(preview)}>
-            保存并练习
-            <ChevronRight />
-          </button>
-        </div>
-      </div>
+      <ReviewView
+        initial={preview}
+        notice={notice}
+        onBack={() => setPreview(null)}
+        onSave={add}
+      />
     )
   }
 
@@ -485,18 +406,18 @@ export function ImportView({
     <div className="page-view">
       <div className="page-head between">
         <div className="row">
-          <button className="outline" disabled={busy} onClick={close}>
+          <button className="outline" onClick={close}>
             <ArrowLeft />
             返回练习
           </button>
           <div>
             <h1>导入资料与出题</h1>
-            <p className="muted">支持多文件、文件夹批量导入、逐文件处理以及按模板风格出题</p>
+            <p className="muted">支持多文件并发后台处理与按模板风格出题，提交后可继续刷题不卡顿</p>
           </div>
         </div>
       </div>
 
-      <fieldset className="import-grid" disabled={busy}>
+      <fieldset className="import-grid" disabled={!!reading}>
         <div className="stack">
           <section className="card stack">
             <div className="between">
@@ -514,7 +435,7 @@ export function ImportView({
               onDragOver={(e) => e.preventDefault()}
               onDrop={async (e) => {
                 e.preventDefault()
-                if (!busy) await ingest(await dropped(e.dataTransfer), 'content')
+                if (!reading) await ingest(await dropped(e.dataTransfer), 'content')
               }}
             >
               <FileUp />
@@ -661,7 +582,7 @@ export function ImportView({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={async (e) => {
                   e.preventDefault()
-                  if (!busy) await ingest(await dropped(e.dataTransfer), 'template')
+                  if (!reading) await ingest(await dropped(e.dataTransfer), 'template')
                 }}
               >
                 <FileUp />
@@ -799,13 +720,13 @@ export function ImportView({
                   aria-pressed={strategy === 'separate'}
                   onClick={() => setStrategy('separate')}
                 >
-                  逐文件调用 AI
+                  逐文件并发调用 AI
                 </button>
               </div>
               <small>
                 {strategy === 'combined'
                   ? '将全部已选资料合并为一次请求，适合整体梳理与统一控题数（建议 4 万字以内）。'
-                  : `每次只发送一个文件给 AI，依次处理并自动汇总去重${sourceFiles > 1 ? `（当前 ${sourceFiles} 份资料）` : ''}。`}
+                  : `按文件拆分后在后台并发调用 AI（最高 3 路并行）并自动汇总去重${sourceFiles > 1 ? `，当前 ${sourceFiles} 份资料` : ''}。`}
               </small>
               {strategy === 'separate' && !isStyle && (
                 <label className="row check-row">
@@ -814,7 +735,7 @@ export function ImportView({
                     checked={split}
                     onChange={(e) => setSplit(e.target.checked)}
                   />
-                  单个大文件自动分段处理
+                  单个大文件自动分段并发处理
                 </label>
               )}
             </div>
@@ -845,7 +766,7 @@ export function ImportView({
                     setError('')
                   }}
                 >
-                  切换为「逐文件调用 AI」
+                  切换为「逐文件并发调用 AI」
                 </button>
               </div>
             )}
@@ -853,19 +774,22 @@ export function ImportView({
             <button
               type="button"
               className={blockReason ? 'solid muted-action' : 'solid'}
-              disabled={busy}
-              onClick={runAI}
+              disabled={!!reading}
+              onClick={submitAI}
             >
-              {running ? <LoaderCircle size={18} className="spin" /> : <Upload size={18} />}
-              {running
-                ? `正在处理（${doneCount}/${jobs.length}）…`
-                : mode === 'original'
-                  ? '使用 DeepSeek 提取原题'
-                  : mode === 'extend'
-                    ? '使用 DeepSeek 出题'
-                    : '使用 DeepSeek 按模板出题'}
+              <Upload size={18} />
+              {mode === 'original'
+                ? '使用 DeepSeek 提取原题'
+                : mode === 'extend'
+                  ? '使用 DeepSeek 出题'
+                  : '使用 DeepSeek 按模板出题'}
             </button>
             {blockReason && !error && <small>{blockReason}</small>}
+            {info && (
+              <p className="info-banner" role="status">
+                {info}
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
           </section>
 
@@ -887,7 +811,7 @@ export function ImportView({
                 <button
                   type="button"
                   className="outline"
-                  disabled={!contentPages.length || busy}
+                  disabled={!contentPages.length || !!reading}
                   onClick={runLocal}
                 >
                   <Check size={16} />
@@ -905,74 +829,6 @@ export function ImportView({
           <span>{reading}</span>
         </div>
       )}
-
-      {jobs.length > 0 && (
-        <section className="card stack">
-          <div className="between">
-            <h3>
-              任务进度（已完成 {doneCount} / {jobs.length}）
-            </h3>
-            {running && (
-              <button
-                type="button"
-                className="outline"
-                onClick={() => {
-                  stopRef.current = true
-                }}
-              >
-                <Square size={15} />
-                停止剩余任务
-              </button>
-            )}
-          </div>
-          <div className="job-list stack">
-            {jobs.map((job, i) => {
-              const s = states[i]
-              return (
-                <div key={i} className="job-item between">
-                  <span>{job.label}</span>
-                  <span
-                    className={
-                      s?.status === 'done'
-                        ? 'good'
-                        : s?.status === 'error'
-                          ? 'bad'
-                          : 'muted'
-                    }
-                  >
-                    {s?.status === 'running' && (
-                      <>
-                        <LoaderCircle size={15} className="spin" /> 处理中…
-                      </>
-                    )}
-                    {s?.status === 'pending' && '等待中'}
-                    {s?.status === 'done' && `已完成 · ${s.result.questions.length} 题`}
-                    {s?.status === 'error' && s.error}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-          {!running && (failedCount > 0 || doneCount < jobs.length) && (
-            <div className="row">
-              {failedCount > 0 && (
-                <button type="button" className="outline" onClick={retryFailed}>
-                  <RotateCcw size={16} />
-                  重试失败项（{failedCount}）
-                </button>
-              )}
-              {doneCount > 0 && (
-                <button type="button" className="solid" onClick={finishPartial}>
-                  使用已完成结果（{doneCount} 份）
-                  <ChevronRight />
-                </button>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {info && <p className="muted">{info}</p>}
     </div>
   )
 }
