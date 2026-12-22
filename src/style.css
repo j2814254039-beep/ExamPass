@@ -1499,8 +1499,21 @@ summary {
 /* Inline AI Tutor & Full-page Banks / Wrong / Saved / Settings / Sources */
 .practice-col {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   min-width: 0;
+}
+.feedback > .row,
+.tutor-toggle,
+.meta {
+  flex-wrap: wrap;
+}
+.feedback .link,
+.linked-qs-list .outline {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .tutor-card {
   display: grid;
@@ -2316,6 +2329,7 @@ summary {
 }
 .chapter-progress progress {
   flex: 1;
+  min-width: 0;
   height: 6px;
   border-radius: 99px;
   border: 0;
@@ -3294,6 +3308,38 @@ dialog,
 }
 :root[data-theme='night'] .note-topic h4 {
   color: #93c5fd;
+}
+:root[data-theme='night'] .source :is(strong, .file),
+:root[data-theme='night'] .only {
+  color: var(--ink);
+}
+:root[data-theme='night'] .source > span,
+:root[data-theme='night'] .keys {
+  color: var(--muted);
+}
+:root[data-theme='night'] .source b {
+  color: var(--blue);
+}
+:root[data-theme='night'] .origin {
+  background: var(--mint);
+  color: var(--green);
+}
+:root[data-theme='night'] :is(.origin, .badge).derived {
+  background: var(--accent-pop);
+  color: var(--accent-pop-ink);
+}
+:root[data-theme='night'] .chapter-progress progress::-webkit-progress-bar {
+  background: var(--line);
+}
+:root:not([data-theme='manga']) .options > button.right,
+:root:not([data-theme='manga']) .numbers button.right:not([aria-current]) {
+  background: var(--mint);
+  border-color: var(--green);
+}
+:root:not([data-theme='manga']) .options > button.wrong,
+:root:not([data-theme='manga']) .numbers button.wrong:not([aria-current]) {
+  background: var(--rose);
+  border-color: var(--red);
 }
 :root[data-theme='night'] .info-banner {
   background: #1f3358;
