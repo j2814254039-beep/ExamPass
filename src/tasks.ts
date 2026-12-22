@@ -1,6 +1,6 @@
-import { inferSyllabus, organizeSections, processJob } from './ai.ts'
+import { generateChapterNotes, inferSyllabus, organizeSections, processJob } from './ai.ts'
 import { combine, type Job, type Mode, type Plan, type Result } from './batch.ts'
-import type { Bank, Page, Question } from './quiz.ts'
+import type { Bank, ChapterNote, Page, Question } from './quiz.ts'
 
 export const DEFAULT_CONCURRENCY = 3
 
@@ -33,6 +33,7 @@ export type BackgroundTask = {
   questionCount: number
   syllabus?: string[]
   sections?: string[]
+  notes?: ChapterNote[]
   retriedFiles: string[]
   missedFiles: string[]
   createdAt: number
@@ -46,6 +47,7 @@ export type SectionOrganizer = (
   presetSyllabus?: string[],
 ) => Promise<string[]>
 export type SyllabusPlanner = (pages: Page[], bankName: string) => Promise<string[]>
+export type NoteSynthesizer = (questions: Question[], pages: Page[], bankName: string) => Promise<ChapterNote[]>
 
 /**
  * Lightweight async coroutine pool: runs up to `concurrency` async workers
@@ -107,6 +109,7 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
       index: 0,
       pages: combined.pages,
       questions,
+      notes: task.notes,
       review: combined.review,
     },
     notice: combined.notice,
@@ -120,6 +123,7 @@ export function createTaskManager(
   organizer: SectionOrganizer | null = organizeSections,
   autoSecondPass = true,
   planner: SyllabusPlanner | null = inferSyllabus,
+  synthesizer: NoteSynthesizer | null = generateChapterNotes,
 ) {
   let tasks: BackgroundTask[] = []
   const stops = new Map<string, boolean>()
@@ -275,26 +279,43 @@ export function createTaskManager(
       return { ...t, status, questionCount, notice, error, sections: undefined, retriedFiles, missedFiles }
     })
 
-    // Reduce phase: when multiple batches finished with >= 2 questions, run one lightweight global section pass.
+    // Reduce phase: organize global sections (for multi-batch) AND synthesize structured chapter study notes.
     const latest = tasks.find((t) => t.id === id)
     if (
-      organizer &&
       latest &&
       !stops.get(id) &&
       (latest.status === 'done' || latest.status === 'partial') &&
-      latest.jobs.length > 1 &&
-      latest.questionCount >= 2
+      latest.questionCount > 0 &&
+      ((organizer && latest.jobs.length > 1 && latest.questionCount >= 2) || synthesizer)
     ) {
       const finalStatus = latest.status
       updateTask(id, (t) => ({ ...t, status: 'organizing' }))
+      let sections = latest.sections
+      let notes = latest.notes
       try {
         const combined = combineTaskResults(latest)
-        const sections = await organizer(combined.questions, combined.pages, latest.name, latest.syllabus)
-        updateTask(id, (t) => ({ ...t, status: finalStatus, sections }))
+        if (organizer && latest.jobs.length > 1 && latest.questionCount >= 2) {
+          try {
+            sections = await organizer(combined.questions, combined.pages, latest.name, latest.syllabus)
+          } catch {
+            // Keep per-job / snapped sections
+          }
+        }
+        if (synthesizer && !stops.get(id)) {
+          try {
+            const finalQuestions =
+              sections && sections.length === combined.questions.length
+                ? combined.questions.map((q, i) => ({ ...q, section: sections![i] }))
+                : combined.questions
+            notes = await synthesizer(finalQuestions, combined.pages, latest.name)
+          } catch {
+            // Optional structured notes failure never blocks saving extracted questions
+          }
+        }
       } catch {
-        // Fallback gracefully to per-job / module sections without losing extracted questions.
-        updateTask(id, (t) => ({ ...t, status: finalStatus }))
+        // Fallback gracefully
       }
+      updateTask(id, (t) => ({ ...t, status: finalStatus, sections, notes }))
     }
   }
 

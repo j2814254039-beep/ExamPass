@@ -1,6 +1,6 @@
 import { checkBatch, extractSkeleton, instruction, snapSection, type Job, type Mode } from './batch.ts'
 import { citations, gradeResult, sectionOf, types } from './quiz.ts'
-import type { Data, DialogMessage, Page, Question } from './quiz.ts'
+import type { ChapterNote, Data, DialogMessage, Page, Question } from './quiz.ts'
 
 type Host = {
   ExamPass?: { send: (message: string) => void }
@@ -277,6 +277,82 @@ export async function organizeSections(
   })
   await Promise.all(workers)
   return assigned
+}
+
+export async function generateChapterNotes(
+  questions: Question[],
+  pages: Page[],
+  bankName: string,
+): Promise<ChapterNote[]> {
+  if (!questions.length) return []
+  const bySection = new Map<string, Question[]>()
+  for (const q of questions) {
+    const sec = sectionOf(q, pages)
+    if (!bySection.has(sec)) bySection.set(sec, [])
+    bySection.get(sec)!.push(q)
+  }
+  const sections = Array.from(bySection.entries())
+  const out = new Array<ChapterNote>(sections.length)
+  const prompt =
+    '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份清晰、简洁、适合考前速查的结构化复习资料文档（中文为主，保留英文术语和关键代码）。只返回合法 JSON：{"summary":"一句话概括本章重点","topics":[{"title":"知识点标题","content":"清晰精炼的解释"}],"trap":"易错提醒（可选）","code":"简短关键代码或公式示例（可选，无则空字符串）"}。topics 控制在 2～5 条。'
+
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(3, sections.length) }, async () => {
+    while (cursor < sections.length) {
+      const idx = cursor++
+      const [section, qs] = sections[idx]
+      const refIds = Array.from(
+        new Set(qs.flatMap((q) => [...q.source.refs, ...q.answer.refs, ...q.explanation.refs])),
+      )
+      const refPages = pages.filter((p) => refIds.includes(p.id))
+      const excerpt = refPages
+        .slice(0, 6)
+        .map((p) => `[${p.id}] ${p.text.slice(0, 500)}`)
+        .join('\n')
+      const qSummary = qs
+        .slice(0, 12)
+        .map((q) => `- ${q.stem.slice(0, 100)} => 答案：${q.answer.values.join('、')}；要点：${q.explanation.text.slice(0, 100)}`)
+        .join('\n')
+      try {
+        const raw = await request(
+          prompt,
+          [user(JSON.stringify({ 题库: bankName, 章节: section, 资料片段: excerpt, 本章题目要点: qSummary }))],
+          true,
+        )
+        const parsed = parse(raw) as Partial<ChapterNote>
+        const topics = Array.isArray(parsed?.topics)
+          ? parsed.topics
+              .filter((t) => t && typeof t.title === 'string' && typeof t.content === 'string' && t.title.trim() && t.content.trim())
+              .slice(0, 6)
+              .map((t) => ({ title: t.title.trim(), content: t.content.trim() }))
+          : []
+        if (topics.length) {
+          out[idx] = {
+            section,
+            summary: typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : `${section} 核心知识点与高频考点整理。`,
+            topics,
+            trap: typeof parsed.trap === 'string' && parsed.trap.trim() ? parsed.trap.trim() : undefined,
+            code: typeof parsed.code === 'string' && parsed.code.trim() ? parsed.code.trim() : undefined,
+            refs: refIds.slice(0, 12),
+          }
+          continue
+        }
+      } catch {
+        // Fallback to deterministic synthesis from extracted questions so notes never fail the job.
+      }
+      out[idx] = {
+        section,
+        summary: `包含 ${qs.length} 道练习题的核心考点摘要。`,
+        topics: qs.slice(0, 5).map((q) => ({
+          title: q.stem.replace(/\s+/g, ' ').slice(0, 40),
+          content: q.explanation.text,
+        })),
+        refs: refIds.slice(0, 12),
+      }
+    }
+  })
+  await Promise.all(workers)
+  return out
 }
 export const generate = (pages: Page[], allowNew: boolean, count: number, notes: string) =>
   processJob(

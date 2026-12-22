@@ -31,12 +31,21 @@ export type Entry = {
   messages?: DialogMessage[]
 }
 export type Review = { refs: string[]; reason: string }
+export type ChapterNote = {
+  section: string
+  summary: string
+  topics: { title: string; content: string }[]
+  trap?: string
+  code?: string
+  refs: string[]
+}
 export type Bank = {
   id: string
   name: string
   file: string
   pages: Page[]
   questions: Question[]
+  notes?: ChapterNote[]
   review: Review[]
   entries: Record<number, Entry>
   index: number

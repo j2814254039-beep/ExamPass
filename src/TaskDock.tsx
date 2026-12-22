@@ -65,7 +65,7 @@ export function TaskDock({
                 : primary.status === 'retrying'
                   ? `正在补提未出题文件（${primary.retriedFiles.length} 份）…`
                   : primary.status === 'organizing'
-                    ? '正在全局整理章节与知识点…'
+                    ? '正在整理章节并生成复习资料…'
                     : runningCount > 0
                       ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
                       : primary.status === 'done'
@@ -113,7 +113,7 @@ export function TaskDock({
                         : task.status === 'retrying'
                           ? `对 ${task.retriedFiles.length} 份首轮未出题文件进行第二轮 AI 补提…`
                           : task.status === 'organizing'
-                            ? `题目已提取（${task.questionCount} 题），正在统一归类章节…`
+                            ? `已提取 ${task.questionCount} 题，正在归纳章节并同步产出资料文档…`
                             : task.status === 'running'
                               ? `已完成 ${done}/${task.jobs.length}${task.syllabus?.length ? ` · 已定 ${task.syllabus.length} 章` : ''}${active ? ` · ${active} 个并行请求中` : ''}`
                               : task.questionCount > 0
