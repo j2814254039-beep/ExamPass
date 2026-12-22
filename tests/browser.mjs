@@ -33,9 +33,8 @@ try {
   mkdirSync('release', { recursive: true })
 
   await page.goto(pathToFileURL(resolve('dist/ExamPass.html')).href)
-  await page.locator('.stem').waitFor()
-  // Inline AI tutor is embedded directly inside the practice page (no modal dialog).
-  await page.locator('.tutor-card').waitFor()
+  // Default landing page is Home index dashboard, not directly the practice quiz
+  await page.locator('.home-hero').waitFor()
   await shot('desktop')
 
   for (const width of [768, 320, 390]) {
@@ -43,6 +42,12 @@ try {
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   }
   await shot('mobile')
+
+  // Enter practice from Home index page
+  await click('继续当前题目')
+  await page.locator('.stem').waitFor()
+  // Inline AI tutor is embedded directly inside the practice page (no modal dialog).
+  await page.locator('.tutor-card').waitFor()
 
   // Practice -> full-page source view -> back preserves draft selection
   await page.locator('.options button').first().click()
@@ -66,6 +71,8 @@ try {
   await main.getByText(/栈顶元素是多少/).waitFor()
   await click('返回练习')
   await page.reload()
+  // Reload lands on Home index; click 继续当前题目 to verify persisted practice state
+  await click('继续当前题目')
   await page.getByText('回答错误').waitFor()
   await click('题库')
   assert.equal(await page.locator('dialog').count(), 0)

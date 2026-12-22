@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
+  Home,
   Layers,
   FolderOpen,
   Bookmark,
@@ -31,6 +32,7 @@ import {
 import { Logo, Books } from './Artwork.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
+import { HomeView } from './HomeView.tsx'
 import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
 import { MaterialsView, type MaterialFocus } from './MaterialsView.tsx'
 import { PracticeSetupView } from './PracticeSetupView.tsx'
@@ -44,6 +46,7 @@ import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
 const tabs = [
+  ['首页', Home],
   ['练习', BookOpen],
   ['题库', Layers],
   ['资料库', FolderOpen],
@@ -58,7 +61,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [data, setData] = useState(initial)
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
-  const [view, setView] = useState<PageView>('练习')
+  const [view, setView] = useState<PageView>('首页')
   const [modal, setModal] = useState<Modal>(null)
   const [managingId, setManagingId] = useState('')
   const [manageTab, setManageTab] = useState<ManageTab>('chapters')
@@ -251,8 +254,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         if (!busy) setView('题库')
         return true
       }
-      if (view !== '练习') {
-        if (!busy) setView('练习')
+      if (view !== '首页') {
+        if (!busy) setView('首页')
         return true
       }
       return false
@@ -491,7 +494,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     <div className={focus && view === '练习' ? 'app focused' : 'app'}>
       <header className="top">
         <div className="wrap">
-          <button className="brand" onClick={() => navigate('练习')}>
+          <button className="brand" onClick={() => navigate('首页')}>
             <Logo />
             ExamPass
           </button>
@@ -527,6 +530,26 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
       <main className="wrap">
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
+
+        {view === '首页' && (
+          <HomeView
+            banks={data.banks}
+            activeBank={bank}
+            materialCount={(data.materials || []).length}
+            onContinuePractice={() => navigate('练习')}
+            onOpenSetup={(b) => openBankSetup(b)}
+            onPracticeSection={(b, sec, firstIdx) =>
+              select(b, firstIdx, '练习', { bankId: b.id, section: sec, label: sec })
+            }
+            onOpenManage={(id) => openBankManage(id, 'chapters')}
+            onOpenWrong={(id) => openBankManage(id, 'wrong')}
+            onOpenBanks={() => navigate('题库')}
+            onOpenMaterials={() => navigate('资料库')}
+            onOpenSaved={() => navigate('收藏')}
+            onOpenImport={() => navigate('导入资料')}
+            onOpenSettings={() => navigate('设置')}
+          />
+        )}
 
         {view === '导入资料' && (
           <ImportView
