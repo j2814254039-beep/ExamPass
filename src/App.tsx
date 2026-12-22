@@ -31,6 +31,7 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
+import { MASCOTS } from './mascots.ts'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
@@ -99,6 +100,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
   const currentTheme: ThemeId = data.theme || 'anime'
+  const mascot = MASCOTS[currentTheme]
   const themeMeta = THEMES.find((t) => t.id === currentTheme) || THEMES[0]
   useEffect(() => {
     document.documentElement.dataset.theme = currentTheme
@@ -520,11 +522,15 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             >
               <Icon />
               <span>{label}</span>
+              {topTab === label && (
+                <img className="rail-mascot" src={mascot} alt="" aria-hidden="true" />
+              )}
             </button>
           ))}
         </nav>
         <div className="rail-foot">
-          <button className="solid rail-import" onClick={() => navigate('导入资料')}>
+          <button className="solid rail-import peek-host" onClick={() => navigate('导入资料')}>
+            <img className="peek-mascot" src={mascot} alt="" aria-hidden="true" />
             <Plus size={19} />
             导入资料
           </button>
@@ -588,6 +594,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <HomeView
             banks={data.banks}
             activeBank={bank}
+            theme={currentTheme}
             materialCount={(data.materials || []).length}
             onContinuePractice={() => navigate('练习')}
             onOpenSetup={(b) => openBankSetup(b)}
@@ -1038,7 +1045,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       >
                         <Bookmark fill={entry.saved ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="ask" onClick={jumpToTutor}>
+                      <button className="ask peek-host" onClick={jumpToTutor}>
+                        <img className="peek-mascot" src={mascot} alt="" aria-hidden="true" />
                         <Sparkles size={18} />问 AI
                       </button>
                     </div>
@@ -1215,7 +1223,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </button>
                       )}
                       {!answered && !selfCheck ? (
-                        <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
+                        <button
+                          className="solid submit peek-host"
+                          disabled={!canSubmit || busy}
+                          onClick={() => submit()}
+                        >
+                          <img className="peek-mascot" src={mascot} alt="" aria-hidden="true" />
                           {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
                         </button>
                       ) : !answered ? (

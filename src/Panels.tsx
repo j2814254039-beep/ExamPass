@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette } from 'lucide-react'
 import { citations, THEMES, type ThemeId } from './quiz.ts'
+import { MASCOTS } from './mascots.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
 import { saveKey, ask, native } from './ai.ts'
 
@@ -126,10 +127,13 @@ export function Settings({
               aria-pressed={currentTheme === t.id}
               onClick={() => update({ theme: t.id })}
             >
-              <div className="swatches" aria-hidden="true">
-                {t.swatches.map((c, i) => (
-                  <span key={i} style={{ background: c }} />
-                ))}
+              <div className="between" style={{ width: '100%' }}>
+                <div className="swatches" aria-hidden="true">
+                  {t.swatches.map((c, i) => (
+                    <span key={i} style={{ background: c }} />
+                  ))}
+                </div>
+                <img className="theme-mascot" src={MASCOTS[t.id]} alt="" aria-hidden="true" />
               </div>
               <strong>{t.name}</strong>
               <small>{t.desc}</small>
