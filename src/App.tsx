@@ -189,6 +189,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function closeModal() {
     setModal(null)
   }
+  function openBankSetup(targetBank: Bank) {
+    if (busy) return
+    if (targetBank.id !== bank.id) {
+      update({ active: targetBank.id })
+      setScope(null)
+    }
+    setModal(null)
+    setView('刷题设置')
+    window.scrollTo(0, 0)
+  }
   function openBankManage(bankId: string, tab: ManageTab = 'chapters') {
     if (busy) return
     setManagingId(bankId)
@@ -445,7 +455,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       <div className="sheet-actions">
         <button className="outline" disabled={busy} onClick={() => navigate('刷题设置')}>
           <SlidersHorizontal size={15} />
-          刷题设置
+          返回设置
         </button>
         <button className="outline" disabled={busy} onClick={() => openModal('练习结果')}>
           结束本轮
@@ -579,9 +589,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
         {view === '刷题设置' && (
           <PracticeSetupView
+            key={bank.id}
             bank={bank}
             initialConfig={sessionConfig}
-            onBack={() => navigate('练习')}
+            activeSessionSummary={
+              activeScope ? `${activeScope.label}（已答 ${done} / ${allowed.length} 题）` : undefined
+            }
+            onResume={() => navigate('练习')}
             onOpenManage={() => openBankManage(bank.id, 'chapters')}
             onOpenBanks={() => navigate('题库')}
             onStart={(nextConfig, ids, clearPrev) => {
@@ -611,6 +625,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             initialTab={manageTab}
             keyReady={ready}
             onOpenSettings={() => navigate('设置')}
+            onOpenSetup={() => openBankSetup(managedBank)}
             onBack={() => navigate('题库')}
             onPractice={(nextScope, startIndex = managedBank.index, clearWrongResults = false) => {
               let targetBank = managedBank
@@ -742,8 +757,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           错题本{bWrong > 0 ? ` (${bWrong})` : ''}
                         </button>
                       </div>
-                      <button className={isActive ? 'solid' : 'outline'} onClick={() => select(b)}>
-                        {isActive ? '继续练习' : '开始练习'}
+                      <button className={isActive ? 'solid' : 'outline'} onClick={() => openBankSetup(b)}>
+                        练习
                         <ChevronRight size={17} />
                       </button>
                     </div>
@@ -894,8 +909,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               </h1>
               <div className="row heading-tools">
                 <button className="outline compact-btn" onClick={() => navigate('刷题设置')}>
-                  <SlidersHorizontal size={15} />
-                  刷题设置
+                  <ArrowLeft size={15} />
+                  返回设置
                 </button>
                 <button className="outline compact-btn desktop" onClick={() => openBankManage(bank.id, 'chapters')}>
                   <Layers size={15} />

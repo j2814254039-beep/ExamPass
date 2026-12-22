@@ -47,6 +47,7 @@ export function BankManageView({
   initialTab = 'chapters',
   keyReady,
   onOpenSettings,
+  onOpenSetup,
   onBack,
   onPractice,
   onViewSource,
@@ -58,6 +59,7 @@ export function BankManageView({
   initialTab?: ManageTab
   keyReady: boolean
   onOpenSettings: () => void
+  onOpenSetup: () => void
   onBack: () => void
   onPractice: (scope?: PracticeScope, startIndex?: number, clearResult?: boolean) => void
   onViewSource: (index: number) => void
@@ -259,9 +261,9 @@ export function BankManageView({
               删除题库
             </button>
           )}
-          <button className="solid" onClick={() => onPractice(undefined, bank.index)}>
+          <button className="solid" onClick={onOpenSetup}>
             <Play size={16} />
-            全部练习
+            练习
           </button>
         </div>
       </div>

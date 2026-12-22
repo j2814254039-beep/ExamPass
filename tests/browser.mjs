@@ -96,8 +96,10 @@ try {
   await page.locator('.scope-banner').waitFor()
   await click('退出专项，查看全部')
 
-  // Practice Setup: limit session size, order, and skip already-correct questions from practice page
-  await page.getByRole('button', { name: '刷题设置' }).first().click()
+  // Practice Setup: triggered BEFORE practicing via 题库管理 -> 练习
+  await click('题库')
+  await click('管理题库')
+  await main.getByRole('button', { name: '练习', exact: true }).click()
   assert.equal(await page.locator('dialog').count(), 0)
   await page.getByLabel('单次刷题数').selectOption('5')
   await page.getByLabel('刷法').selectOption('ordered')
@@ -164,12 +166,13 @@ try {
   await main.getByText('测试.pdf').waitFor()
   await click('返回练习')
 
-  // Full-page Banks view: delete imported bank
+  // Full-page Banks view: delete imported bank then enter practice setup -> resume
   await click('题库')
   assert.equal(await page.locator('dialog').count(), 0)
   await click('删除复习练习')
   await click('确认删除')
-  await click('继续练习')
+  await main.getByRole('button', { name: '练习', exact: true }).click()
+  await click('继续当前答题')
   await page
     .locator('.heading')
     .getByText(/数据结构/)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Layers, Play, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowLeft, Play, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { sectionOf, sortSections, types, type Bank, type Question } from './quiz.ts'
 import {
   DEFAULT_SESSION_CONFIG,
@@ -25,14 +25,16 @@ const COUNT_OPTIONS: { value: number | 'all'; label: string }[] = [
 export function PracticeSetupView({
   bank,
   initialConfig = DEFAULT_SESSION_CONFIG,
-  onBack,
+  activeSessionSummary,
+  onResume,
   onOpenManage,
   onOpenBanks,
   onStart,
 }: {
   bank: Bank
   initialConfig?: SessionConfig
-  onBack: () => void
+  activeSessionSummary?: string
+  onResume?: () => void
   onOpenManage: () => void
   onOpenBanks: () => void
   onStart: (config: SessionConfig, ids: number[], clearPreviousResults: boolean) => void
@@ -64,26 +66,39 @@ export function PracticeSetupView({
     <div className="page-view">
       <div className="page-head between">
         <div className="row">
-          <button className="outline" onClick={onBack}>
+          <button className="outline" onClick={onOpenBanks}>
             <ArrowLeft />
-            返回答题
+            题库列表
           </button>
           <div>
-            <h1>刷题设置 · {bank.name}</h1>
-            <p className="muted">自定义单次题量、抽题刷法与已做对题目过滤，告别一口气刷几百题</p>
+            <h1>开始练习 · {bank.name}</h1>
+            <p className="muted">先设置本轮题量、刷法与是否跳过已做对的题，再开始答题</p>
           </div>
         </div>
         <div className="row manage-head-actions">
+          {onResume && (
+            <button className="outline" onClick={onResume}>
+              <Play size={15} />
+              继续当前答题
+            </button>
+          )}
           <button className="outline" onClick={onOpenManage}>
             <SlidersHorizontal size={16} />
             管理本题库
           </button>
-          <button className="outline" onClick={onOpenBanks}>
-            <Layers size={16} />
-            切换题库
-          </button>
         </div>
       </div>
+
+      {activeSessionSummary && onResume && (
+        <div className="scope-banner between">
+          <span>
+            当前已有进行中的练习：<b>{activeSessionSummary}</b>
+          </span>
+          <button className="solid compact-btn" onClick={onResume}>
+            继续上次练习
+          </button>
+        </div>
+      )}
 
       <div className="stat-grid">
         <div className="card stat">
