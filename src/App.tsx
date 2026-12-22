@@ -26,6 +26,7 @@ import {
   Library,
   FileText,
   NotebookPen,
+  Palette,
   SlidersHorizontal,
   Settings as Gear,
 } from 'lucide-react'
@@ -40,8 +41,8 @@ import { TaskDock } from './TaskDock.tsx'
 import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './session.ts'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey } from './ai.ts'
-import type { Bank, Entry, Data, Attempt, Question } from './quiz.ts'
-import { types, correctAnswer, sectionOf, sortSections, citations, originSummary } from './quiz.ts'
+import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
+import { types, correctAnswer, sectionOf, sortSections, citations, originSummary, THEMES } from './quiz.ts'
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
@@ -97,6 +98,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useEffect(() => {
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
+  const currentTheme: ThemeId = data.theme || 'anime'
+  const themeMeta = THEMES.find((t) => t.id === currentTheme) || THEMES[0]
+  useEffect(() => {
+    document.documentElement.dataset.theme = currentTheme
+  }, [currentTheme])
+  function cycleTheme() {
+    const idx = THEMES.findIndex((t) => t.id === currentTheme)
+    const nextTheme = THEMES[(idx + 1) % THEMES.length].id
+    update({ theme: nextTheme })
+  }
   useEffect(() => {
     setSearch('')
     setBankFilter('all')
@@ -518,6 +529,15 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             导入资料
           </button>
           <button
+            className="outline rail-setting"
+            aria-label="切换主题"
+            title="点击切换主题风格"
+            onClick={cycleTheme}
+          >
+            <Palette size={17} />
+            主题 · {themeMeta.name}
+          </button>
+          <button
             className={view === '设置' ? 'outline rail-setting active-setting' : 'outline rail-setting'}
             aria-label="设置"
             title="设置"
@@ -537,6 +557,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             ExamPass
           </button>
           <div className="row actions">
+            <button
+              className="icon"
+              aria-label="切换主题"
+              title={`切换主题（当前：${themeMeta.name}）`}
+              onClick={cycleTheme}
+            >
+              <Palette />
+            </button>
             <button
               className="icon"
               aria-label="打开设置"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen } from 'lucide-react'
-import { citations } from './quiz.ts'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette } from 'lucide-react'
+import { citations, THEMES, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
 import { saveKey, ask, native } from './ai.ts'
 
@@ -109,8 +109,35 @@ export function Settings({
   data: Data
   update: (patch: Partial<Data>) => void
 }) {
+  const currentTheme: ThemeId = data.theme || 'anime'
   return (
-    <div className="settings-grid">
+    <div className="stack">
+      <section className="card stack">
+        <h3>
+          <Palette />
+          界面主题风格
+        </h3>
+        <div className="theme-grid">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={currentTheme === t.id ? 'theme-card active' : 'theme-card'}
+              aria-pressed={currentTheme === t.id}
+              onClick={() => update({ theme: t.id })}
+            >
+              <div className="swatches" aria-hidden="true">
+                {t.swatches.map((c, i) => (
+                  <span key={i} style={{ background: c }} />
+                ))}
+              </div>
+              <strong>{t.name}</strong>
+              <small>{t.desc}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <div className="settings-grid">
       <section className="card stack">
         <h3>
           <KeyRound />
@@ -160,6 +187,7 @@ export function Settings({
           </button>
         )}
       </section>
+      </div>
     </div>
   )
 }

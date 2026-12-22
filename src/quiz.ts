@@ -57,6 +57,13 @@ export type MaterialDoc = {
   pages: Page[]
   addedAt: number
 }
+export type ThemeId = 'anime' | 'sakura' | 'night' | 'manga'
+export const THEMES: { id: ThemeId; name: string; desc: string; swatches: [string, string, string] }[] = [
+  { id: 'anime', name: '晴空物语', desc: '清透日系学园蓝粉，柔和耐看', swatches: ['#f4f7fb', '#3b82f6', '#ff8fb1'] },
+  { id: 'sakura', name: '樱花手账', desc: '淡樱奶油与柔梅线条，轻小说质感', swatches: ['#fdf7f9', '#e05780', '#ffdce7'] },
+  { id: 'night', name: '星夜护眼', desc: '深蓝动漫夜色，适合夜间刷题', swatches: ['#121826', '#4ea1ff', '#f5c451'] },
+  { id: 'manga', name: '学园漫画', desc: '原稿纸粗墨线与高光黄（备用）', swatches: ['#fbf8f1', '#2e7cf6', '#ffd84d'] },
+]
 export type Data = {
   banks: Bank[]
   active: string
@@ -64,6 +71,7 @@ export type Data = {
   memory: string
   remember: boolean
   materials?: MaterialDoc[]
+  theme?: ThemeId
 }
 
 const clean = (s: string) => s.replace(/\s/g, '')
