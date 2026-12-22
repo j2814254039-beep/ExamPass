@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { organizeSections } from './ai.ts'
 import { message } from './Panels.tsx'
-import { originSummary, sectionOf, types, type Bank, type Entry, type Question } from './quiz.ts'
+import { originSummary, sectionOf, sortSections, types, type Bank, type Entry, type Question } from './quiz.ts'
 
 export type ManageTab = 'chapters' | 'wrong' | 'types'
 export type PracticeScope = {
@@ -108,7 +108,7 @@ export function BankManageView({
     section: sectionOf(q, bank.pages),
   }))
 
-  const sections = Array.from(new Set(items.map((x) => x.section)))
+  const sections = sortSections(items.map((x) => x.section))
   const answered = items.filter((x) => x.e?.result)
   const correctCount = answered.filter((x) => x.e?.result?.correct).length
   const wrongItems = items.filter((x) => x.e?.wrong)
@@ -126,9 +126,9 @@ export function BankManageView({
   const filteredWrong = wrongItems.filter(matchFilters)
 
   const grouped = new Map<string, typeof filteredItems>()
-  for (const item of filteredItems) {
-    if (!grouped.has(item.section)) grouped.set(item.section, [])
-    grouped.get(item.section)!.push(item)
+  for (const sec of sections) {
+    const list = filteredItems.filter((x) => x.section === sec)
+    if (list.length) grouped.set(sec, list)
   }
 
   const typeStats = (Object.keys(types) as Question['type'][])

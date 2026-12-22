@@ -1,5 +1,5 @@
 import { checkBatch, extractSkeleton, instruction, snapSection, type Job, type Mode } from './batch.ts'
-import { citations, gradeResult, sectionOf, types } from './quiz.ts'
+import { citations, compareNatural, gradeResult, sectionOf, types } from './quiz.ts'
 import type { ChapterNote, Data, DialogMessage, Page, Question } from './quiz.ts'
 
 type Host = {
@@ -182,7 +182,7 @@ export async function inferSyllabus(pages: Page[], bankName: string): Promise<st
         .map((x) => x.trim().slice(0, 48)),
     ),
   )
-  return clean.slice(0, 15)
+  return clean.slice(0, 15).sort(compareNatural)
 }
 
 /**
@@ -291,7 +291,7 @@ export async function generateChapterNotes(
     if (!bySection.has(sec)) bySection.set(sec, [])
     bySection.get(sec)!.push(q)
   }
-  const sections = Array.from(bySection.entries())
+  const sections = Array.from(bySection.entries()).sort(([a], [b]) => compareNatural(a, b))
   const out = new Array<ChapterNote>(sections.length)
   const prompt =
     '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份清晰、简洁、适合考前速查的结构化复习资料文档（中文为主，保留英文术语和关键代码）。只返回合法 JSON：{"summary":"一句话概括本章重点","topics":[{"title":"知识点标题","content":"清晰精炼的解释"}],"trap":"易错提醒（可选）","code":"简短关键代码或公式示例（可选，无则空字符串）"}。topics 控制在 2～5 条。'

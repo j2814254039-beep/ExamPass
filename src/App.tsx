@@ -39,7 +39,7 @@ import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './se
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey } from './ai.ts'
 import type { Bank, Entry, Data, Attempt, Question } from './quiz.ts'
-import { types, correctAnswer, sectionOf, citations, originSummary } from './quiz.ts'
+import { types, correctAnswer, sectionOf, sortSections, citations, originSummary } from './quiz.ts'
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
@@ -122,7 +122,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const allowed = rawAllowed.length ? rawAllowed : questions.map((_, i) => i)
   const index = allowed.includes(bank.index) ? bank.index : allowed[0]
   const q = questions[index]
-  const bankSections = Array.from(new Set(questions.map((item) => sectionOf(item, bank.pages))))
+  const bankSections = sortSections(questions.map((item) => sectionOf(item, bank.pages)))
   const entry = entries[index] || empty
   const result = entry.result
   const draft = entry.draft || []

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, Layers, Play, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react'
-import { sectionOf, types, type Bank, type Question } from './quiz.ts'
+import { sectionOf, sortSections, types, type Bank, type Question } from './quiz.ts'
 import {
   DEFAULT_SESSION_CONFIG,
   ORDER_LABELS,
@@ -39,7 +39,7 @@ export function PracticeSetupView({
 }) {
   const [config, setConfig] = useState<SessionConfig>(initialConfig)
 
-  const sections = Array.from(new Set(bank.questions.map((q) => sectionOf(q, bank.pages))))
+  const sections = sortSections(bank.questions.map((q) => sectionOf(q, bank.pages)))
   const availableTypes = (Object.keys(types) as Question['type'][]).filter((t) =>
     bank.questions.some((q) => q.type === t),
   )

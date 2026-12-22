@@ -27,7 +27,7 @@ import {
   type Picked,
   type SourceDoc,
 } from './picker.ts'
-import { localExtract, sectionOf, types, type Bank, type Page } from './quiz.ts'
+import { compareNatural, localExtract, sectionOf, types, type Bank, type Page } from './quiz.ts'
 
 const format =
   '1. 栈的特点是什么？\nA. 先进先出\nB. 后进先出\n答案：B\n解析：最后进入栈的元素最先被移除。'
@@ -239,8 +239,8 @@ export function ImportView({
   const templatePages = flattenPages(templates, templateText, new Set(), '粘贴的模板')
   const contentChars = contentPages.reduce((s, p) => s + p.text.length, 0)
   const templateChars = templatePages.reduce((s, p) => s + p.text.length, 0)
-  const validDocs = docs.filter((d) => !d.error)
-  const failedDocs = docs.filter((d) => !!d.error)
+  const validDocs = docs.filter((d) => !d.error).sort((a, b) => compareNatural(a.path, b.path))
+  const failedDocs = docs.filter((d) => !!d.error).sort((a, b) => compareNatural(a.path, b.path))
   const sourceFiles = new Set(contentPages.map((p) => p.file).filter(Boolean)).size
   const isStyle = mode === 'style'
   const templateOnly = isStyle && contentPages.length === 0

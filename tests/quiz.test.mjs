@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validate, correctAnswer, localExtract, gradeResult } from '../src/quiz.ts'
+import { validate, correctAnswer, localExtract, gradeResult, sortSections, compareNatural } from '../src/quiz.ts'
 import { example } from '../src/example.ts'
 const { questions, pages } = example()
 const raw = () => ({ questions: structuredClone(questions), review: [], notice: '' })
@@ -67,4 +67,20 @@ test('detect mixed English and Chinese answer keys without guessing from the fil
   assert.ok(correctAnswer(items[5], ['2', '1']))
   items[4].answer.values = ['B', 'B']
   assert.equal(validate({ questions: items, notice: '', review: [] }, pages).review.length, 1)
+})
+test('natural chapter and filename sorting orders 1, 2, ..., 10 properly', () => {
+  assert.deepEqual(
+    sortSections(['Ch 10 · 部署', '综合练习', 'Ch 2 · 语法', 'Ch 1 · 简介', 'Ch 3 · OOP']),
+    ['Ch 1 · 简介', 'Ch 2 · 语法', 'Ch 3 · OOP', 'Ch 10 · 部署', '综合练习'],
+  )
+  assert.deepEqual(
+    sortSections(['第十章 测试', '第二章 语法', '第一章 简介', '第三章 类']),
+    ['第一章 简介', '第二章 语法', '第三章 类', '第十章 测试'],
+  )
+  assert.deepEqual(
+    ['PPT_Flutter_CH10.pptx', 'PPT_Flutter_CH02_B.pptx', 'CN-PPT_Flutter_CH01.pptx', 'PPT_Flutter_CH02_A.pptx'].sort(
+      compareNatural,
+    ),
+    ['CN-PPT_Flutter_CH01.pptx', 'PPT_Flutter_CH02_A.pptx', 'PPT_Flutter_CH02_B.pptx', 'PPT_Flutter_CH10.pptx'],
+  )
 })

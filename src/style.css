@@ -2005,6 +2005,17 @@ summary {
   padding: 6px 8px;
   background: #fafcff;
 }
+.mat-group {
+  gap: 8px;
+}
+.mat-group-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 4px 2px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
 .mat-item.active {
   border-color: #9cb9f8;
   background: var(--wash);

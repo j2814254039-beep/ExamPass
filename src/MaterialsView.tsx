@@ -23,7 +23,7 @@ import {
   releaseFolder,
   type Picked,
 } from './picker.ts'
-import { sectionOf, types, type Bank, type ChapterNote, type MaterialDoc, type Page } from './quiz.ts'
+import { compareNatural, sectionOf, types, type Bank, type ChapterNote, type MaterialDoc, type Page } from './quiz.ts'
 
 export type MaterialFocus = {
   bankId: string
@@ -88,17 +88,18 @@ export function MaterialsView({
   const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0]
 
   const entries = useMemo<DocEntry[]>(() => {
-    const out: DocEntry[] = []
-    for (const m of materials) {
-      out.push({
+    const standalone: DocEntry[] = materials
+      .map((m) => ({
         key: `mat::${m.id}`,
-        kind: 'standalone',
+        kind: 'standalone' as const,
         materialId: m.id,
         groupLabel: '独立参考资料',
         file: m.name,
         pages: m.pages,
-      })
-    }
+      }))
+      .sort((a, b) => compareNatural(a.file, b.file))
+
+    const bankDocs: DocEntry[] = []
     for (const bank of banks) {
       const byFile = new Map<string, Page[]>()
       for (const p of bank.pages) {
@@ -106,8 +107,9 @@ export function MaterialsView({
         if (!byFile.has(f)) byFile.set(f, [])
         byFile.get(f)!.push(p)
       }
-      for (const [file, pages] of byFile.entries()) {
-        out.push({
+      const sortedFiles = Array.from(byFile.entries()).sort(([a], [b]) => compareNatural(a, b))
+      for (const [file, pages] of sortedFiles) {
+        bankDocs.push({
           key: `bank::${bank.id}::${file}`,
           kind: 'bank',
           bank,
@@ -117,8 +119,22 @@ export function MaterialsView({
         })
       }
     }
-    return out
+    return [...standalone, ...bankDocs]
   }, [banks, materials])
+
+  const groupedEntries = useMemo(() => {
+    const groups = new Map<string, DocEntry[]>()
+    for (const e of entries) {
+      if (!groups.has(e.groupLabel)) groups.set(e.groupLabel, [])
+      groups.get(e.groupLabel)!.push(e)
+    }
+    return Array.from(groups.entries())
+  }, [entries])
+
+  const sortedActiveNotes = useMemo(
+    () => (activeBank?.notes ? [...activeBank.notes].sort((a, b) => compareNatural(a.section, b.section)) : []),
+    [activeBank],
+  )
 
   const activeKey = useMemo(() => {
     if (focus) {
@@ -506,8 +522,8 @@ export function MaterialsView({
                   </button>
                 </div>
 
-                {activeBank.notes?.length ? (
-                  activeBank.notes.map((note, idx) => {
+                {sortedActiveNotes.length ? (
+                  sortedActiveNotes.map((note, idx) => {
                     const secQuestions = activeBank.questions
                       .map((q, qi) => ({ q, qi }))
                       .filter(({ q }) => sectionOf(q, activeBank.pages) === note.section)
@@ -588,46 +604,53 @@ export function MaterialsView({
               <small>{totalPages} 页</small>
             </div>
             <div className="stack">
-              {entries.map((doc) => {
-                const linkedCount = doc.bank
-                  ? doc.bank.questions.filter((q) => {
-                      const allRefs = new Set([...q.source.refs, ...q.answer.refs, ...q.explanation.refs])
-                      return doc.pages.some((p) => allRefs.has(p.id))
-                    }).length
-                  : 0
-                const isSelected = doc.key === activeKey
-                return (
-                  <div key={doc.key} className={isSelected ? 'mat-item active' : 'mat-item'}>
-                    <button
-                      type="button"
-                      className="mat-item-btn"
-                      onClick={() => {
-                        onClearFocus()
-                        setSelectedKey(doc.key)
-                      }}
-                    >
-                      <FileText size={17} />
-                      <div className="doc-meta">
-                        <strong>{doc.file.split('/').pop()}</strong>
-                        <small>
-                          {doc.groupLabel} · {doc.pages.length} 页
-                          {linkedCount > 0 ? ` · 关联 ${linkedCount} 题` : ''}
-                        </small>
+              {groupedEntries.map(([groupName, list]) => (
+                <div key={groupName} className="mat-group stack">
+                  <small className="mat-group-title">
+                    {groupName}（{list.length}）
+                  </small>
+                  {list.map((doc) => {
+                    const linkedCount = doc.bank
+                      ? doc.bank.questions.filter((q) => {
+                          const allRefs = new Set([...q.source.refs, ...q.answer.refs, ...q.explanation.refs])
+                          return doc.pages.some((p) => allRefs.has(p.id))
+                        }).length
+                      : 0
+                    const isSelected = doc.key === activeKey
+                    return (
+                      <div key={doc.key} className={isSelected ? 'mat-item active' : 'mat-item'}>
+                        <button
+                          type="button"
+                          className="mat-item-btn"
+                          onClick={() => {
+                            onClearFocus()
+                            setSelectedKey(doc.key)
+                          }}
+                        >
+                          <FileText size={17} />
+                          <div className="doc-meta">
+                            <strong>{doc.file.split('/').pop()}</strong>
+                            <small>
+                              {doc.pages.length} 页
+                              {linkedCount > 0 ? ` · 关联 ${linkedCount} 题` : ''}
+                            </small>
+                          </div>
+                        </button>
+                        {doc.kind === 'standalone' && doc.materialId && (
+                          <button
+                            type="button"
+                            className="icon"
+                            aria-label={'删除资料 ' + doc.file}
+                            onClick={() => onDeleteMaterial(doc.materialId!)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
-                    </button>
-                    {doc.kind === 'standalone' && doc.materialId && (
-                      <button
-                        type="button"
-                        className="icon"
-                        aria-label={'删除资料 ' + doc.file}
-                        onClick={() => onDeleteMaterial(doc.materialId!)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
+                    )
+                  })}
+                </div>
+              ))}
             </div>
           </aside>
 
