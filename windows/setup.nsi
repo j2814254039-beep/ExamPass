@@ -1,7 +1,7 @@
 Unicode True
 !include "MUI2.nsh"
 Name "ExamPass"
-OutFile "../release/ExamPass-0.1.0-windows-x64.exe"
+OutFile "../release/ExamPass-${APP_VERSION}-windows-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\ExamPass"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -26,7 +26,7 @@ Section
   CreateShortcut "$DESKTOP\ExamPass.lnk" "$INSTDIR\ExamPass.exe"
   CreateShortcut "$SMPROGRAMS\ExamPass.lnk" "$INSTDIR\ExamPass.exe"
   WriteRegStr HKCU "${UninstKey}" "DisplayName" "ExamPass"
-  WriteRegStr HKCU "${UninstKey}" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "${UninstKey}" "DisplayVersion" "${APP_VERSION}"
   WriteRegStr HKCU "${UninstKey}" "DisplayIcon" "$INSTDIR\ExamPass.exe"
   WriteRegStr HKCU "${UninstKey}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

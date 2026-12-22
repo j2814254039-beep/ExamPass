@@ -4,7 +4,9 @@ sdk="${ANDROID_HOME:?Set ANDROID_HOME}"
 tools="$sdk/build-tools/${ANDROID_TOOLS:-36.0.0}"
 android="$sdk/platforms/${ANDROID_PLATFORM:-android-37.0}/android.jar"
 work=build/android
-apk=release/ExamPass-0.1.0-android.apk
+version=$(node -p "require('./package.json').version")
+grep -Fq "android:versionName=\"$version\"" android/AndroidManifest.xml || { echo "Android version mismatch" >&2; exit 1; }
+apk="release/ExamPass-$version-android.apk"
 mkdir -p "$work"/{classes,res/drawable,res/xml,assets,dex} release
 node scripts/icon.mjs
 cp build/logo.png "$work/res/drawable"

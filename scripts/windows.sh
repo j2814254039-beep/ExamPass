@@ -3,6 +3,9 @@ set -euo pipefail
 tools="${EXAMPASS_WIN_TOOLS:-$PWD/build/windows-tools}"
 web="$tools/microsoft.web.webview2"
 work=build/windows
+version=$(node -p "require('./package.json').version")
+grep -Fq "AssemblyVersion(\"$version.0\")" windows/ExamPass.cs || { echo "Windows assembly version mismatch" >&2; exit 1; }
+grep -Fq "assemblyIdentity version=\"$version.0\"" windows/ExamPass.manifest || { echo "Windows manifest version mismatch" >&2; exit 1; }
 sdk="$tools/microsoft.netframework.referenceassemblies.net48/build/.NETFramework/v4.8"
 mkdir -p "$work" release
 node scripts/icon.mjs
@@ -14,5 +17,5 @@ cp "$web"/{LICENSE.txt,NOTICE.txt,runtimes/win-x64/native/WebView2Loader.dll,lib
   -r:Microsoft.Web.WebView2.Core.dll,Microsoft.Web.WebView2.WinForms.dll \
   -resource:dist/index.html,index.html -win32manifest:windows/ExamPass.manifest -win32icon:build/logo.ico \
   -out:"$work/ExamPass.exe" windows/ExamPass.cs
-NSISDIR="$tools/usr/share/nsis" "$tools/usr/bin/makensis" -V2 windows/setup.nsi
-file "$work/ExamPass.exe" release/ExamPass-0.1.0-windows-x64.exe
+NSISDIR="$tools/usr/share/nsis" "$tools/usr/bin/makensis" -V2 "-DAPP_VERSION=$version" windows/setup.nsi
+file "$work/ExamPass.exe" "release/ExamPass-$version-windows-x64.exe"
