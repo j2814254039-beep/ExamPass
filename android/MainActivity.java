@@ -2,6 +2,12 @@ package app.exampass.local;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.database.Cursor;
+import android.provider.DocumentsContract;
+import android.provider.DocumentsContract.Document;
+import java.util.ArrayList;
+import java.util.HashSet;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
@@ -23,6 +29,7 @@ import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
     private static final String START = "https://exampass.invalid/index.html";
@@ -30,6 +37,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView view;
     private ValueCallback<Uri[]> chooser;
+    private final Bridge bridge = new Bridge();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -73,26 +81,47 @@ public final class MainActivity extends Activity {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = cb;
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
                 i.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY, true);
                 try { startActivityForResult(i, 50); }
                 catch (android.content.ActivityNotFoundException e) { cb.onReceiveValue(null); chooser = null; }
                 return true;
             }
         });
-        view.addJavascriptInterface(new Bridge(), "ExamPass");
+        view.addJavascriptInterface(bridge, "ExamPass");
+        if (Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::onBackPressed);
         view.loadUrl(START);
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code,result,data);
-        if (code != 50 || chooser == null) return;
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        chooser.onReceiveValue(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
+        if (code==51) {
+            if(uri==null)folderReply("null");
+            else worker.execute(()->bridge.indexFolder(uri));
+            return;
+        }
+        if (code != 50 || chooser == null) return;
+        ArrayList<Uri> files=new ArrayList<>();
+        ClipData clip=result==RESULT_OK && data!=null ? data.getClipData() : null;
+        if(clip!=null) {
+            for(int i=0;i<clip.getItemCount();i++) {
+                Uri item=clip.getItemAt(i).getUri();
+                if(item!=null && "content".equals(item.getScheme()))files.add(item);
+            }
+        }else if(uri!=null && "content".equals(uri.getScheme()))files.add(uri);
+        chooser.onReceiveValue(files.isEmpty()?null:files.toArray(new Uri[0]));
         chooser = null;
     }
 
+    private void folderReply(String args) {
+        runOnUiThread(()->{
+            if(!isDestroyed() && START.equals(view.getUrl()))
+                view.evaluateJavascript("window.folderPicked?.("+args+")",null);
+        });
+    }
     @Override public void onBackPressed() {
-        view.evaluateJavascript("(function(){if(document.querySelector('dialog[open]')){document.querySelector('dialog header button').click();return true}return false})()",
+        view.evaluateJavascript("window.examBack?.()",
             handled -> { if (!"true".equals(handled)) moveTaskToBack(true); });
     }
 
@@ -160,6 +189,73 @@ public final class MainActivity extends Activity {
         } finally { connection.disconnect(); }
     }
     public final class Bridge {
+        private final ArrayList<Uri> folderFiles=new ArrayList<>();
+        private InputStream stream;
+        private int current=-1, consumed;
+        @JavascriptInterface public void chooseFolder(){
+            runOnUiThread(()->{
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                        .putExtra(Intent.EXTRA_LOCAL_ONLY,true),51);
+                } catch(android.content.ActivityNotFoundException e) {
+                    folderReply("null,'此设备不支持选择文件夹，请改为多选文件。'");
+                }
+            });
+        }
+        private void walk(Uri tree,String id,String prefix,HashSet<String> seen,JSONArray names) throws Exception {
+            if(!seen.add(id))return;
+            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
+            String[] cols={Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_MIME_TYPE};
+            try(Cursor cursor=getContentResolver().query(children,cols,null,null,null)){
+                if(cursor==null)throw new IOException();
+                while(cursor.moveToNext()){
+                    String child=cursor.getString(0), name=cursor.getString(1);
+                    if(name==null||name.startsWith(".")||name.startsWith("~$"))continue;
+                    if(Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
+                        walk(tree,child,prefix+name+"/",seen,names);
+                    } else if(name.matches("(?i).+\\.(pptx|docx|pdf|txt|md)")){
+                        folderFiles.add(DocumentsContract.buildDocumentUriUsingTree(tree,child));
+                        names.put(prefix+name);
+                    }
+                }
+            }
+        }
+        synchronized void indexFolder(Uri tree){
+            releaseFolder();
+            try {
+                JSONArray names=new JSONArray();
+                String id=DocumentsContract.getTreeDocumentId(tree);
+                walk(tree,id,"",new HashSet<>(),names);
+                if(names.length()==0)folderReply("null,'文件夹中未找到支持的资料。'");
+                else folderReply(names.toString());
+            }catch(Exception e){releaseFolder();folderReply("null,'无法读取文件夹，请检查权限或改用多选。'");}
+        }
+        private void endStream(){
+            if(stream!=null)try{stream.close();}catch(IOException ignored){}
+            stream=null;
+            current=-1;
+        }
+        // Only the picker-selected tree can be read. The page never supplies an arbitrary URI.
+        @JavascriptInterface public synchronized String nextBlock(int index){
+            try{
+                if(current!=index){
+                    endStream();
+                    stream=getContentResolver().openInputStream(folderFiles.get(index));
+                    current=index;
+                    consumed=0;
+                }
+                byte[] block=new byte[192*1024];
+                int size=stream.read(block);
+                if(size<0){endStream();return "";}
+                consumed+=size;
+                if(consumed>40*1024*1024)throw new IOException();
+                return Base64.encodeToString(block,0,size,Base64.NO_WRAP);
+            }catch(Exception e){endStream();return "!";}
+        }
+        @JavascriptInterface public synchronized void releaseFolder(){
+            endStream();
+            folderFiles.clear();
+        }
         @JavascriptInterface public void send(String message) {
             worker.execute(()->{
                 int id=0;
@@ -178,6 +274,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy(){
         worker.shutdownNow();
+        bridge.releaseFolder();
         view.destroy();
         super.onDestroy();
     }

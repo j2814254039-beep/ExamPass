@@ -27,7 +27,8 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
-import { Panel, Settings, Sources, ImportPanel, Tutor, message, KeyForm } from './Panels.tsx'
+import { Panel, Settings, Sources, Tutor, message, KeyForm } from './Panels.tsx'
+import { ImportView } from './ImportView.tsx'
 import { grade, hasKey } from './ai.ts'
 import type { Bank, Entry, Data, Attempt } from './quiz.ts'
 import { types, correctAnswer } from './quiz.ts'
@@ -61,6 +62,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [open, setOpen] = useState<Open>(null)
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [importBusy, setImportBusy] = useState(false)
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState('')
   const [search, setSearch] = useState('')
@@ -121,11 +123,24 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     edit((b) => ({ entries: { ...b.entries, [index]: { ...b.entries[index], ...patch } } }))
   }
   function show(panel: Open) {
-    if (!busy) setOpen(panel)
+    if (!busy && !importBusy) setOpen(panel)
   }
   function close() {
-    setOpen(null)
+    if (!importBusy) setOpen(null)
   }
+  useEffect(() => {
+    const win = window as Window & { examBack?: () => boolean }
+    win.examBack = () => {
+      if (open) {
+        if (!busy && !importBusy) setOpen(null)
+        return true
+      }
+      return false
+    }
+    return () => {
+      delete win.examBack
+    }
+  }, [open, busy, importBusy])
   function go(i: number) {
     if (busy) return
     edit(() => ({ index: i }))
@@ -311,6 +326,20 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       </header>
       <main className="wrap">
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
+        {open === '导入资料' ? (
+          <ImportView
+            keys={keys}
+            close={close}
+            onBusy={setImportBusy}
+            add={(b) => {
+              update({ banks: [b, ...data.banks], active: b.id })
+              setImportBusy(false)
+              setOpen(null)
+              window.scrollTo(0, 0)
+            }}
+          />
+        ) : (
+          <>
         <div className="heading between">
           <h1>
             <button onClick={() => show('题库')}>
@@ -583,18 +612,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             </button>
           </aside>
         </div>
+          </>
+        )}
       </main>
-      {open === '导入资料' && (
-        <ImportPanel
-          keys={keys}
-          close={close}
-          add={(b) => {
-            update({ banks: [b, ...data.banks], active: b.id })
-            close()
-            window.scrollTo(0, 0)
-          }}
-        />
-      )}
       {open && open !== '导入资料' && (
         <Panel key={open} title={open} close={close}>
           {open === '答题卡' && <div className="sheet">{sheet}</div>}
