@@ -1,37 +1,41 @@
-# ExamPass 0.1.0 试用与构建
+# ExamPass 0.2.0 试用与构建
 
 [项目首页](../README.md) · [产品需求](requirements.md) · [验收场景](acceptance.md)
 
-## 选择版本
+## 安装与升级
 
 | 设备 | 本机构建产物 | 使用方式 |
 | --- | --- | --- |
-| Android | `release/ExamPass-0.1.0-android.apk` | 本地预览签名，最低 Android 8，需较新的系统 WebView。以后覆盖安装须保留同一签名。 |
-| Windows x64 | `release/ExamPass-0.1.0-windows-x64.exe` | 面向当前用户安装，依赖 .NET Framework 4.8 和 Edge WebView2 运行时。安装包未做商业代码签名。 |
-| 免安装 | `dist/ExamPass.html` | 用较新的 Chrome 或 Edge 打开。浏览器可能限制跨域 AI 请求，建议用安装版验证 AI。 |
+| Android | `release/ExamPass-0.2.0-android.apk` | Android 8 及以上，需要较新的系统 WebView。使用本地预览签名，覆盖安装需保留同一签名。 |
+| Windows x64 | `release/ExamPass-0.2.0-windows-x64.exe` | 当前用户安装，依赖 .NET Framework 4.8 和 Edge WebView2 运行时。安装包未做商业代码签名。 |
+| 免安装 | `release/ExamPass.html` | 用较新的 Chrome 或 Edge 打开。与 `dist/ExamPass.html` 内容相同。 |
 
-各版本独立保存练习记录。浏览器预览使用当前文件所在的浏览器存储，移动文件或清除站点数据可能导致进度不可见。预览版只在本次打开时保留密钥。Android 和 Windows 安装版分别通过 Android Keystore 和 Windows DPAPI 保护密钥。Windows 卸载时清除密钥，保留本地题库和练习数据。
+本版继续使用原应用标识与本地数据库。更新前请保留旧版数据和签名。浏览器移动文件、换浏览器或清除站点数据可能导致原进度不可见。本机三个版本不互相同步。浏览器预览仅在当前页面会话保留密钥，网络策略只允许访问 `https://api.deepseek.com`，跨域请求仍可能受浏览器限制。安装版通过 Android Keystore 或 Windows DPAPI 保护密钥。Windows 卸载会清除密钥，保留本地题库和练习数据。
 
-## 使用自己的课件
+完整发布由 `npm run release` 一次生成，`release/SHA256SUMS.txt` 列出本版两个安装包和一份 HTML 的 SHA-256。Linux 下可进入 `release` 执行 `sha256sum -c SHA256SUMS.txt`。Windows 下用 PowerShell 执行 `Get-FileHash .\ExamPass-0.2.0-windows-x64.exe -Algorithm SHA256` 并与清单对应项比较。
 
-- 支持 PPTX、文字版 PDF、DOCX、TXT 和 Markdown，单文件最多 40 MB，PDF 最多 500 页。导入后先核对片段，取消勾选不需要的页面。单次 AI 任务最多选 4 万字。
-- 在本机设置中填入自己的密钥，选择「使用 DeepSeek 提取原题」。只有开启「允许补充非原题」才会请求补题。预览核对后保存，原文以导入时的文字片段为准。当前不还原版面、图片、复杂公式，也没有扫描件 OCR。
-- 点「问 AI」可以围绕当前题目追问。讲解偏好、可编辑的学习备忘在设置中管理，备忘默认关闭。问答题未得满分时先收进错题本，可手动标记掌握。填空按顺序匹配答案，以文字解析为准。
-- 本版用 [DeepSeek Chat Completions](https://api-docs.deepseek.com/zh-cn/) 的 `deepseek-flash`。密钥仅用于鉴权。AI 结果需要核对，特别是答案跨页、图表、否定词和未给标准答案的题。待核对项在导入预览显示，暂不支持手动修题或独立的无资料出题模式。
+## 导入与调用范围
 
-## 验证记录
+1. 导入文件夹、多份文件或粘贴文本。支持 PPTX、文字版 PDF、DOCX、TXT、Markdown。单文件上限 40 MB，PDF 最多 500 页。可取消勾选无关页。当前只处理可提取的文字，图片、复杂公式和扫描件请先转成可核对的文字。
+2. 在「设置」填写自己的 API Key，默认模型为 `deepseek-flash`。安装版可设置兼容的对话接口与模型。校验密钥会请求模型列表，请先确认服务地址及密钥归属。
+3. 默认只提取原题。空结果不能授权新编。需要新题时手动选择「补充非原题」或「按模板风格」。只给模板也可仿题，同时给出课件时模板仅控制风格。新编题标明非原题。
+4. 合并模式最多 4 万字，包含本次使用的模板。每次提交限一次出题请求，无自动复查或单独笔记请求。过长时请减少所选内容或主动切换到逐文件模式。模型若因输出过长截断，需缩小范围后提交。
+5. 逐文件模式每个任务最多三路并行，可选大文件分段（仿题除外）。多个批次可共用大纲，空结果会沿用原模式复查一轮。汇总后可自动归类章节和生成笔记。以上步骤有额外调用开销。部分成功可先保存或按原设置重试失败和无题批次。未保存的后台任务不会跨重启恢复。
+6. 在「核对题目」查看原题、非原题和待核对项。保存后可用「资料库」查原文、找相关题目和手动生成章节笔记。原题的 AI 参考答案与题目来源分别标注。已有明确答案的客观题可直接离线提取。
 
-| 测试范围 | 本版结果 |
+## 验证范围
+
+| 范围 | 0.2.0 的检查 |
 | --- | --- |
-| 核心逻辑 | 7 个自动化用例通过，涵盖来源与选项、去重、解析、判分、请求范围和密钥错误。 |
-| 浏览器 | 测过桌面与手机宽度、查原文、收藏、重练、重载、离线导入、模拟 AI 调用。离线场景没有检测到页面 HTTP 请求。 |
-| Android | 在 Android 17 模拟器安装并启动，实测答题、文字解析、回看题干和答案页、覆盖安装保留作答，以及题目标签快捷入口。 |
-| Windows | 完成编译、安装包完整性检查和内嵌资源比对。尚未在 Windows 上实际运行。 |
-| AI 与网络 | 测试使用模拟回复。真实密钥、长课件质量及系统 WebView 的网络行为仍需在目标设备上复核。 |
+| 核心逻辑 | 题目来源、题型、去重、评分、抽题、模板隔离、并发和重试。模拟 HTTP 请求，分别核对合并模式成功、空结果、越界返回、网络失败和手动重试的请求数。 |
+| 浏览器 | 以桌面和手机宽度验证首页、题内追问、资料库、题库管理、导入、模板、保存与重载。超长合并资料不会自动切换或发送。 |
+| Android | Android 17 模拟器从 0.1.0 覆盖安装，收藏与草稿保留。升级后一次冷启动出现无响应提示，等待后恢复，接下来两次冷启动均进入首页，仍需实机复核。 |
+| Windows x64 | 校验安装包完整性、内含程序和嵌入的页面。尚未在 Windows 上实际运行。 |
+| AI | 使用模拟回复，未用真实密钥测试模型质量。真实课件漏题、引用语义准确性与安装版网络行为仍需专项验证。 |
 
 ## 从源码构建
 
-开发机为 Linux x64，使用 Node.js 26、npm、JDK 25、Android SDK 和 Chrome。安装构建依赖需要联网，应用的离线练习不需要本地服务器。
+开发机为 Linux x64，使用 Node.js 26、npm、JDK 25、Android SDK 和 Chrome。首次安装依赖和工具需要联网。
 
 ```bash
 npm ci
@@ -40,7 +44,8 @@ npm run build
 npm run test:ui
 ```
 
-测试默认从 `/usr/bin/google-chrome` 启动隔离浏览器，可用 `CHROME` 指定路径。桌面和手机截图输出到 `release`。移动与桌面安装包共用 `dist/index.html`，修改界面后先重新执行 `npm run build`。
+浏览器测试默认使用 `/usr/bin/google-chrome`，可通过 `CHROME` 指定路径。测试截图保存在 `release`。单独调试安装版时，先重新执行 `npm run build` 生成 `dist/index.html`。
 
-- **Android**。配置 `ANDROID_HOME`，安装 Android SDK 平台 37.0 及 Build Tools 36.0.0 后执行 `npm run android`。可通过 `ANDROID_PLATFORM` 和 `ANDROID_TOOLS` 指定其他已安装目录名。预览签名位于 `build/preview.keystore`，仅供本地试用，勿提交或用于正式发布。
-- **Windows**。先执行 `bash scripts/windows-tools.sh` 下载并校验固定版本的微软编译工具、WebView2 和 NSIS，随后执行 `npm run windows`。工具目录可用 `EXAMPASS_WIN_TOOLS` 指定。构建脚本需要 curl、unzip、dpkg-deb 和 sha256sum。
+- Android 构建需要 `ANDROID_HOME`、SDK 平台 37.0 及 Build Tools 36.0.0，可用 `ANDROID_PLATFORM`、`ANDROID_TOOLS` 指定其他已安装版本。运行 `npm run android`。妥善保管 `build/preview.keystore`，仅供本地预览，勿提交。
+- Windows 首次执行 `bash scripts/windows-tools.sh` 下载并校验指定版本的编译工具、WebView2 和 NSIS，需要 curl、unzip、dpkg-deb 和 sha256sum。运行 `npm run windows`，工具目录可用 `EXAMPASS_WIN_TOOLS` 指定。
+- 发布前同步 `package.json`、锁文件和两端版本信息，递增 Android 的 versionCode。运行 `npm run release` 执行单元测试、构建页面和双端安装包，核对内嵌页面，复制 HTML 并更新校验清单。单端调试命令不刷新完整发布清单。
