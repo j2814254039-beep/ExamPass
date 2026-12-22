@@ -10,6 +10,7 @@ export function example(): Bank {
     explanation: string,
     type: Question['type'] = 'single_choice',
     derived = false,
+    section = '栈的原理与操作',
   ) {
     const number = questions.length + 12
     const options = choices.map((text, i) => ({ id: String.fromCharCode(i + 65), text }))
@@ -30,6 +31,7 @@ export function example(): Bank {
       origin: derived ? ('ai' as const) : ('material' as const),
     }
     questions.push({
+      section,
       stem,
       options,
       type,
@@ -59,14 +61,27 @@ export function example(): Bank {
     ['栈', '队列', '二叉树', '集合'],
     'B',
     '先到的人先买票，对应队列的先进先出规则。',
+    'single_choice',
+    false,
+    '队列与典型应用',
   )
-  add('在普通队列中，新元素从队首插入。', [], '错误', '普通队列从队尾插入，从队首删除。', 'true_false', true)
+  add(
+    '在普通队列中，新元素从队首插入。',
+    [],
+    '错误',
+    '普通队列从队尾插入，从队首删除。',
+    'true_false',
+    true,
+    '队列与典型应用',
+  )
   add(
     '下列哪些场景适合使用栈？',
     ['函数的嵌套调用', '编辑器的撤销操作', '按到达顺序处理打印任务', '括号匹配'],
     'A|B|D',
     '嵌套调用、撤销、括号匹配都需要先处理最近一次保存的状态。按到达顺序打印适合用队列。',
     'multiple_choice',
+    false,
+    '栈的原理与操作',
   )
   add(
     '一个空队列依次入队 A、B、C，再出队一次。此时的队首元素是 ____。',
@@ -74,6 +89,8 @@ export function example(): Bank {
     'B',
     'A 最先入队也最先出队，B 成为新的队首。',
     'fill_blank',
+    false,
+    '队列与典型应用',
   )
   add(
     '栈和队列在删除元素的顺序上有什么区别？',
@@ -81,6 +98,8 @@ export function example(): Bank {
     '栈后进先出，队列先进先出。',
     '栈从栈顶删除最近加入的元素。普通队列从队首删除最早加入的元素。',
     'short_answer',
+    false,
+    '综合对比与进阶',
   )
   add(
     '在一个空栈上执行出栈操作，会发生什么？',
@@ -106,6 +125,9 @@ export function example(): Bank {
     ['取余', '乘法', '取绝对值', '向上取整'],
     'A',
     '若数组长度为 n，下一个位置为 (i + 1) % n，可以回到下标 0。',
+    'single_choice',
+    false,
+    '队列与典型应用',
   )
   add(
     '链式队列在有足够内存时，可以按需增加结点。',
@@ -114,24 +136,34 @@ export function example(): Bank {
     '链式队列通过指针连接结点，可在入队时为新结点分配空间。',
     'true_false',
     true,
+    '队列与典型应用',
   )
   add(
     '在带有栈顶指针的链栈中，执行一次出栈的时间复杂度为多少？',
     ['O(1)', 'O(log n)', 'O(n)', 'O(n²)'],
     'A',
     '只需读取并移除栈顶结点，更新栈顶指针。操作次数不随元素数量变化。',
+    'single_choice',
+    false,
+    '综合对比与进阶',
   )
   add(
     '使用队列实现的经典图遍历算法是哪一种？',
     ['深度优先搜索', '广度优先搜索', '快速排序', '二分查找'],
     'B',
     '广度优先搜索按发现的先后顺序访问结点。使用队列可按层处理待访问的结点。',
+    'single_choice',
+    false,
+    '队列与典型应用',
   )
   add(
     '双端队列允许在哪些位置进行插入和删除？',
     ['仅队首', '仅队尾', '队首和队尾', '任意位置'],
     'C',
     '双端队列允许在两端进行插入和删除。',
+    'single_choice',
+    false,
+    '综合对比与进阶',
   )
   add(
     '一个初始为空的栈，依次执行入栈 2、入栈 7、出栈、入栈 4。此时栈中共有 ____ 个元素。',

@@ -10,6 +10,7 @@ export type Page = { id: string; label: string; text: string; file?: string }
 export type Item = { id: string; text: string }
 type Evidence = { refs: string[]; origin: 'ai' | 'material' }
 export type Question = {
+  section?: string
   type: keyof typeof types
   stem: string
   options: Item[]
@@ -45,6 +46,18 @@ export type Data = { banks: Bank[]; active: string; persona: string; memory: str
 
 const clean = (s: string) => s.replace(/\s/g, '')
 const nonempty = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0
+export function fileSection(file?: string) {
+  if (!file || file === '粘贴的资料' || file === '粘贴的模板') return ''
+  const parts = file.replace(/\\/g, '/').split('/').filter(Boolean)
+  const base = parts.pop()!.replace(/\.[^.]+$/, '').trim()
+  const parent = parts.pop()?.trim()
+  return parent && parent !== base ? `${parent} · ${base}` : base
+}
+export function sectionOf(q: Question, pages: Page[]) {
+  if (typeof q.section === 'string' && q.section.trim()) return q.section.trim()
+  const src = pages.find((p) => q.source.refs.includes(p.id))
+  return fileSection(src?.file) || '默认章节'
+}
 export function correctAnswer(q: Question, values: string[]) {
   const expected = q.answer.values
   return (
@@ -158,15 +171,16 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
       review.push({ reason, refs: refs(q?.source?.refs) })
       continue
     }
+    const normalized: Question = { ...q, section: sectionOf(q, pages) }
     const key = JSON.stringify([q.type, clean(q.stem), q.type === 'matching' ? q.left : null, q.options])
     const idx = unique.get(key)
     const prior = idx === undefined ? null : questions[idx]
     if (!prior) {
       unique.set(key, questions.length)
-      questions.push(q)
+      questions.push(normalized)
     } else if (prior.source.kind === q.source.kind)
       prior.source.refs = [...new Set([...prior.source.refs, ...q.source.refs])]
-    else if (q.source.kind === 'original') questions[idx!] = q
+    else if (q.source.kind === 'original') questions[idx!] = normalized
   }
   return { questions, review, notice: batch.notice }
 }
@@ -212,6 +226,7 @@ export function localExtract(pages: Page[]) {
   for (const page of pages) {
     const info = { origin: 'material' as const, refs: [page.id] }
     const source = { kind: 'original' as const, refs: info.refs }
+    const section = fileSection(page.file) || undefined
     for (const part of page.text.split(/\n(?=[ \t]*(?![^\n]*\t)(?:\d+[.、．)]|题目[：:]))/)) {
       const lines = part
         .split(/\n/)
@@ -224,6 +239,7 @@ export function localExtract(pages: Page[]) {
           .map((item, i) => `${item.text} → ${options.find((o) => o.id === values[i])?.text}`)
           .join('\n')
         questions.push({
+          section,
           type: 'matching',
           stem,
           left,
@@ -279,6 +295,7 @@ export function localExtract(pages: Page[]) {
         continue
       }
       questions.push({
+        section,
         stem,
         type,
         options,
