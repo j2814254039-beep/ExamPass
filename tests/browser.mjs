@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { mkdirSync } from 'node:fs'
 import { zipSync, strToU8 } from 'fflate'
 import { example } from '../src/example.ts'
+
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: true,
@@ -24,38 +25,50 @@ try {
   page.on('request', (req) => {
     if (req.url().startsWith('http')) requests.push(req.url())
   })
-  page.setDefaultTimeout(3500)
+  page.setDefaultTimeout(4500)
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => btn(name).click()
-  const dialog = page.locator('dialog')
-  const close = () => click('关闭')
+  const main = page.locator('main')
   const shot = async (name) => page.screenshot({ path: `release/${name}.png`, fullPage: true })
   mkdirSync('release', { recursive: true })
+
   await page.goto(pathToFileURL(resolve('dist/ExamPass.html')).href)
   await page.locator('.stem').waitFor()
+  // Inline AI tutor is embedded directly inside the practice page (no modal dialog).
+  await page.locator('.tutor-card').waitFor()
   await shot('desktop')
+
   for (const width of [768, 320, 390]) {
     await page.setViewportSize({ width, height: 844 })
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   }
   await shot('mobile')
+
+  // Practice -> full-page source view -> back preserves draft selection
   await page.locator('.options button').first().click()
   await page.locator('.source').click()
-  assert.match(await dialog.innerText(), /第 12 页/)
-  await close()
+  assert.equal(await page.locator('dialog').count(), 0)
+  assert.match(await main.innerText(), /第 12 页/)
+  await click('返回当前题')
   assert.equal(await page.locator('.options button').first().getAttribute('aria-pressed'), 'true')
+
+  // Submit wrong answer -> check full-page source with answer page
   await click('提交答案')
   await page.getByText('回答错误').waitFor()
   await click('查看题目出处')
-  assert.match(await dialog.innerText(), /第 32 页/)
-  await close()
+  assert.match(await main.innerText(), /第 32 页/)
+  await click('返回当前题')
+
+  // Bookmark -> full-page Saved view -> reload persistence -> Wrong book retry
   await click('收藏本题')
   await click('收藏')
-  await dialog.getByText(/栈顶元素是多少/).waitFor()
-  await close()
+  assert.equal(await page.locator('dialog').count(), 0)
+  await main.getByText(/栈顶元素是多少/).waitFor()
+  await click('返回练习')
   await page.reload()
   await page.getByText('回答错误').waitFor()
   await click('错题本')
+  assert.equal(await page.locator('dialog').count(), 0)
   await click('重新练习')
   await page.locator('.options button').nth(1).click()
   await click('提交答案')
@@ -69,34 +82,56 @@ try {
   assert.equal(await page.getByLabel('你的答案').inputValue(), '后进先出，先进先出')
   await click('自行核对')
   await click('回答正确')
+
+  // Inline AI tutor is directly accessible on the practice page
   await click('问 AI')
-  await page.locator('#secret').waitFor()
-  await close()
+  assert.equal(await page.locator('dialog').count(), 0)
+  await page.locator('.tutor-card #secret').waitFor()
+
+  // Full-page Import workspace: offline local extract + multi-file docx/pptx/pdf
   await page.setViewportSize({ width: 1280, height: 860 })
   await click('导入资料')
-  await dialog.locator('summary').last().click()
+  assert.equal(await page.locator('dialog').count(), 0)
+  await main.locator('summary').last().click()
   await click('填入示例')
   await click('本地提取')
-  await click('保存并练习')
+  await page.getByRole('button', { name: '保存并练习' }).first().click()
   assert.equal(await page.locator('.stem').innerText(), '栈的特点是什么？')
+
   await click('导入资料')
-  const load = (name, buffer) =>
-    page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer })
+  const load = (files) => page.getByLabel('选择文件', { exact: true }).setInputFiles(files)
   const slide = (text) => strToU8(`<doc><p><t>${text}</t></p></doc>`)
-  await load('文档.docx', Buffer.from(zipSync({ 'word/document.xml': slide('文字资料') })))
-  await dialog.getByText(/核对并选择范围/).click()
-  await page.getByText(/文字资料/).waitFor()
-  await load('测试.pptx', Buffer.from(zipSync({ 'ppt/slides/slide1.xml': slide('栈与队列') })))
-  await dialog.getByText(/栈与队列/).waitFor()
   const pdf = Buffer.from(
     '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n5 0 obj << /Length 47 >> stream\nBT /F1 18 Tf 60 650 Td (OfflinePDF) Tj ET\nendstream\nendobj\ntrailer << /Root 1 0 R /Size 6 >>\n%%EOF',
   )
-  await load('测试.pdf', pdf)
-  await dialog.getByText(/OfflinePDF/).waitFor()
-  await close()
+  await load([
+    {
+      name: '文档.docx',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(zipSync({ 'word/document.xml': slide('文字资料') })),
+    },
+    {
+      name: '测试.pptx',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(zipSync({ 'ppt/slides/slide1.xml': slide('栈与队列') })),
+    },
+    {
+      name: '测试.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdf,
+    },
+  ])
+  await main.getByText('文档.docx').waitFor()
+  await main.getByText('测试.pptx').waitFor()
+  await main.getByText('测试.pdf').waitFor()
+  await click('返回练习')
+
+  // Full-page Banks view: delete imported bank
   await click('题库')
+  assert.equal(await page.locator('dialog').count(), 0)
   await click('删除复习练习')
   await click('确认删除')
+  await click('继续练习')
   await page
     .locator('.heading')
     .getByText(/数据结构/)
@@ -104,19 +139,17 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(requests, [])
   console.log(
-    'Practice, sources, local storage, grading, bookmarks, review, import and offline network checks passed',
+    'Full-page views, inline tutor, multi-file import, storage, grading, bookmarks and offline checks passed',
   )
+
+  // Simulated native DeepSeek: per-file processing + style template generation + inline tutor
   const source = example().questions[0]
-  const question = {
-    ...source,
-    source: { kind: 'original', refs: ['P1'] },
-    answer: { ...source.answer, refs: ['P1'] },
-    explanation: { ...source.explanation, refs: ['P1'] },
-  }
-  // Native preview uses a mock transport only inside this isolated test page.
+  const derivedQ = example().questions[2]
   await page.addInitScript(
-    ({ question }) => {
+    ({ source, derivedQ }) => {
       let saved = false
+      let calls = 0
+      window.__aiCalls = 0
       window.ExamPass = {
         send(text) {
           const { id, action, value } = JSON.parse(text)
@@ -127,35 +160,84 @@ try {
             const data = JSON.parse(value)
             if (data.model !== 'deepseek-flash' || !saved || value.includes('fake-key'))
               throw Error('unexpected AI request')
-            const content = data.response_format
-              ? JSON.stringify({ questions: [question], review: [], notice: '' })
-              : '先想想哪一个最晚入栈。'
+            calls++
+            window.__aiCalls = calls
+            const userMsg = data.messages[1]?.content || ''
+            let content = '先想想哪一个最晚入栈。'
+            if (data.response_format) {
+              const pRef = (userMsg.match(/\[(P\d+)\]/) || [, 'P1'])[1]
+              if (userMsg.includes('风格样例')) {
+                const q = {
+                  ...derivedQ,
+                  stem: '仿照模板生成的新题：关于数据结构核心特性的判断',
+                  source: { kind: 'derived', refs: [pRef] },
+                  answer: { ...derivedQ.answer, refs: [pRef] },
+                  explanation: { ...derivedQ.explanation, refs: [pRef] },
+                }
+                content = JSON.stringify({ questions: [q], review: [], notice: '' })
+              } else {
+                const q = {
+                  ...source,
+                  source: { kind: 'original', refs: [pRef] },
+                  answer: { ...source.answer, refs: [pRef] },
+                  explanation: { ...source.explanation, refs: [pRef] },
+                }
+                content = JSON.stringify({ questions: [q], review: [], notice: '' })
+              }
+            }
             body = JSON.stringify({ choices: [{ message: { content } }] })
           }
           queueMicrotask(() => window.examReply(id, 200, body))
         },
       }
     },
-    { question },
+    { source, derivedQ },
   )
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await click('导入资料')
   await page.locator('#secret').fill('fake-key')
   await click('保存')
-  await dialog.locator('textarea').fill(example().pages[0].text)
+
+  // Test 1: per-file processing invokes AI once per file
+  await page.getByLabel('选择文件', { exact: true }).setInputFiles([
+    { name: '第一章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text) },
+    { name: '第二章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text + '\n补充') },
+  ])
+  await click('逐文件调用 AI')
   await click('使用 DeepSeek 提取原题')
-  await click('保存并练习')
-  await click('问 AI')
+  await page.getByRole('button', { name: '保存并练习' }).first().click()
+  assert.equal(await page.evaluate(() => window.__aiCalls), 2)
+
+  // Inline AI tutor conversation persists right inside the practice page
   await click('给我一点提示')
-  await click('发送问题')
-  await dialog.getByText(/哪一个最晚入栈/).waitFor()
-  await close()
+  await page.getByRole('button', { name: '发送问题' }).click()
+  await page.locator('.tutor-card').getByText(/哪一个最晚入栈/).waitFor()
+  assert.equal(await page.locator('dialog').count(), 0)
+
+  // Test 2: style template generation mode
+  await click('导入资料')
+  await click('按模板风格')
+  await page.getByLabel('选择文件', { exact: true }).setInputFiles({
+    name: '讲义.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('栈是一种后进先出的线性表，队列是一种先进先出的线性表。'),
+  })
+  await page.getByLabel('选择模板文件').setInputFiles([
+    { name: '模板1.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题1：栈的特征是什么？') },
+    { name: '模板2.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题2：队列的特征是什么？') },
+  ])
+  await click('使用 DeepSeek 按模板出题')
+  await page.getByRole('button', { name: '保存并练习' }).first().click()
+  await page.locator('.stem').getByText(/仿照模板生成的新题/).waitFor()
+
+  // Full-page Settings view: delete key
   await click('设置')
+  assert.equal(await page.locator('dialog').count(), 0)
   await click('删除密钥')
   await page.locator('#secret[placeholder="输入你的 API Key"]').waitFor()
   assert.deepEqual(errors, [])
   assert.deepEqual(requests, [])
-  console.log('Simulated native DeepSeek extraction, tutor and credential controls passed')
+  console.log('Simulated native per-file AI, style template generation, inline tutor and settings passed')
 } finally {
   await browser.close()
 }
