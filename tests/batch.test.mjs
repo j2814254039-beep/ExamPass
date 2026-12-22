@@ -1,0 +1,62 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { prepare, checkBatch, combine, instruction } from '../src/batch.ts'
+import { example } from '../src/example.ts'
+const pages = [
+  { file: 'a/notes.docx', id: 'P1', label: '1', text: 'stack LIFO' },
+  { file: 'b/notes.docx', id: 'P2', label: '1', text: 'queue FIFO' },
+]
+const plan = { mode: 'original', strategy: 'combined', count: 5, templates: [], notes: '', split: true }
+test('combined request is one call even for long files, per-file mode never mixes sources', () => {
+  const jobs = prepare(pages, plan)
+  assert.equal(jobs.length, 1)
+  const { input } = instruction(jobs[0], 'original', 2, '')
+  assert.ok(input.includes('[P2]') && input.includes('[P1]') && !input.includes('notes.docx'))
+  const byFile = prepare(pages, { ...plan, strategy: 'separate' })
+  assert.equal(byFile.length, 2)
+  assert.ok(!instruction(byFile[0], 'original', 2, '').input.includes('FIFO'))
+  const dense = Array.from({ length: 25 }, (_, i) => ({ ...pages[0], id: 'P' + i, text: 'Q\nAnswer: A' }))
+  assert.equal(prepare(dense, plan).length, 1)
+  assert.equal(prepare(dense, { ...plan, strategy: 'separate', split: false }).length, 1)
+  assert.equal(prepare(dense, { ...plan, strategy: 'separate' }).length, 3)
+})
+function derived(id, stem) {
+  const q = example().questions[2]
+  for (const obj of [q.answer, q.explanation, q.source]) obj.refs = [id]
+  return { ...q, stem }
+}
+const batch = (...questions) => ({ questions, review: [], notice: '' })
+test('style spaces are distinct, template references and direct copies are rejected', () => {
+  const templates = [
+    { ...pages[0], text: 'Sample stem' },
+    { ...pages[1], text: 'Example two' },
+  ]
+  const [job] = prepare(pages, { ...plan, mode: 'style', templates })
+  const { input } = instruction(job, 'style', 2, '')
+  assert.match(input, /\[T1\] Sample stem/)
+  assert.match(input, /\[T2\] Example two/)
+  const filtered = checkBatch(
+    batch(derived('T1', 'wrong ref'), derived('P1', 'Sample stem'), derived('P2', 'new')),
+    job,
+    'style',
+    3,
+  )
+  assert.equal(filtered.questions.length, 1)
+  assert.equal(filtered.review.length, 2)
+  assert.equal(prepare([], { ...plan, mode: 'style', templates })[0].templateOnly, true)
+  assert.equal(prepare(pages, { ...plan, mode: 'style' }).length, 0)
+})
+test('combine keeps unique references and one overall target', () => {
+  const config = { ...plan, mode: 'extend', strategy: 'separate', count: 1 }
+  const jobs = prepare(pages, config)
+  const result = combine(
+    jobs,
+    new Map([
+      [0, batch(derived('P1', 'a'))],
+      [1, batch(derived('P2', 'b'))],
+    ]),
+    config,
+  )
+  assert.equal(result.questions.length, 1)
+  assert.equal(result.pages.length, 2)
+})

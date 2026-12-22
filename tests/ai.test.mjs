@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { example, initialData } from '../src/example.ts'
-import { ask, grade, saveKey, hasKey, generate } from '../src/ai.ts'
+import { ask, grade, saveKey, hasKey, processJob } from '../src/ai.ts'
 test('DeepSeek request boundary and failure responses', async (t) => {
   const { pages, questions } = example()
   const [q] = questions
@@ -23,7 +23,12 @@ test('DeepSeek request boundary and failure responses', async (t) => {
   globalThis.__EXTRACTION_RULES__ = 'test'
   const content = JSON.stringify({ questions: [questions[2], q], review: [], notice: '' })
   mock.mock.mockImplementation(async () => Response.json({ choices: [{ message: { content } }] }))
-  const result = await generate(pages, false, 5, '')
+  const result = await processJob(
+    { pages, templates: [], templateOnly: false, label: 'Test' },
+    'original',
+    5,
+    '',
+  )
   assert.equal(result.questions.length, 1)
   assert.equal(result.questions[0].source.kind, 'original')
   mock.mock.mockImplementation(async () => new Response(null, { status: 401 }))

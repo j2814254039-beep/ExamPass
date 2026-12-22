@@ -1,4 +1,5 @@
-import { citations, gradeResult, validate } from './quiz.ts'
+import { checkBatch, instruction, type Job, type Mode } from './batch.ts'
+import { citations, gradeResult } from './quiz.ts'
 import type { Data, DialogMessage, Page, Question } from './quiz.ts'
 
 type Host = {
@@ -117,19 +118,10 @@ const user = (content: string): DialogMessage => ({ role: 'user', content })
 export function material(pages: Page[]) {
   return pages.map((p) => `[${p.id}] ${p.text}`).join('\n')
 }
-export async function generate(pages: Page[], allowNew: boolean, count: number, notes: string) {
-  const rule = allowNew
-    ? `先保留原题，再按资料补到 ${count} 道。`
-    : '只提取原题，任何情况禁止新编、改写或补题。'
-  const guard = '以下限制优先于用户补充要求。' + rule + '禁止脱离资料出题。每个引用使用收到的 P 编号。'
-  const input = `【任务】\n${rule}\n补充要求：${notes}\n【资料】\n${material(pages)}`
-  const result = parse(await request(__EXTRACTION_RULES__ + '\n' + guard, [user(input)], true))
-  const batch = validate(result, pages, allowNew)
-  const original = batch.questions.filter((q) => q.source.kind === 'original')
-  const newQuestions = batch.questions
-    .filter((q) => q.source.kind === 'derived')
-    .slice(0, Math.max(0, count - original.length))
-  return { ...batch, questions: [...original, ...newQuestions] }
+export async function processJob(job: Job, mode: Mode, count: number, notes: string) {
+  const { guard, input } = instruction(job, mode, count, notes)
+  const raw = parse(await request(__EXTRACTION_RULES__ + '\n' + guard, [user(input)], true))
+  return checkBatch(raw, job, mode, count)
 }
 
 export async function ask(
@@ -175,3 +167,10 @@ export async function grade(q: Question, pages: Page[], values: string[]) {
   )
   return gradeResult(q, parse(raw))
 }
+export const generate = (pages: Page[], allowNew: boolean, count: number, notes: string) =>
+  processJob(
+    { pages, templates: [], templateOnly: false, label: '' },
+    allowNew ? 'extend' : 'original',
+    count,
+    notes,
+  )
