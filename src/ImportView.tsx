@@ -155,9 +155,12 @@ export function ImportView({
               : first.split('/').pop()!.replace(/\.[^.]+$/, ''),
           )
         }
-        if (next.filter((d) => !d.error).length > 1 && strategy === 'combined') {
+        if (strategy === 'combined') {
           const total = next.reduce((s, d) => s + docChars(d), 0)
-          if (total > 35000) setStrategy('separate')
+          if (total > 35000) {
+            setStrategy('separate')
+            setInfo('资料字数较多，已自动切换为「逐文件调用 AI（含大文件分段）」以便稳定出题。')
+          }
         }
       } else {
         setTemplates((prev) => [...prev, ...added])
@@ -283,8 +286,28 @@ export function ImportView({
     }
   }
 
+  const doneCount = states.filter((s) => s.status === 'done').length
+  const failedCount = states.filter((s) => s.status === 'error').length
+  const countInvalid = mode !== 'original' && (!Number.isInteger(count) || count < 1 || count > 50)
+  const blockReason = !keys.ready
+    ? '请先填写 DeepSeek API Key 并点击「保存」。'
+    : isStyle && templatePages.length === 0
+      ? '请先添加至少一份风格模板文件或粘贴样题。'
+      : !isStyle && contentPages.length === 0
+        ? '请先导入学习资料文件或粘贴文字内容。'
+        : combinedTooLong
+          ? `当前合并字数 ${effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限，请切换为「逐文件调用 AI」或减少页数。`
+          : countInvalid
+            ? '请输入 1～50 之间的目标题数。'
+            : ''
+
   async function runAI() {
     if (busy) return
+    if (blockReason) {
+      setError(blockReason)
+      if (!keys.ready) (document.getElementById('secret') as HTMLInputElement | null)?.focus()
+      return
+    }
     setError('')
     const plan: Plan = {
       mode,
@@ -351,16 +374,6 @@ export function ImportView({
       setError(message(e))
     }
   }
-
-  const doneCount = states.filter((s) => s.status === 'done').length
-  const failedCount = states.filter((s) => s.status === 'error').length
-  const countInvalid = mode !== 'original' && (!Number.isInteger(count) || count < 1 || count > 50)
-  const canRunAI =
-    keys.ready &&
-    !busy &&
-    !combinedTooLong &&
-    !countInvalid &&
-    (isStyle ? templatePages.length > 0 : contentPages.length > 0)
 
   if (preview) {
     const originals = preview.questions.filter((q) => q.source.kind === 'original').length
@@ -820,19 +833,40 @@ export function ImportView({
             {!keys.ready && <KeyForm keys={keys} />}
 
             {combinedTooLong && (
-              <p className="warning">
-                当前合并内容共 {effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限。请切换为「逐文件调用 AI」或减少页数。
-              </p>
+              <div className="warning stack">
+                <span>
+                  当前合并内容共 {effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限。
+                </span>
+                <button
+                  type="button"
+                  className="outline"
+                  onClick={() => {
+                    setStrategy('separate')
+                    setError('')
+                  }}
+                >
+                  切换为「逐文件调用 AI」
+                </button>
+              </div>
             )}
 
-            <button type="button" className="solid" disabled={!canRunAI} onClick={runAI}>
-              <Upload size={18} />
-              {mode === 'original'
-                ? '使用 DeepSeek 提取原题'
-                : mode === 'extend'
-                  ? '使用 DeepSeek 出题'
-                  : '使用 DeepSeek 按模板出题'}
+            <button
+              type="button"
+              className={blockReason ? 'solid muted-action' : 'solid'}
+              disabled={busy}
+              onClick={runAI}
+            >
+              {running ? <LoaderCircle size={18} className="spin" /> : <Upload size={18} />}
+              {running
+                ? `正在处理（${doneCount}/${jobs.length}）…`
+                : mode === 'original'
+                  ? '使用 DeepSeek 提取原题'
+                  : mode === 'extend'
+                    ? '使用 DeepSeek 出题'
+                    : '使用 DeepSeek 按模板出题'}
             </button>
+            {blockReason && !error && <small>{blockReason}</small>}
+            {error && <p role="alert">{error}</p>}
           </section>
 
           <section className="card stack">
@@ -939,7 +973,6 @@ export function ImportView({
       )}
 
       {info && <p className="muted">{info}</p>}
-      {error && <p role="alert">{error}</p>}
     </div>
   )
 }
