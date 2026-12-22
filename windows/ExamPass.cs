@@ -1,0 +1,127 @@
+using System;
+using System.IO;
+using System.Drawing;
+using System.Reflection;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows.Forms;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+[assembly: AssemblyTitle("ExamPass")]
+[assembly: AssemblyVersion("0.1.0.0")]
+
+internal sealed class ExamPass : Form {
+    const string Home = "https://exampass.invalid/index.html";
+    const string Endpoint = "https://api.deepseek.com/chat/completions";
+    static readonly string DataDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExamPass", "LocalData");
+    static readonly string KeyFile = Path.Combine(DataDir, "credential.bin");
+    readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
+    readonly HttpClient http = new HttpClient(new HttpClientHandler {
+        AllowAutoRedirect = false, UseCookies = false
+    }) { Timeout = TimeSpan.FromSeconds(110), MaxResponseContentBufferSize = 2097152 };
+
+    [STAThread] static void Main() {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        Application.Run(new ExamPass());
+    }
+    ExamPass() {
+        Text = "ExamPass";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(520, 480);
+        Size display = Screen.PrimaryScreen.WorkingArea.Size;
+        Size = new Size(Math.Min(display.Width, 1340), Math.Min(display.Height, 920));
+        Controls.Add(browser);
+        Shown += Start;
+        FormClosed += (sender, args) => http.Dispose();
+    }
+    async void Start(object sender, EventArgs args) {
+        try {
+            Directory.CreateDirectory(DataDir);
+            var options = new CoreWebView2EnvironmentOptions {
+                AdditionalBrowserArguments = "--disable-background-networking --disable-component-update --disable-sync --no-first-run"
+            };
+            var env = await CoreWebView2Environment.CreateAsync(null,Path.Combine(DataDir,"WebView"),options);
+            await browser.EnsureCoreWebView2Async(env);
+            var core = browser.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsGeneralAutofillEnabled = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsWebMessageEnabled = true;
+            core.Settings.IsStatusBarEnabled = false;
+            core.NavigationStarting += (s,e) => { if (e.Uri != Home) e.Cancel = true; };
+            core.NewWindowRequested += (s,e) => e.Handled = true;
+            core.PermissionRequested += (s,e) => e.State = CoreWebView2PermissionState.Deny;
+            core.DownloadStarting += (s,e) => e.Cancel = true;
+            core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += (s,e) => {
+                if (e.Request.Uri == Home && e.ResourceContext == CoreWebView2WebResourceContext.Document) {
+                    var html = Assembly.GetExecutingAssembly().GetManifestResourceStream("index.html");
+                    e.Response = env.CreateWebResourceResponse(html,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                } else {
+                    e.Response = env.CreateWebResourceResponse(null,403,"Blocked","Content-Type: text/plain");
+                }
+            };
+            core.WebMessageReceived += Receive;
+            core.Navigate(Home);
+        } catch (WebView2RuntimeNotFoundException) {
+            MessageBox.Show("请安装 Microsoft Edge WebView2 运行时后再打开 ExamPass。","ExamPass");
+            Close();
+        } catch {
+            MessageBox.Show("无法启动本地界面。请检查 WebView2 版本和本地目录写入权限。","ExamPass");
+            Close();
+        }
+    }
+    static string ReadKey() {
+        if (!File.Exists(KeyFile)) return "";
+        var bytes = ProtectedData.Unprotect(File.ReadAllBytes(KeyFile), null, DataProtectionScope.CurrentUser);
+        return Encoding.UTF8.GetString(bytes);
+    }
+    static void StoreKey(string value) {
+        if (value.Length == 0) { File.Delete(KeyFile); return; }
+        var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value),null,DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(KeyFile, bytes);
+    }
+    public sealed class MessageData {
+        public int id {get;set;}
+        public string action {get;set;}
+        public string value {get;set;}
+    }
+    async void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
+        if (args.Source != Home) return;
+        var json = new JavaScriptSerializer { MaxJsonLength = 4500000 };
+        int id=0, status=200;
+        string body="";
+        try {
+            var m = json.Deserialize<MessageData>(args.TryGetWebMessageAsString());
+            id=m.id;
+            switch (m.action) {
+                case "has": body=ReadKey().Length>0 ? "true" : "false"; break;
+                case "save": StoreKey(m.value); break;
+                case "request":
+                    var key=ReadKey();
+                    if (key.Length==0) { status=401; break; }
+                    using(var request=new HttpRequestMessage(HttpMethod.Post,Endpoint)) {
+                        request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
+                        request.Content=new StringContent(m.value,Encoding.UTF8,"application/json");
+                        using(var response=await http.SendAsync(request)) {
+                            status=(int)response.StatusCode;
+                            if (status==200) body=await response.Content.ReadAsStringAsync();
+                        }
+                    }
+                    break;
+                default: status=400; break;
+            }
+        } catch { status=500; body=""; }
+        if (!browser.IsDisposed && browser.CoreWebView2 != null && browser.CoreWebView2.Source == Home) {
+            browser.CoreWebView2.PostWebMessageAsString(json.Serialize(new {id,status,body}));
+        }
+    }
+}
