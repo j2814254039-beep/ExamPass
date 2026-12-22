@@ -169,6 +169,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       bankId: targetBank.id,
       file: first?.file || targetBank.file,
       pageIds: cited.map((p) => p.id),
+      section: sectionOf(targetQuestion, targetBank.pages),
       questionStem: targetQuestion.stem,
     })
     setModal(null)
@@ -538,6 +539,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             banks={data.banks}
             materials={data.materials || []}
             focus={matFocus}
+            keyReady={ready}
             onClearFocus={() => setMatFocus(null)}
             onReturnToQuestion={() => navigate('练习')}
             onAddMaterials={(docs) =>
@@ -546,7 +548,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onDeleteMaterial={(id) =>
               update({ materials: (data.materials || []).filter((m) => m.id !== id) })
             }
+            onSaveNotes={(bankId, notes) => edit(() => ({ notes }), bankId)}
             onOpenQuestion={(b, qi) => select(b, qi, '练习', null)}
+            onOpenSettings={() => navigate('设置')}
           />
         )}
 

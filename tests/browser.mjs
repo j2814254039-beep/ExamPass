@@ -101,9 +101,10 @@ try {
   assert.equal(await page.locator('dialog').count(), 0)
   await page.locator('.tutor-card #secret').waitFor()
 
-  // Materials library: store standalone file, full-text search, and bidirectional jump to question
+  // Materials library: structured AI notes view + standalone file + full-text search
   await click('资料库')
   assert.equal(await page.locator('dialog').count(), 0)
+  await main.getByText('易错提醒').first().waitFor()
   await page.getByLabel('存入资料文件', { exact: true }).setInputFiles({
     name: '独立讲义.txt',
     mimeType: 'text/plain',
@@ -191,7 +192,14 @@ try {
             const userMsg = data.messages[1]?.content || ''
             let content = '先想想哪一个最晚入栈。'
             if (data.response_format) {
-              if (userMsg.includes('"资料骨架"') && !userMsg.includes('"现有章节抽样"')) {
+              if (userMsg.includes('"本章题目要点"')) {
+                content = JSON.stringify({
+                  summary: '由 AI 在出题时同步产出的章节复习要点。',
+                  topics: [{ title: '同步考点', content: '后进先出是栈最核心的操作约束。' }],
+                  trap: '注意区分栈顶与队首的操作位置。',
+                  code: 'stack.push(x); stack.pop();',
+                })
+              } else if (userMsg.includes('"资料骨架"') && !userMsg.includes('"现有章节抽样"')) {
                 content = JSON.stringify({ chapters: ['Ch 1 · 栈的原理', 'Ch 2 · 队列应用'] })
               } else if (userMsg.includes('"现有章节抽样"')) {
                 content = JSON.stringify({ chapters: ['AI归纳·核心栈', 'AI归纳·核心队列'] })

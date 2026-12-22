@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpen,
   FileText,
@@ -8,8 +9,10 @@ import {
   Link2,
   LoaderCircle,
   Search,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
+import { generateChapterNotes } from './ai.ts'
 import { message } from './Panels.tsx'
 import {
   accept,
@@ -20,12 +23,13 @@ import {
   releaseFolder,
   type Picked,
 } from './picker.ts'
-import { types, type Bank, type MaterialDoc, type Page } from './quiz.ts'
+import { sectionOf, types, type Bank, type ChapterNote, type MaterialDoc, type Page } from './quiz.ts'
 
 export type MaterialFocus = {
   bankId: string
   file: string
   pageIds: string[]
+  section?: string
   questionStem?: string
 }
 
@@ -43,27 +47,45 @@ export function MaterialsView({
   banks,
   materials,
   focus,
+  keyReady,
   onClearFocus,
   onReturnToQuestion,
   onAddMaterials,
   onDeleteMaterial,
+  onSaveNotes,
   onOpenQuestion,
+  onOpenSettings,
 }: {
   banks: Bank[]
   materials: MaterialDoc[]
   focus: MaterialFocus | null
+  keyReady: boolean
   onClearFocus: () => void
   onReturnToQuestion: () => void
   onAddMaterials: (docs: MaterialDoc[]) => void
   onDeleteMaterial: (id: string) => void
+  onSaveNotes: (bankId: string, notes: ChapterNote[]) => void
   onOpenQuestion: (bank: Bank, index: number) => void
+  onOpenSettings: () => void
 }) {
+  const [mode, setMode] = useState<'notes' | 'files'>(focus ? 'files' : 'notes')
+  const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
   const [search, setSearch] = useState('')
   const [selectedKey, setSelectedKey] = useState('')
   const [reading, setReading] = useState('')
+  const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const highlightRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (focus) {
+      setMode('files')
+      setSelectedBankId(focus.bankId)
+    }
+  }, [focus])
+
+  const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0]
 
   const entries = useMemo<DocEntry[]>(() => {
     const out: DocEntry[] = []
@@ -113,13 +135,33 @@ export function MaterialsView({
   const citedSet = new Set(focus && activeDoc?.bank?.id === focus.bankId ? focus.pageIds : [])
 
   useEffect(() => {
-    if (focus && highlightRef.current) {
+    if (mode === 'files' && focus && highlightRef.current) {
       highlightRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
-  }, [focus, activeKey])
+  }, [mode, focus, activeKey])
 
   const query = search.trim().toLowerCase()
-  const searchHits = useMemo(() => {
+  const noteHits = useMemo(() => {
+    if (!query) return []
+    const hits: { bank: Bank; note: ChapterNote }[] = []
+    for (const bank of banks) {
+      for (const note of bank.notes || []) {
+        const blob = [
+          note.section,
+          note.summary,
+          note.trap || '',
+          note.code || '',
+          ...note.topics.map((t) => t.title + ' ' + t.content),
+        ]
+          .join(' ')
+          .toLowerCase()
+        if (blob.includes(query)) hits.push({ bank, note })
+      }
+    }
+    return hits
+  }, [banks, query])
+
+  const fileHits = useMemo(() => {
     if (!query) return []
     const hits: { doc: DocEntry; page: Page }[] = []
     for (const doc of entries) {
@@ -162,6 +204,7 @@ export function MaterialsView({
             addedAt: now + i,
           })),
         )
+        setMode('files')
         setInfo(`已存入 ${valid.length} 份资料文件。${ignored ? `（忽略 ${ignored} 个重复或不支持的文件）` : ''}`)
       }
       if (failed.length) {
@@ -185,6 +228,27 @@ export function MaterialsView({
     }
   }
 
+  async function runGenerateNotes() {
+    if (!activeBank || generating) return
+    if (!keyReady) {
+      setError('请先在设置中配置 DeepSeek API Key，即可一键生成结构化考点资料。')
+      return
+    }
+    setGenerating(true)
+    setError('')
+    setInfo('')
+    try {
+      const notes = await generateChapterNotes(activeBank.questions, activeBank.pages, activeBank.name)
+      onSaveNotes(activeBank.id, notes)
+      setInfo(`已为「${activeBank.name}」生成 ${notes.length} 章结构化复习资料文档。`)
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const totalNotes = banks.reduce((s, b) => s + (b.notes?.length || 0), 0)
   const totalPages = entries.reduce((s, e) => s + e.pages.length, 0)
 
   return (
@@ -205,7 +269,7 @@ export function MaterialsView({
           <div>
             <h1>资料库</h1>
             <p className="muted">
-              集中存放课件与参考文档，支持全文检索，并与题库中的题目出处双向连锁定位
+              出题时同步由 AI 产出结构化章节考点资料，并与原始文档页及题目双向连锁
             </p>
           </div>
         </div>
@@ -252,13 +316,42 @@ export function MaterialsView({
         <div className="scope-banner between">
           <span>
             <Link2 size={15} /> 已连锁定位到出处：<b>{focus.file.split('/').pop()}</b>
-            {focus.questionStem ? `（对应题目：${focus.questionStem.slice(0, 42)}${focus.questionStem.length > 42 ? '…' : ''}）` : ''}
+            {focus.section ? ` · ${focus.section}` : ''}
           </span>
-          <button className="link" onClick={onClearFocus}>
-            取消高亮定位
-          </button>
+          <div className="row">
+            <button
+              className="link"
+              onClick={() => setMode(mode === 'files' ? 'notes' : 'files')}
+            >
+              {mode === 'files' ? '看本章考点资料' : '看原始出处页'}
+            </button>
+            <button className="link" onClick={onClearFocus}>
+              取消高亮
+            </button>
+          </div>
         </div>
       )}
+
+      <div className="mode manage-tabs" role="tablist" aria-label="资料库视图">
+        <button
+          role="tab"
+          aria-selected={mode === 'notes'}
+          aria-pressed={mode === 'notes'}
+          onClick={() => setMode('notes')}
+        >
+          <Sparkles size={16} />
+          AI 章节资料文档（{totalNotes} 章）
+        </button>
+        <button
+          role="tab"
+          aria-selected={mode === 'files'}
+          aria-pressed={mode === 'files'}
+          onClick={() => setMode('files')}
+        >
+          <FileText size={16} />
+          原始文件与出处页（{entries.length} 份）
+        </button>
+      </div>
 
       {reading && (
         <div className="card row" role="status">
@@ -267,12 +360,21 @@ export function MaterialsView({
         </div>
       )}
       {info && <p className="info-banner">{info}</p>}
-      {error && <p className="soft-note">{error}</p>}
+      {error && (
+        <div className="soft-note between">
+          <span>{error}</span>
+          {!keyReady && (
+            <button className="link" onClick={onOpenSettings}>
+              去设置密钥
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="card mat-search-bar row">
         <Search size={18} className="muted" />
         <input
-          placeholder={`全文搜索 ${entries.length} 份资料、共 ${totalPages} 页的内容或文件名…`}
+          placeholder={`全文搜索 ${totalNotes} 章考点资料与 ${entries.length} 份原始文档（共 ${totalPages} 页）…`}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -284,40 +386,205 @@ export function MaterialsView({
       </div>
 
       {query ? (
-        <section className="card stack">
-          <h3>全文检索结果（{searchHits.length} 处匹配）</h3>
-          {!searchHits.length ? (
-            <p className="muted">没有找到包含「{search}」的资料片段。</p>
-          ) : (
-            searchHits.map(({ doc, page }, idx) => (
-              <div key={doc.key + page.id + idx} className="q-row stack">
-                <div className="between">
-                  <div className="row">
-                    <span className="badge">{doc.groupLabel}</span>
-                    <strong>{doc.file.split('/').pop()}</strong>
-                    <small>{page.label}</small>
+        <div className="stack">
+          {noteHits.length > 0 && (
+            <section className="card stack">
+              <h3>章节考点资料命中（{noteHits.length} 章）</h3>
+              {noteHits.map(({ bank, note }, idx) => (
+                <div key={bank.id + note.section + idx} className="q-row stack">
+                  <div className="between">
+                    <div className="row">
+                      <span className="badge">{bank.name}</span>
+                      <strong>{note.section}</strong>
+                    </div>
+                    <button
+                      className="link"
+                      onClick={() => {
+                        setSearch('')
+                        setSelectedBankId(bank.id)
+                        setMode('notes')
+                      }}
+                    >
+                      查看本章资料
+                    </button>
                   </div>
+                  <p className="q-row-stem">{note.summary}</p>
+                </div>
+              ))}
+            </section>
+          )}
+          <section className="card stack">
+            <h3>原始文档页命中（{fileHits.length} 处）</h3>
+            {!fileHits.length ? (
+              <p className="muted">没有找到包含「{search}」的原始资料片段。</p>
+            ) : (
+              fileHits.map(({ doc, page }, idx) => (
+                <div key={doc.key + page.id + idx} className="q-row stack">
+                  <div className="between">
+                    <div className="row">
+                      <span className="badge">{doc.groupLabel}</span>
+                      <strong>{doc.file.split('/').pop()}</strong>
+                      <small>{page.label}</small>
+                    </div>
+                    <button
+                      className="link"
+                      onClick={() => {
+                        setSearch('')
+                        onClearFocus()
+                        setSelectedKey(doc.key)
+                        setMode('files')
+                      }}
+                    >
+                      打开该文件
+                    </button>
+                  </div>
+                  <p className="q-row-stem">
+                    {page.text.slice(0, 260)}
+                    {page.text.length > 260 ? '…' : ''}
+                  </p>
+                </div>
+              ))
+            )}
+          </section>
+        </div>
+      ) : mode === 'notes' ? (
+        <div className="materials-grid">
+          <aside className="card stack mat-sidebar">
+            <div className="between">
+              <h3>按题库查看</h3>
+              <small>{banks.length} 个题库</small>
+            </div>
+            <div className="stack">
+              {banks.map((b) => (
+                <div
+                  key={b.id}
+                  className={b.id === activeBank?.id ? 'mat-item active' : 'mat-item'}
+                >
                   <button
-                    className="link"
-                    onClick={() => {
-                      setSearch('')
-                      onClearFocus()
-                      setSelectedKey(doc.key)
-                    }}
+                    type="button"
+                    className="mat-item-btn"
+                    onClick={() => setSelectedBankId(b.id)}
                   >
-                    打开该文件
+                    <BookOpen size={17} />
+                    <div className="doc-meta">
+                      <strong>{b.name}</strong>
+                      <small>
+                        {b.notes?.length ? `${b.notes.length} 章资料文档` : '尚未生成资料文档'} ·{' '}
+                        {b.questions.length} 题
+                      </small>
+                    </div>
                   </button>
                 </div>
-                <p className="q-row-stem">{page.text.slice(0, 260)}{page.text.length > 260 ? '…' : ''}</p>
-              </div>
-            ))
-          )}
-        </section>
+              ))}
+            </div>
+          </aside>
+
+          <section className="stack">
+            {activeBank && (
+              <>
+                <div className="card between">
+                  <div>
+                    <h3>{activeBank.name} · 章节复习资料</h3>
+                    <small>
+                      {activeBank.notes?.length
+                        ? `共 ${activeBank.notes.length} 章结构化考点文档，与本题库 ${activeBank.questions.length} 道题直接关联`
+                        : '生成题目时会自动同步产出结构化资料文档，也可以现在一键生成'}
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className={activeBank.notes?.length ? 'outline' : 'solid'}
+                    disabled={generating}
+                    onClick={runGenerateNotes}
+                  >
+                    {generating ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+                    {generating
+                      ? 'AI 生成资料中…'
+                      : activeBank.notes?.length
+                        ? '重新生成资料'
+                        : 'AI 生成考点资料'}
+                  </button>
+                </div>
+
+                {activeBank.notes?.length ? (
+                  activeBank.notes.map((note, idx) => {
+                    const secQuestions = activeBank.questions
+                      .map((q, qi) => ({ q, qi }))
+                      .filter(({ q }) => sectionOf(q, activeBank.pages) === note.section)
+                    const isFocusedSection = focus?.section === note.section
+                    return (
+                      <article
+                        key={note.section + idx}
+                        className={isFocusedSection ? 'card note-card active-note stack' : 'card note-card stack'}
+                      >
+                        <div className="between">
+                          <div className="row">
+                            <span className="badge active-badge">第 {idx + 1} 章</span>
+                            <h3>{note.section}</h3>
+                          </div>
+                          <small>{secQuestions.length} 道关联题</small>
+                        </div>
+                        <p className="muted">{note.summary}</p>
+
+                        <div className="note-topics stack">
+                          {note.topics.map((t, ti) => (
+                            <div key={ti} className="note-topic">
+                              <h4>{t.title}</h4>
+                              <p>{t.content}</p>
+                            </div>
+                          ))}
+                        </div>
+
+                        {note.trap && (
+                          <div className="trap-box">
+                            <strong>
+                              <AlertTriangle size={15} /> 易错提醒
+                            </strong>
+                            <p>{note.trap}</p>
+                          </div>
+                        )}
+
+                        {note.code && <pre className="code-block">{note.code}</pre>}
+
+                        {secQuestions.length > 0 && (
+                          <div className="linked-qs">
+                            <small>
+                              <BookOpen size={13} /> 本章关联题目（点击直达练习）：
+                            </small>
+                            <div className="row linked-qs-list">
+                              {secQuestions.slice(0, 8).map(({ q, qi }) => (
+                                <button
+                                  key={qi}
+                                  type="button"
+                                  className="outline"
+                                  onClick={() => onOpenQuestion(activeBank, qi)}
+                                >
+                                  #{qi + 1} {types[q.type]} · {q.stem.slice(0, 22)}
+                                  {q.stem.length > 22 ? '…' : ''}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })
+                ) : (
+                  <div className="card empty-state">
+                    <p className="muted">
+                      该题库还没有结构化章节资料。点击上方「AI 生成考点资料」，即可根据题库与课件自动产出清晰易读的复习笔记。
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
       ) : (
         <div className="materials-grid">
           <aside className="card stack mat-sidebar">
             <div className="between">
-              <h3>资料目录（{entries.length}）</h3>
+              <h3>原始资料目录（{entries.length}）</h3>
               <small>{totalPages} 页</small>
             </div>
             <div className="stack">
@@ -330,10 +597,7 @@ export function MaterialsView({
                   : 0
                 const isSelected = doc.key === activeKey
                 return (
-                  <div
-                    key={doc.key}
-                    className={isSelected ? 'mat-item active' : 'mat-item'}
-                  >
+                  <div key={doc.key} className={isSelected ? 'mat-item active' : 'mat-item'}>
                     <button
                       type="button"
                       className="mat-item-btn"
@@ -400,7 +664,11 @@ export function MaterialsView({
                         <div className="between">
                           <strong>
                             {p.label}
-                            {isCited && <span className="badge active-badge" style={{ marginLeft: 8 }}>当前题出处</span>}
+                            {isCited && (
+                              <span className="badge active-badge" style={{ marginLeft: 8 }}>
+                                当前题出处
+                              </span>
+                            )}
                           </strong>
                           <small>{p.id}</small>
                         </div>
@@ -432,7 +700,7 @@ export function MaterialsView({
               </>
             ) : (
               <div className="empty-state">
-                <p className="muted">还没有保存的资料文件，点击右上角「存入资料文件」开始归档。</p>
+                <p className="muted">还没有保存的原始文件，点击右上角「存入资料文件」开始归档。</p>
               </div>
             )}
           </section>

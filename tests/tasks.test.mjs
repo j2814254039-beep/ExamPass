@@ -74,6 +74,16 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
       organizedCount++
       return qs.map((_, idx) => (idx === 0 ? '统一章节一 · 栈' : '统一章节二 · 队列'))
     },
+    true,
+    null,
+    async (qs) => [
+      {
+        section: qs[0].section || '统一章节一 · 栈',
+        summary: '同步生成的章节资料',
+        topics: [{ title: '核心定义', content: '栈遵循后进先出。' }],
+        refs: ['P1'],
+      },
+    ],
   )
 
   const id = manager.enqueue({ name: '并发测试', file: '2 份资料', plan, jobs })
@@ -92,6 +102,7 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
     bank.questions.map((q) => q.section),
     ['统一章节一 · 栈', '统一章节二 · 队列'],
   )
+  assert.equal(bank.notes?.[0]?.summary, '同步生成的章节资料')
 })
 
 test('zero-question files in round 1 automatically enter a second AI pass instead of being dropped', async () => {
