@@ -30,7 +30,6 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
-import { STICKERS, type StickerId } from './stickers.ts'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
@@ -46,12 +45,12 @@ import { types, correctAnswer, sectionOf, sortSections, citations, originSummary
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
-const tabs: readonly [string, typeof BookOpen, StickerId][] = [
-  ['首页', Home, 'wave'],
-  ['练习', BookOpen, 'study'],
-  ['题库', Layers, 'books'],
-  ['资料库', FolderOpen, 'think'],
-  ['收藏', Bookmark, 'cheer'],
+const tabs: readonly [string, typeof BookOpen][] = [
+  ['首页', Home],
+  ['练习', BookOpen],
+  ['题库', Layers],
+  ['资料库', FolderOpen],
+  ['收藏', Bookmark],
 ] as const
 type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
 type PageView = Tab | '导入资料' | '设置' | '核对题目' | '题库管理' | '刷题设置'
@@ -512,16 +511,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </span>
         </button>
         <nav className="rail-nav">
-          {tabs.map(([label, Icon, sticker]) => (
+          {tabs.map(([label, Icon]) => (
             <button
               key={label}
-              className="nav-companion"
               aria-current={topTab === label ? 'page' : undefined}
               onClick={() => navigate(label as Tab)}
             >
               <Icon />
               <span>{label}</span>
-              <img className="nav-sticker" src={STICKERS[sticker]} alt="" aria-hidden="true" />
             </button>
           ))}
         </nav>
@@ -1116,18 +1113,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   {showExplanation && (
                     <div className="feedback" aria-live="polite">
                       {result && (
-                        <div className="between feedback-head">
-                          <h3 className={result.correct ? 'good' : 'bad'}>
-                            {result.correct ? <CheckCircle2 /> : <XCircle />}
-                            {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
-                          </h3>
-                          <img
-                            className="feedback-sticker"
-                            src={result.correct ? STICKERS.cheer : STICKERS.sweat}
-                            alt=""
-                            aria-hidden="true"
-                          />
-                        </div>
+                        <h3 className={result.correct ? 'good' : 'bad'}>
+                          {result.correct ? <CheckCircle2 /> : <XCircle />}
+                          {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
+                        </h3>
                       )}
                       {result?.feedback && <p>{result.feedback}</p>}
                       <p>

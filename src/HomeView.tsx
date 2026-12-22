@@ -1,6 +1,5 @@
 import { BookOpen, ChevronRight, FolderOpen, Play, SlidersHorizontal } from 'lucide-react'
 import { sectionOf, sortSections, type Bank } from './quiz.ts'
-import { STICKERS } from './stickers.ts'
 
 export function HomeView({
   banks,
@@ -54,9 +53,6 @@ export function HomeView({
               </button>
             )}
           </div>
-        </div>
-        <div className="hero-companion" aria-hidden="true">
-          <img src={STICKERS.badge} alt="" />
         </div>
       </section>
 
