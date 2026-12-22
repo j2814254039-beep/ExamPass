@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { organizeSections } from './ai.ts'
 import { message } from './Panels.tsx'
-import { sectionOf, types, type Bank, type Entry, type Question } from './quiz.ts'
+import { originSummary, sectionOf, types, type Bank, type Entry, type Question } from './quiz.ts'
 
 export type ManageTab = 'chapters' | 'wrong' | 'types'
 export type PracticeScope = {
@@ -511,6 +511,7 @@ export function BankManageView({
                           </div>
                         </div>
                         <p className="q-row-stem">{q.stem}</p>
+                        <small className="muted">出处：{originSummary(q, bank)}</small>
                       </article>
                     ))}
                   </div>

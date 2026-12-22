@@ -42,7 +42,20 @@ export type Bank = {
   index: number
   onlyOriginal?: boolean
 }
-export type Data = { banks: Bank[]; active: string; persona: string; memory: string; remember: boolean }
+export type MaterialDoc = {
+  id: string
+  name: string
+  pages: Page[]
+  addedAt: number
+}
+export type Data = {
+  banks: Bank[]
+  active: string
+  persona: string
+  memory: string
+  remember: boolean
+  materials?: MaterialDoc[]
+}
 
 const clean = (s: string) => s.replace(/\s/g, '')
 const nonempty = (x: unknown): x is string => typeof x === 'string' && x.trim().length > 0
@@ -73,6 +86,11 @@ export function citations(q: Question, pages: Page[], full = true) {
     ...(full ? [...q.answer.refs, ...q.explanation.refs, ...(q.rubric?.refs || [])] : []),
   ])
   return pages.filter((p) => refs.has(p.id))
+}
+export function originSummary(q: Question, bank: Bank) {
+  const src = bank.pages.find((p) => q.source.refs.includes(p.id))
+  const file = src?.file?.split('/').pop() || bank.file
+  return src ? `${file} · ${src.label}` : file
 }
 
 // Model data is untrusted. Reject individual invalid entries without losing usable originals.

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
   Layers,
+  FolderOpen,
   Bookmark,
   Plus,
   ChevronDown,
@@ -28,24 +29,26 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
-import { Panel, Settings, Sources, Tutor, message, KeyForm } from './Panels.tsx'
+import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
+import { MaterialsView, type MaterialFocus } from './MaterialsView.tsx'
 import { TaskDock } from './TaskDock.tsx'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey } from './ai.ts'
-import type { Bank, Entry, Data, Attempt } from './quiz.ts'
-import { types, correctAnswer, sectionOf } from './quiz.ts'
+import type { Bank, Entry, Data, Attempt, Question } from './quiz.ts'
+import { types, correctAnswer, sectionOf, citations, originSummary } from './quiz.ts'
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
 const tabs = [
   ['练习', BookOpen],
   ['题库', Layers],
+  ['资料库', FolderOpen],
   ['收藏', Bookmark],
 ] as const
 type Tab = (typeof tabs)[number][0]
-type PageView = Tab | '导入资料' | '设置' | '课件原文' | '核对题目' | '题库管理'
+type PageView = Tab | '导入资料' | '设置' | '核对题目' | '题库管理'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
 
@@ -58,6 +61,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [managingId, setManagingId] = useState('')
   const [manageTab, setManageTab] = useState<ManageTab>('chapters')
   const [scope, setScope] = useState<PracticeScope | null>(null)
+  const [matFocus, setMatFocus] = useState<MaterialFocus | null>(null)
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
   const [tasks, setTasks] = useState<BackgroundTask[]>([])
@@ -152,8 +156,23 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   }
   function navigate(target: PageView) {
     if (busy) return
+    if (target !== '资料库') setMatFocus(null)
     setModal(null)
     setView(target)
+    window.scrollTo(0, 0)
+  }
+  function openSourceInMaterials(targetBank: Bank, targetQuestion: Question, includeAnswer: boolean) {
+    if (busy) return
+    const cited = citations(targetQuestion, targetBank.pages, includeAnswer)
+    const first = cited[0] || targetBank.pages[0]
+    setMatFocus({
+      bankId: targetBank.id,
+      file: first?.file || targetBank.file,
+      pageIds: cited.map((p) => p.id),
+      questionStem: targetQuestion.stem,
+    })
+    setModal(null)
+    setView('资料库')
     window.scrollTo(0, 0)
   }
   function openModal(target: Modal) {
@@ -429,9 +448,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     (s, b) => s + Object.values(b.entries).filter((e) => e.result).length,
     0,
   )
-  const topTab =
-    tabs.find((x) => x[0] === view)?.[0] ||
-    (view === '课件原文' ? '练习' : view === '题库管理' ? '题库' : null)
+  const topTab = tabs.find((x) => x[0] === view)?.[0] || (view === '题库管理' ? '题库' : null)
   const showExplanation = answered || selfCheck
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank.id)) || bank
   const managedBank = data.banks.find((b) => b.id === managingId) || bank
@@ -516,33 +533,21 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </div>
         )}
 
-        {view === '课件原文' && (
-          <div className="page-view">
-            <div className="page-head between">
-              <div className="row">
-                <button className="outline" onClick={() => navigate('练习')}>
-                  <ArrowLeft />
-                  返回当前题
-                </button>
-                <div>
-                  <h1>课件原文</h1>
-                  <p className="muted">
-                    {bank.name} · 第 {pos + 1} 题（{types[q.type]}）
-                  </p>
-                </div>
-              </div>
-            </div>
-            <section className="card stack">
-              <div className="between">
-                <span className="badge">{isOriginal ? '课件原题' : '非原题 · 依据资料新编'}</span>
-                <small>{source?.label || ''}</small>
-              </div>
-              <p className="source-stem">{q.stem}</p>
-            </section>
-            <section className="card">
-              <Sources bank={bank} q={q} answered={showExplanation} showAll={true} />
-            </section>
-          </div>
+        {view === '资料库' && (
+          <MaterialsView
+            banks={data.banks}
+            materials={data.materials || []}
+            focus={matFocus}
+            onClearFocus={() => setMatFocus(null)}
+            onReturnToQuestion={() => navigate('练习')}
+            onAddMaterials={(docs) =>
+              update({ materials: [...docs, ...(data.materials || [])] })
+            }
+            onDeleteMaterial={(id) =>
+              update({ materials: (data.materials || []).filter((m) => m.id !== id) })
+            }
+            onOpenQuestion={(b, qi) => select(b, qi, '练习', null)}
+          />
         )}
 
         {view === '题库管理' && (
@@ -565,7 +570,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               setSelfCheck(false)
               select(targetBank, startIndex, '练习', nextScope || null)
             }}
-            onViewSource={(idx) => select(managedBank, idx, '课件原文', null)}
+            onViewSource={(idx) => {
+              const targetQ = managedBank.questions[idx]
+              if (targetQ) openSourceInMaterials(managedBank, targetQ, true)
+            }}
             onUpdateBank={(fn) => edit(fn, managedBank.id)}
             onReset={() => {
               setResetTarget(managedBank.id)
@@ -790,7 +798,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           前往练习
                           <ChevronRight size={17} />
                         </button>
-                        <button className="outline" onClick={() => select(b, i, '课件原文')}>
+                        <button
+                          className="outline"
+                          onClick={() => openSourceInMaterials(b, item, !!e?.result)}
+                        >
                           <FileText size={16} />
                           查看原文
                         </button>
@@ -859,7 +870,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <button
                         className={isOriginal ? 'origin' : 'origin derived'}
                         aria-label="查看题目出处"
-                        onClick={() => navigate('课件原文')}
+                        onClick={() => openSourceInMaterials(bank, q, showExplanation)}
                       >
                         {isOriginal ? '课件原题' : '非原题 · 依据资料新编'}
                       </button>
@@ -997,9 +1008,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </small>
                       )}
                       <div className="row">
-                        <button className="link" onClick={() => navigate('课件原文')}>
+                        <button
+                          className="link"
+                          onClick={() => openSourceInMaterials(bank, q, showExplanation)}
+                        >
                           <FileText />
-                          核对原文
+                          定位到资料库（{originSummary(q, bank)}）
                         </button>
                         {answered && (
                           <button
@@ -1101,7 +1115,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               </section>
               <aside>
                 <section className="sheet desktop">{sheet}</section>
-                <button className="source" aria-label="查看原文" onClick={() => navigate('课件原文')}>
+                <button
+                  className="source"
+                  aria-label="查看原文"
+                  onClick={() => openSourceInMaterials(bank, q, showExplanation)}
+                >
                   <span>
                     <strong>题目来源</strong>
                     <span className="file" title={source?.file || bank.file}>
