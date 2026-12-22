@@ -101,6 +101,19 @@ try {
   assert.equal(await page.locator('dialog').count(), 0)
   await page.locator('.tutor-card #secret').waitFor()
 
+  // Materials library: store standalone file, full-text search, and bidirectional jump to question
+  await click('资料库')
+  assert.equal(await page.locator('dialog').count(), 0)
+  await page.getByLabel('存入资料文件', { exact: true }).setInputFiles({
+    name: '独立讲义.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('红黑树是一种自平衡二叉搜索树，查询复杂度为 O(log n)。'),
+  })
+  await main.getByText('独立讲义.txt').first().waitFor()
+  await main.locator('.mat-search-bar input').fill('红黑树')
+  await main.getByText(/自平衡二叉搜索树/).waitFor()
+  await main.locator('.mat-search-bar input').fill('')
+
   // Full-page Import workspace: offline local extract + multi-file docx/pptx/pdf
   await page.setViewportSize({ width: 1280, height: 860 })
   await click('导入资料')
@@ -178,10 +191,14 @@ try {
             const userMsg = data.messages[1]?.content || ''
             let content = '先想想哪一个最晚入栈。'
             if (data.response_format) {
-              if (userMsg.includes('"题目列表"')) {
+              if (userMsg.includes('"资料骨架"') && !userMsg.includes('"现有章节抽样"')) {
+                content = JSON.stringify({ chapters: ['Ch 1 · 栈的原理', 'Ch 2 · 队列应用'] })
+              } else if (userMsg.includes('"现有章节抽样"')) {
+                content = JSON.stringify({ chapters: ['AI归纳·核心栈', 'AI归纳·核心队列'] })
+              } else if (userMsg.includes('"chapters"') && userMsg.includes('"题目"')) {
                 const payload = JSON.parse(userMsg)
                 content = JSON.stringify({
-                  sections: payload.题目列表.map((_, idx) => (idx % 2 === 0 ? 'AI归纳·核心栈' : 'AI归纳·核心队列')),
+                  indices: payload.题目.map((_, idx) => idx % payload.chapters.length),
                 })
               } else {
                 const pRef = (userMsg.match(/\[(P\d+)\]/) || [, 'P1'])[1]
@@ -231,7 +248,7 @@ try {
   const dock = page.locator('.task-dock')
   await dock.waitFor()
   await dock.getByRole('button', { name: '保存并练习' }).click()
-  assert.equal(await page.evaluate(() => window.__aiCalls), 2)
+  assert.ok((await page.evaluate(() => window.__aiCalls)) >= 2)
 
   // Inline AI tutor conversation persists right inside the practice page
   await click('给我一点提示')

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { prepare, checkBatch, combine, instruction } from '../src/batch.ts'
+import { prepare, checkBatch, combine, instruction, extractSkeleton, snapSection } from '../src/batch.ts'
 import { example } from '../src/example.ts'
 const pages = [
   { file: 'a/notes.docx', id: 'P1', label: '1', text: 'stack LIFO' },
@@ -87,4 +87,16 @@ test('split chunks inherit previous heading, tail overlap, and global outline', 
   assert.ok(secondPrompt.includes('【前文所属章节】第一章 进程管理'))
   assert.ok(secondPrompt.includes('【前文末尾衔接'))
   assert.ok(secondPrompt.includes('重点概念_13'))
+})
+test('extractSkeleton summarizes covers and snapSection enforces canonical syllabus', () => {
+  const pages = [
+    { file: 'Flutter/CH01.pptx', id: 'P1', label: '第 1 页', text: 'Chapter 1\nIntroduction to Flutter' },
+    { file: 'Flutter/CH02_A.pptx', id: 'P2', label: '第 1 页', text: 'Chapter 2\nDart Fundamentals' },
+  ]
+  const skeleton = extractSkeleton(pages)
+  assert.ok(skeleton.includes('Flutter · CH01') && skeleton.includes('Introduction to Flutter'))
+  const syllabus = ['Ch 1 · Flutter 与 Dart 简介', 'Ch 2 · Dart 基础语法', 'Ch 3 · 面向对象与集合']
+  assert.equal(snapSection('Chapter 2: Dart Basics', syllabus), 'Ch 2 · Dart 基础语法')
+  assert.equal(snapSection('第3章 面向对象', syllabus), 'Ch 3 · 面向对象与集合')
+  assert.equal(snapSection('Flutter 简介', syllabus), 'Ch 1 · Flutter 与 Dart 简介')
 })
