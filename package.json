@@ -23,6 +23,7 @@
     "@types/react-dom": "^19.2.0",
     "esbuild": "0.28.2",
     "playwright-core": "^1.57.0",
+    "prettier": "3.9.6",
     "typescript": "~5.9.3"
   }
 }
