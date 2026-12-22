@@ -280,6 +280,7 @@ try {
   assert.ok((await page.evaluate(() => window.__aiCalls)) >= 2)
 
   // Inline AI tutor conversation persists right inside the practice page
+  await click('问 AI')
   await click('给我一点提示')
   await page.getByRole('button', { name: '发送问题' }).click()
   await page.locator('.tutor-card').getByText(/哪一个最晚入栈/).waitFor()
@@ -305,6 +306,7 @@ try {
   // Test 3: experimental prompt-driven AI section organization + undo inside Bank Management
   await click('题库')
   await page.getByRole('button', { name: '管理题库' }).last().click()
+  await main.locator('.ai-org-summary').click()
   await page.getByLabel('AI 整理题库提示词').fill('按核心知识点归为两章')
   await click('执行 AI 整理')
   await main.getByRole('heading', { name: 'AI归纳·核心栈' }).waitFor()

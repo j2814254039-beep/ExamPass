@@ -256,6 +256,8 @@ export function Tutor({
   data,
   change,
   keys,
+  open,
+  onToggle,
   inputRef,
 }: {
   bank: Bank
@@ -264,6 +266,8 @@ export function Tutor({
   data: Data
   change: (patch: Partial<Entry>) => void
   keys: KeyProps
+  open: boolean
+  onToggle: () => void
   inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
   const [input, setInput] = useState('')
@@ -271,6 +275,7 @@ export function Tutor({
   const [error, setError] = useState('')
   const log = useRef<HTMLDivElement>(null)
   const messages = entry.messages || []
+  const expanded = open || messages.length > 0 || busy
   useEffect(() => {
     setError('')
   }, [bank.id, q.stem])
@@ -294,95 +299,93 @@ export function Tutor({
     }
   }
   return (
-    <section className="paper tutor-card" aria-label="本题 AI 追问">
+    <section className={expanded ? 'paper tutor-card' : 'paper tutor-card collapsed'} aria-label="本题 AI 追问">
       <div className="between tutor-head">
-        <div className="row">
-          <h3>
-            <Sparkles size={19} />
-            本题 AI 追问
-          </h3>
-          {messages.length > 0 && <span className="badge">{messages.length} 条记录</span>}
-        </div>
-        <div className="row">
-          <small>{entry.result ? '已交卷，可深入追问易错步骤' : '提交前仅提示思路，不给最终答案'}</small>
-          {!!messages.length && (
-            <button disabled={busy} className="link" onClick={() => change({ messages: [] })}>
-              清空对话
-            </button>
+        <button type="button" className="tutor-toggle" onClick={onToggle}>
+          <Sparkles size={18} />
+          <strong>本题 AI 追问</strong>
+          {messages.length > 0 ? (
+            <span className="badge">{messages.length} 条记录</span>
+          ) : (
+            <small>{expanded ? '收起' : '点击展开提问'}</small>
           )}
-        </div>
+        </button>
+        {expanded && !!messages.length && (
+          <button disabled={busy} className="link" onClick={() => change({ messages: [] })}>
+            清空对话
+          </button>
+        )}
       </div>
 
-      {!keys.ready && <KeyForm keys={keys} />}
+      {expanded && (
+        <>
+          {!keys.ready && <KeyForm keys={keys} />}
 
-      {messages.length > 0 || busy ? (
-        <div className="messages inline-messages" ref={log} aria-live="polite">
-          {messages.map((m, i) => (
-            <div key={i} className={`msg ${m.role}`}>
-              <small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>
-              <p>{m.content}</p>
-            </div>
-          ))}
-          {busy && (
-            <div className="msg assistant">
-              <small>AI 老师</small>
-              <p>DeepSeek 正在思考…</p>
+          {(messages.length > 0 || busy) && (
+            <div className="messages inline-messages" ref={log} aria-live="polite">
+              {messages.map((m, i) => (
+                <div key={i} className={`msg ${m.role}`}>
+                  <small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>
+                  <p>{m.content}</p>
+                </div>
+              ))}
+              {busy && (
+                <div className="msg assistant">
+                  <small>AI 老师</small>
+                  <p>DeepSeek 正在思考…</p>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      ) : (
-        <p className="muted tutor-empty">
-          针对本题的提问与 AI 解答会直接保存在这里，随时回看。
-        </p>
-      )}
 
-      {!messages.length && (
-        <div className="row tutor-chips">
-          <button
-            type="button"
-            className="outline"
-            onClick={() =>
-              setInput(entry.result ? '我的思路哪里可以改进？' : '给我一点提示，先不要说答案。')
-            }
+          {!messages.length && (
+            <div className="row tutor-chips">
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  setInput(entry.result ? '我的思路哪里可以改进？' : '给我一点提示，先不要说答案。')
+                }
+              >
+                {entry.result ? '分析我的思路' : '给我一点提示'}
+              </button>
+              <button
+                type="button"
+                className="outline"
+                onClick={() =>
+                  setInput(entry.result ? '这道题对应的核心考点是什么？' : '帮我拆解一下题干的关键条件。')
+                }
+              >
+                {entry.result ? '梳理核心考点' : '拆解题干条件'}
+              </button>
+            </div>
+          )}
+
+          {error && <p role="alert">{error}</p>}
+
+          <form
+            className="row tutor-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              send()
+            }}
           >
-            {entry.result ? '分析我的思路' : '给我一点提示'}
-          </button>
-          <button
-            type="button"
-            className="outline"
-            onClick={() =>
-              setInput(entry.result ? '这道题对应的核心考点是什么？' : '帮我拆解一下题干的关键条件。')
-            }
-          >
-            {entry.result ? '梳理核心考点' : '拆解题干条件'}
-          </button>
-        </div>
+            <input
+              ref={inputRef}
+              aria-label="提问内容"
+              placeholder={entry.result ? '针对本题继续追问…' : '提问（提交前仅提示思路，不给最终答案）…'}
+              maxLength={1500}
+              value={input}
+              disabled={busy}
+              onChange={(e) => setInput(e.target.value)}
+            />
+            <button className="solid" aria-label="发送问题" disabled={!input.trim() || !keys.ready || busy}>
+              <Send size={18} />
+              发送
+            </button>
+          </form>
+        </>
       )}
-
-      {error && <p role="alert">{error}</p>}
-
-      <form
-        className="row tutor-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          send()
-        }}
-      >
-        <input
-          ref={inputRef}
-          aria-label="提问内容"
-          placeholder="针对这道题提问，追问记录将镶嵌保留在本题下方…"
-          maxLength={1500}
-          value={input}
-          disabled={busy}
-          onChange={(e) => setInput(e.target.value)}
-        />
-        <button className="solid" aria-label="发送问题" disabled={!input.trim() || !keys.ready || busy}>
-          <Send size={18} />
-          发送
-        </button>
-      </form>
-      <small>发送时会附上本题、相关课件片段与当前作答。</small>
     </section>
   )
 }

@@ -3459,3 +3459,42 @@ dialog,
     display: none;
   }
 }
+
+/* Simplified clean hierarchy additions */
+.hero-meta {
+  font-size: 15px;
+  opacity: 0.94;
+}
+.bank-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.bank-pills .outline {
+  min-height: 40px;
+  padding: 0 14px;
+}
+.bank-pills .active-pill {
+  border-color: var(--blue);
+  background: var(--accent-soft, var(--wash));
+  color: var(--blue);
+}
+.tutor-card.collapsed {
+  padding: 14px 20px;
+}
+.tutor-toggle {
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.ai-org-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+}
+.ai-org-summary::-webkit-details-marker {
+  display: none;
+}

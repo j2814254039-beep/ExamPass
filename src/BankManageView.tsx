@@ -257,7 +257,8 @@ export function BankManageView({
               </div>
             )}
             <p className="muted">
-              来源：{bank.file} · {bank.pages.length} 页资料 · 管理章节划分、题型分布与本库错题
+              {bank.questions.length} 题 · {sections.length} 章 · 已答 {answered.length}
+              {answered.length ? `（正确率 ${rate}%）` : ''} · 错题 {wrongItems.length}
             </p>
           </div>
         </div>
@@ -280,97 +281,75 @@ export function BankManageView({
       </div>
 
       {bank.questions.length >= 2 && (
-        <section className="card ai-org-card stack">
-          <div className="between">
-            <div className="row">
-              <h3>
-                <Sparkles size={18} />
-                AI 整理题库分类
-              </h3>
+        <details className="card ai-org-card">
+          <summary className="ai-org-summary">
+            <span className="row">
+              <Sparkles size={16} />
+              <strong>AI 提示词整理分类</strong>
               <span className="badge derived">实验性 · 可能有 Bug</span>
-            </div>
-            <small>用自然语言告诉 AI 如何重新归纳或修正当前题库的章节分类</small>
-          </div>
-          <form
-            className="row ai-org-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              runOrganize()
-            }}
-          >
-            <input
-              aria-label="AI 整理题库提示词"
-              placeholder="例如：合并零碎章节为 10 个标准章节、统一用「第1章…」命名、把某类题归到一起…"
-              maxLength={400}
-              disabled={organizing}
-              value={orgPrompt}
-              onChange={(e) => setOrgPrompt(e.target.value)}
-            />
-            <button type="submit" className="solid" disabled={organizing}>
-              {organizing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
-              {organizing ? 'AI 整理中…' : '执行 AI 整理'}
-            </button>
-          </form>
-          <div className="row tutor-chips">
-            {[
-              '合并零碎章节为 3～10 个标准大章，按 1、2、3 顺序命名',
-              '统一章节命名为「第1章 xxx」中文格式',
-              '修正明显归错章节的题目',
-            ].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className="outline"
+            </span>
+          </summary>
+          <div className="stack" style={{ marginTop: 14 }}>
+            <form
+              className="row ai-org-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                runOrganize()
+              }}
+            >
+              <input
+                aria-label="AI 整理题库提示词"
+                placeholder="例如：合并零碎章节为 10 个标准章节、统一用「第1章…」命名…"
+                maxLength={400}
                 disabled={organizing}
-                onClick={() => setOrgPrompt(preset)}
-              >
-                {preset}
+                value={orgPrompt}
+                onChange={(e) => setOrgPrompt(e.target.value)}
+              />
+              <button type="submit" className="solid" disabled={organizing}>
+                {organizing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+                {organizing ? 'AI 整理中…' : '执行 AI 整理'}
               </button>
-            ))}
+            </form>
+            <div className="row tutor-chips">
+              {[
+                '合并零碎章节为 3～10 个标准大章，按 1、2、3 顺序命名',
+                '统一章节命名为「第1章 xxx」中文格式',
+                '修正明显归错章节的题目',
+              ].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className="outline"
+                  disabled={organizing}
+                  onClick={() => setOrgPrompt(preset)}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            {orgMsg && (
+              <div className="info-banner between" role="status">
+                <span>{orgMsg}</span>
+                {orgBackup && (
+                  <button type="button" className="link" onClick={undoOrganize}>
+                    撤销本次整理
+                  </button>
+                )}
+              </div>
+            )}
+            {orgErr && (
+              <div className="soft-note between" role="alert">
+                <span>{orgErr}</span>
+                {!keyReady && (
+                  <button type="button" className="link" onClick={onOpenSettings}>
+                    去设置密钥
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-          {orgMsg && (
-            <div className="info-banner between" role="status">
-              <span>{orgMsg}</span>
-              {orgBackup && (
-                <button type="button" className="link" onClick={undoOrganize}>
-                  撤销本次整理
-                </button>
-              )}
-            </div>
-          )}
-          {orgErr && (
-            <div className="soft-note between" role="alert">
-              <span>{orgErr}</span>
-              {!keyReady && (
-                <button type="button" className="link" onClick={onOpenSettings}>
-                  去设置密钥
-                </button>
-              )}
-            </div>
-          )}
-        </section>
+        </details>
       )}
-
-      <div className="stat-grid">
-        <div className="card stat">
-          <span className="muted">总题数</span>
-          <strong>{bank.questions.length}</strong>
-        </div>
-        <div className="card stat">
-          <span className="muted">章节 / 知识点</span>
-          <strong>{sections.length}</strong>
-        </div>
-        <div className="card stat">
-          <span className="muted">已答 / 正确率</span>
-          <strong>
-            {answered.length} · {answered.length ? `${rate}%` : '--'}
-          </strong>
-        </div>
-        <div className="card stat">
-          <span className="muted">本库错题</span>
-          <strong className={wrongItems.length ? 'bad' : ''}>{wrongItems.length}</strong>
-        </div>
-      </div>
 
       <div className="mode three manage-tabs" role="tablist" aria-label="题库管理视图">
         <button

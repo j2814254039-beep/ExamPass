@@ -26,7 +26,6 @@ import {
   Library,
   FileText,
   NotebookPen,
-  Palette,
   SlidersHorizontal,
   Settings as Gear,
 } from 'lucide-react'
@@ -43,7 +42,7 @@ import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './se
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey } from './ai.ts'
 import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
-import { types, correctAnswer, sectionOf, sortSections, citations, originSummary, THEMES } from './quiz.ts'
+import { types, correctAnswer, sectionOf, sortSections, citations, originSummary } from './quiz.ts'
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
@@ -70,6 +69,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [scope, setScope] = useState<PracticeScope | null>(null)
   const [sessionConfig, setSessionConfig] = useState<SessionConfig>(DEFAULT_SESSION_CONFIG)
   const [matFocus, setMatFocus] = useState<MaterialFocus | null>(null)
+  const [tutorOpen, setTutorOpen] = useState(false)
   const [focus, setFocus] = useState(false)
   const [busy, setBusy] = useState(false)
   const [tasks, setTasks] = useState<BackgroundTask[]>([])
@@ -100,15 +100,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
   const currentTheme: ThemeId = data.theme || 'anime'
-  const themeMeta = THEMES.find((t) => t.id === currentTheme) || THEMES[0]
   useEffect(() => {
     document.documentElement.dataset.theme = currentTheme
   }, [currentTheme])
-  function cycleTheme() {
-    const idx = THEMES.findIndex((t) => t.id === currentTheme)
-    const nextTheme = THEMES[(idx + 1) % THEMES.length].id
-    update({ theme: nextTheme })
-  }
   useEffect(() => {
     setSearch('')
     setBankFilter('all')
@@ -302,11 +296,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     window.scrollTo(0, 0)
   }
   function jumpToTutor() {
-    tutorWrap.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTutorOpen(true)
     setTimeout(() => {
+      tutorWrap.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       if (ready) tutorInput.current?.focus()
       else (tutorWrap.current?.querySelector('#secret') as HTMLInputElement | null)?.focus()
-    }, 180)
+    }, 80)
   }
   function choose(value: string) {
     if (answered || busy) return
@@ -357,6 +352,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [selfCheck, setSelfCheck] = useState(false)
   useEffect(() => {
     setSelfCheck(false)
+    setTutorOpen(false)
     setError('')
   }, [bank.id, index])
   useEffect(() => {
@@ -527,24 +523,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           ))}
         </nav>
         <div className="rail-foot">
-          <button className="solid rail-import always-sticker-btn" onClick={() => navigate('导入资料')}>
-            <img className="always-sticker" src={STICKERS.badge} alt="" aria-hidden="true" />
+          <button className="solid rail-import" onClick={() => navigate('导入资料')}>
             <Plus size={19} />
             导入资料
           </button>
           <button
-            className="outline rail-setting"
-            aria-label="切换主题"
-            title="点击切换主题风格"
-            onClick={cycleTheme}
-          >
-            <Palette size={17} />
-            主题 · {themeMeta.name}
-          </button>
-          <button
             className={view === '设置' ? 'outline rail-setting active-setting' : 'outline rail-setting'}
             aria-label="设置"
-            title="设置"
+            title="设置与主题"
             aria-pressed={view === '设置'}
             onClick={() => navigate(view === '设置' ? '首页' : '设置')}
           >
@@ -561,14 +547,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             ExamPass
           </button>
           <div className="row actions">
-            <button
-              className="icon"
-              aria-label="切换主题"
-              title={`切换主题（当前：${themeMeta.name}）`}
-              onClick={cycleTheme}
-            >
-              <Palette />
-            </button>
             <button
               className="icon"
               aria-label="打开设置"
@@ -592,7 +570,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <HomeView
             banks={data.banks}
             activeBank={bank}
-            materialCount={(data.materials || []).length}
             onContinuePractice={() => navigate('练习')}
             onOpenSetup={(b) => openBankSetup(b)}
             onPracticeSection={(b, sec, firstIdx) =>
@@ -602,7 +579,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onOpenWrong={(id) => openBankManage(id, 'wrong')}
             onOpenBanks={() => navigate('题库')}
             onOpenMaterials={() => navigate('资料库')}
-            onOpenImport={() => navigate('导入资料')}
           />
         )}
 
@@ -1042,8 +1018,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       >
                         <Bookmark fill={entry.saved ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="ask sticker-btn" onClick={jumpToTutor}>
-                        <img className="btn-sticker" src={STICKERS.think} alt="" aria-hidden="true" />
+                      <button className="ask" onClick={jumpToTutor}>
                         <Sparkles size={18} />问 AI
                       </button>
                     </div>
@@ -1228,12 +1203,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </button>
                       )}
                       {!answered && !selfCheck ? (
-                        <button
-                          className="solid submit sticker-btn"
-                          disabled={!canSubmit || busy}
-                          onClick={() => submit()}
-                        >
-                          <img className="btn-sticker" src={STICKERS.study} alt="" aria-hidden="true" />
+                        <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
                           {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
                         </button>
                       ) : !answered ? (
@@ -1285,6 +1255,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     bank={bank}
                     entry={entry}
                     change={change}
+                    open={tutorOpen}
+                    onToggle={() => setTutorOpen((v) => !v)}
                     inputRef={tutorInput}
                   />
                 </div>
