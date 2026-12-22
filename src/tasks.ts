@@ -11,14 +11,7 @@ export type JobState =
   | { status: 'error'; error: string }
 
 export type TaskStatus =
-  | 'planning'
-  | 'running'
-  | 'retrying'
-  | 'organizing'
-  | 'done'
-  | 'partial'
-  | 'error'
-  | 'stopped'
+  'planning' | 'running' | 'retrying' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
 
 export type BackgroundTask = {
   id: string
@@ -47,7 +40,11 @@ export type SectionOrganizer = (
   presetSyllabus?: string[],
 ) => Promise<string[]>
 export type SyllabusPlanner = (pages: Page[], bankName: string) => Promise<string[]>
-export type NoteSynthesizer = (questions: Question[], pages: Page[], bankName: string) => Promise<ChapterNote[]>
+export type NoteSynthesizer = (
+  questions: Question[],
+  pages: Page[],
+  bankName: string,
+) => Promise<ChapterNote[]>
 
 /**
  * Lightweight async coroutine pool: runs up to `concurrency` async workers
@@ -71,20 +68,13 @@ export async function runConcurrent(
   await Promise.all(coroutines)
 }
 
-function combineTaskResults(task: Pick<BackgroundTask, 'jobs' | 'states' | 'plan' | 'retriedFiles'>) {
+function combineTaskResults(task: Pick<BackgroundTask, 'jobs' | 'states' | 'plan'>) {
   const results = new Map<number, Result>()
-  let total = 0
   task.states.forEach((s, i) => {
-    if (s.status === 'done') {
-      results.set(i, s.result)
-      total += s.result.questions.length
-    }
+    if (s.status === 'done') results.set(i, s.result)
   })
-  const effectivePlan: Plan =
-    task.retriedFiles.length > 0 && task.plan.mode === 'original'
-      ? { ...task.plan, mode: 'extend', count: Math.max(task.plan.count, total) }
-      : task.plan
-  return combine(task.jobs, results, effectivePlan)
+  // Retrying a file must never widen the user's source permissions.
+  return combine(task.jobs, results, task.plan)
 }
 
 export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: string } {
@@ -164,13 +154,7 @@ export function createTaskManager(
         ? Math.max(1, Math.ceil(plan.count / jobs.length))
         : plan.count
 
-    async function runBatch(
-      indices: number[],
-      mode: Mode,
-      count: number,
-      notes: string,
-      statusWhileRunning: 'running' | 'retrying',
-    ) {
+    async function runBatch(indices: number[], notes: string, statusWhileRunning: 'running' | 'retrying') {
       await runConcurrent(
         indices,
         concurrency,
@@ -182,7 +166,7 @@ export function createTaskManager(
             return { ...t, states, status: statusWhileRunning, error: '' }
           })
           try {
-            const result = await runner(jobs[i], mode, count, notes)
+            const result = await runner(jobs[i], plan.mode, perJobCount, notes)
             updateTask(id, (t) => {
               const states = [...t.states]
               states[i] = { status: 'done', result }
@@ -204,7 +188,7 @@ export function createTaskManager(
       )
     }
 
-    await runBatch(targetIndices, plan.mode, perJobCount, plan.notes, 'running')
+    await runBatch(targetIndices, plan.notes, 'running')
 
     // Second pass: do not drop files that yielded 0 questions in round 1; give them one focused AI pass.
     const afterRound1 = tasks.find((t) => t.id === id)
@@ -217,15 +201,14 @@ export function createTaskManager(
       if (zeroIndices.length > 0) {
         retriedFiles = Array.from(new Set([...retriedFiles, ...zeroIndices.map((i) => jobs[i].label)]))
         updateTask(id, (t) => ({ ...t, status: 'retrying', retriedFiles }))
-        const fallbackMode: Mode = plan.mode === 'original' ? 'extend' : plan.mode
-        const fallbackCount = plan.mode === 'original' ? 5 : Math.max(3, perJobCount)
-        const fallbackNotes = [
-          plan.notes,
-          '上一轮未从本文件提取到题目。请优先仔细查找遗漏原题；若本文件仅为知识点讲义，请严格依据本文件核心概念生成 3～5 道标记为 derived 的练习题，不要返回空列表。',
-        ]
-          .filter(Boolean)
-          .join(' ')
-        await runBatch(zeroIndices, fallbackMode, fallbackCount, fallbackNotes, 'retrying')
+        const retryInstructions: Record<Mode, string> = {
+          original:
+            '请复查遗漏的原题和跨页题。只提取原题，禁止改写或新编。没有完整原题时返回空列表并说明原因。',
+          extend: '请复查遗漏的原题，再按本次目标用有资料依据的非原题补齐。依据不足时说明原因。',
+          style: '请重新核对模板风格和资料范围，仅生成有依据的仿题，不得照搬样题。依据不足时说明原因。',
+        }
+        const fallbackNotes = [plan.notes, retryInstructions[plan.mode]].filter(Boolean).join(' ')
+        await runBatch(zeroIndices, fallbackNotes, 'retrying')
       }
     }
 
@@ -233,10 +216,6 @@ export function createTaskManager(
       const done = t.states.filter((s) => s.status === 'done').length
       const failed = t.states.filter((s) => s.status === 'error').length
       const stopped = !!stops.get(id)
-      const results = new Map<number, Result>()
-      t.states.forEach((s, i) => {
-        if (s.status === 'done') results.set(i, s.result)
-      })
       const missedFiles = t.jobs
         .map((job, i) => {
           const s = t.states[i]
@@ -250,13 +229,14 @@ export function createTaskManager(
       let error = ''
       if (done > 0) {
         try {
-          const combined = combineTaskResults({ jobs: t.jobs, states: t.states, plan: t.plan, retriedFiles })
+          const combined = combineTaskResults(t)
           questionCount = combined.questions.length
           notice = combined.notice
           if (done === t.jobs.length && questionCount === 0) {
-            error = missedFiles.length
-              ? `以下文件未提取到内容：${missedFiles.join('、')}`
-              : '未提取到可练习的题目，请检查资料内容或调整出题设置。'
+            error =
+              t.plan.mode === 'original'
+                ? '未找到可核对的完整原题。已保留「只提取原题」限制，没有补题。'
+                : '未提取到可练习的题目，请检查资料内容或调整出题设置。'
           }
         } catch (e) {
           error = e instanceof Error ? e.message : '合并结果失败。'
@@ -271,7 +251,7 @@ export function createTaskManager(
       const status: TaskStatus =
         done === t.jobs.length && !error
           ? 'done'
-          : done > 0
+          : questionCount > 0
             ? 'partial'
             : stopped
               ? 'stopped'

@@ -105,7 +105,7 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
   assert.equal(bank.notes?.[0]?.summary, '同步生成的章节资料')
 })
 
-test('zero-question files in round 1 automatically enter a second AI pass instead of being dropped', async () => {
+test('original-only retries cannot request or save derived questions even when a runner returns them', async () => {
   const sample = example()
   const p1 = sample.pages.find((p) => sample.questions[0].source.refs.includes(p.id))
   const p2 = sample.pages.find((p) => sample.questions[2].source.refs.includes(p.id))
@@ -122,8 +122,18 @@ test('zero-question files in round 1 automatically enter a second AI pass instea
     explanation: { ...sample.questions[2].explanation, refs: ['P2'] },
   }
   const jobs = [
-    { pages: [{ ...p1, id: 'P1', file: '有原题.docx' }], label: '有原题.docx', templates: [], templateOnly: false },
-    { pages: [{ ...p2, id: 'P2', file: '纯讲义.docx' }], label: '纯讲义.docx', templates: [], templateOnly: false },
+    {
+      pages: [{ ...p1, id: 'P1', file: '有原题.docx' }],
+      label: '有原题.docx',
+      templates: [],
+      templateOnly: false,
+    },
+    {
+      pages: [{ ...p2, id: 'P2', file: '纯讲义.docx' }],
+      label: '纯讲义.docx',
+      templates: [],
+      templateOnly: false,
+    },
   ]
   const plan = { mode: 'original', strategy: 'separate', split: true, count: 5, notes: '', templates: [] }
 
@@ -133,24 +143,60 @@ test('zero-question files in round 1 automatically enter a second AI pass instea
     (tasks) => {
       latest = tasks
     },
-    async (job, mode) => {
-      calls.push({ label: job.label, mode })
+    async (job, mode, count, notes) => {
+      calls.push({ label: job.label, mode, count, notes })
       if (job.label === '有原题.docx') return { questions: [q1], review: [], notice: '' }
-      // Round 1 in original mode finds 0 originals; round 2 switches to extend and produces a derived question.
-      if (mode === 'original') return { questions: [], review: [], notice: '' }
-      return { questions: [q2Derived], review: [], notice: '' }
+      // Simulate an out-of-scope result bypassing the usual per-response validation.
+      return { questions: notes ? [q2Derived] : [], review: [], notice: '' }
     },
     2,
+    null,
+    true,
+    null,
     null,
   )
 
   manager.enqueue({ name: '二次补提测试', file: '2 份资料', plan, jobs })
-  await new Promise((r) => setTimeout(r, 80))
+  await new Promise((r) => setImmediate(r))
   assert.equal(latest[0].status, 'done')
   assert.deepEqual(latest[0].retriedFiles, ['纯讲义.docx'])
-  assert.deepEqual(latest[0].missedFiles, [])
-  assert.equal(latest[0].questionCount, 2)
-  assert.ok(calls.some((c) => c.label === '纯讲义.docx' && c.mode === 'extend'))
+  assert.equal(calls.length, 3)
+  assert.ok(calls.every((c) => c.mode === 'original' && c.count === plan.count))
+  assert.match(calls[2].notes, /禁止改写或新编/)
+  assert.equal(latest[0].questionCount, 1)
   const { bank } = buildBankFromTask(latest[0])
-  assert.equal(bank.questions.length, 2)
+  assert.deepEqual(
+    bank.questions.map((q) => q.source.kind),
+    ['original'],
+  )
+  assert.match(bank.review[0].reason, /题目来源/)
+})
+
+test('empty original-only results remain empty on automatic and manual retries', async () => {
+  const plan = { mode: 'original', strategy: 'separate', split: false, count: 1, notes: '', templates: [] }
+  const jobs = [{ pages: example().pages, label: '讲义', templates: [], templateOnly: false }]
+  const modes = []
+  const manager = createTaskManager(
+    () => {},
+    async (_, mode) => {
+      modes.push(mode)
+      return { questions: [], review: [], notice: '无原题' }
+    },
+    1,
+    null,
+    true,
+    null,
+    null,
+  )
+  const id = manager.enqueue({ name: '复查', file: '讲义', plan, jobs })
+  await new Promise((r) => setImmediate(r))
+  manager.retry(id)
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(modes, Array(4).fill('original'))
+  const [task] = manager.list()
+  assert.equal(task.status, 'error')
+  assert.equal(task.questionCount, 0)
+  assert.match(task.error, /只提取原题/)
+  assert.deepEqual(task.missedFiles, ['讲义'])
+  assert.throws(() => buildBankFromTask(task))
 })

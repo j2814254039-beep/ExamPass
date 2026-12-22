@@ -72,7 +72,7 @@ export function TaskDock({
                         ? `已完成 · ${primary.questionCount} 道题`
                         : primary.status === 'partial'
                           ? `已完成 · ${primary.questionCount} 道题`
-                          : '后台任务未提取到内容'}
+                          : primary.status === 'stopped' ? '任务已停止' : '本次任务没有可保存的题目'}
             </strong>
             <small>
               {primaryWorking
@@ -166,9 +166,15 @@ export function TaskDock({
                   </details>
                 )}
 
-                {!working && task.missedFiles.length > 0 && (
+                {!working && failed > 0 && (
+                  <p className="soft-note" role="alert">
+                    {failed} 个请求失败。{task.states.find((s) => s.status === 'error')?.error}
+                  </p>
+                )}
+                {!working && !failed && task.error && <p className="soft-note">{task.error}</p>}
+                {!working && task.jobs.length > 1 && task.missedFiles.length > 0 && (
                   <p className="soft-note">
-                    未提取到内容（{task.missedFiles.length} 份）：{task.missedFiles.join('、')}
+                    未获得可用题目（{task.missedFiles.length} 份）：{task.missedFiles.join('、')}
                   </p>
                 )}
 
@@ -182,7 +188,7 @@ export function TaskDock({
                   {!working && (failed > 0 || task.missedFiles.length > 0 || done < task.jobs.length) && (
                     <button type="button" className="outline" onClick={() => onRetry(task.id)}>
                       <RotateCcw size={15} />
-                      再进一轮 AI
+                      按原设置重试
                     </button>
                   )}
                   {canSave && (
