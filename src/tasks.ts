@@ -125,16 +125,17 @@ export function createTaskManager(
     emit()
   }
 
-  async function execute(id: string, targetIndices: number[], allowSecondPass = autoSecondPass) {
+  async function execute(id: string, targetIndices: number[]) {
     const current = tasks.find((t) => t.id === id)
     if (!current) return
     stops.set(id, false)
     const { plan } = current
+    const separate = plan.strategy === 'separate'
     let jobs = current.jobs
     let syllabus = current.syllabus || []
 
     // Step 0: Before fanning out multiple concurrent jobs, infer one canonical chapter syllabus.
-    if (planner && !syllabus.length && jobs.length > 1 && !stops.get(id)) {
+    if (separate && planner && !syllabus.length && jobs.length > 1 && !stops.get(id)) {
       updateTask(id, (t) => ({ ...t, status: 'planning' }))
       try {
         const allPages = jobs.flatMap((j) => j.pages)
@@ -193,7 +194,7 @@ export function createTaskManager(
     // Second pass: do not drop files that yielded 0 questions in round 1; give them one focused AI pass.
     const afterRound1 = tasks.find((t) => t.id === id)
     let retriedFiles: string[] = afterRound1?.retriedFiles || []
-    if (allowSecondPass && afterRound1 && !stops.get(id)) {
+    if (separate && autoSecondPass && afterRound1 && !stops.get(id)) {
       const zeroIndices = targetIndices.filter((i) => {
         const s = afterRound1.states[i]
         return s?.status === 'done' && s.result.questions.length === 0
@@ -256,10 +257,23 @@ export function createTaskManager(
             : stopped
               ? 'stopped'
               : 'error'
-      return { ...t, status, questionCount, notice, error, sections: undefined, retriedFiles, missedFiles }
+      const first = t.states[0]
+      const notes = !separate && first.status === 'done' ? first.result.notes : undefined
+      return {
+        ...t,
+        status,
+        questionCount,
+        notice,
+        error,
+        sections: undefined,
+        notes,
+        retriedFiles,
+        missedFiles,
+      }
     })
 
-    // Reduce phase: organize global sections (for multi-batch) AND synthesize structured chapter study notes.
+    // Combined imports get one request per explicit submission, even if it returned no notes or questions.
+    if (!separate) return
     const latest = tasks.find((t) => t.id === id)
     if (
       latest &&
@@ -301,6 +315,8 @@ export function createTaskManager(
 
   return {
     enqueue(input: { name: string; file: string; plan: Plan; jobs: Job[] }) {
+      if (input.plan.strategy === 'combined' && input.jobs.length !== 1)
+        throw Error('合并模式只能提交一个任务。请重新选择资料。')
       const id = crypto.randomUUID()
       const task: BackgroundTask = {
         id,
@@ -330,7 +346,7 @@ export function createTaskManager(
     },
     retry(id: string) {
       const task = tasks.find((t) => t.id === id)
-      if (!task || task.status === 'running') return
+      if (!task || !['done', 'partial', 'stopped', 'error'].includes(task.status)) return
       const pending = task.states
         .map((s, i) => (s.status !== 'done' || s.result.questions.length === 0 ? i : -1))
         .filter((i) => i >= 0)

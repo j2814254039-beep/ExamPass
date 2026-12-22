@@ -287,13 +287,6 @@ export function ImportView({
               : first.split('/').pop()!.replace(/\.[^.]+$/, ''),
           )
         }
-        if (strategy === 'combined') {
-          const total = next.reduce((s, d) => s + docChars(d), 0)
-          if (total > 35000) {
-            setStrategy('separate')
-            setInfo('资料字数较多，已自动切换为「逐文件调用 AI（含大文件分段）」以并发处理。')
-          }
-        }
       } else {
         setTemplates((prev) => [...prev, ...added])
       }
@@ -381,7 +374,9 @@ export function ImportView({
       jobs: jobList,
     })
     setInfo(
-      `已将「${bankName}」（${jobList.length} 个任务）加入后台并发队列，可在右下角随时查看进度，主页面不受影响。`,
+      strategy === 'combined'
+        ? `「${bankName}」已合并提交，本次仅请求一次。可在后台任务中查看结果。`
+        : `「${bankName}」已提交 ${jobList.length} 个出题任务，可在后台查看进度。`,
     )
   }
 
@@ -777,8 +772,8 @@ export function ImportView({
               </div>
               <small>
                 {strategy === 'combined'
-                  ? '将全部已选资料合并为一次请求，适合整体梳理与统一控题数（建议 4 万字以内）。'
-                  : `按文件拆分后在后台并发调用 AI（最高 3 路并行）并自动汇总去重${sourceFiles > 1 ? `，当前 ${sourceFiles} 份资料` : ''}。`}
+                  ? '每次提交只请求一次，最多 4 万字。章节笔记随题返回，缺失时可在资料库手动生成。'
+                  : `逐文件出题并汇总去重，最多 3 路并行${sourceFiles > 1 ? `，当前 ${sourceFiles} 份资料` : ''}。大纲、空结果复查、章节整理和笔记可能产生额外请求。`}
               </small>
               {strategy === 'separate' && !isStyle && (
                 <label className="row check-row">

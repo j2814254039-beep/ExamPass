@@ -285,7 +285,7 @@ export function MaterialsView({
           <div>
             <h1>资料库</h1>
             <p className="muted">
-              出题时同步由 AI 产出结构化章节考点资料，并与原始文档页及题目双向连锁
+              按章节查看复习笔记，随时回到原文和相关题目
             </p>
           </div>
         </div>
@@ -504,7 +504,7 @@ export function MaterialsView({
                     <small>
                       {activeBank.notes?.length
                         ? `共 ${activeBank.notes.length} 章结构化考点文档，与本题库 ${activeBank.questions.length} 道题直接关联`
-                        : '生成题目时会自动同步产出结构化资料文档，也可以现在一键生成'}
+                        : '尚无章节笔记。可手动生成，每章会单独请求一次 AI。'}
                     </small>
                   </div>
                   <button

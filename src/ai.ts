@@ -1,4 +1,4 @@
-import { checkBatch, extractSkeleton, instruction, snapSection, type Job, type Mode } from './batch.ts'
+import { chapterNote, checkBatch, extractSkeleton, instruction, snapSection, type Job, type Mode } from './batch.ts'
 import { citations, compareNatural, DEFAULT_AI_CONFIG, gradeResult, sectionOf, types } from './quiz.ts'
 import type { AiConfig, ChapterNote, Data, DialogMessage, Page, Question } from './quiz.ts'
 
@@ -423,22 +423,9 @@ export async function generateChapterNotes(
           [user(JSON.stringify({ 题库: bankName, 章节: section, 资料片段: excerpt, 本章题目要点: qSummary }))],
           true,
         )
-        const parsed = parse(raw) as Partial<ChapterNote>
-        const topics = Array.isArray(parsed?.topics)
-          ? parsed.topics
-              .filter((t) => t && typeof t.title === 'string' && typeof t.content === 'string' && t.title.trim() && t.content.trim())
-              .slice(0, 6)
-              .map((t) => ({ title: t.title.trim(), content: t.content.trim() }))
-          : []
-        if (topics.length) {
-          out[idx] = {
-            section,
-            summary: typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : `${section} 核心知识点与高频考点整理。`,
-            topics,
-            trap: typeof parsed.trap === 'string' && parsed.trap.trim() ? parsed.trap.trim() : undefined,
-            code: typeof parsed.code === 'string' && parsed.code.trim() ? parsed.code.trim() : undefined,
-            refs: refIds.slice(0, 12),
-          }
+        const note = chapterNote(parse(raw), section, refIds)
+        if (note) {
+          out[idx] = note
           continue
         }
       } catch {

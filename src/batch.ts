@@ -1,4 +1,4 @@
-import type { Page, Question, Review } from './quiz.ts'
+import type { ChapterNote, Page, Question, Review } from './quiz.ts'
 import { fileSection, validate } from './quiz.ts'
 
 export type Mode = 'original' | 'extend' | 'style'
@@ -16,12 +16,13 @@ export type Job = {
   label: string
   templates: Page[]
   templateOnly: boolean
+  includeNotes?: boolean
   outline?: string
   syllabus?: string[]
   heading?: string
   preceding?: string
 }
-export type Result = { questions: Question[]; review: Review[]; notice: string }
+export type Result = { questions: Question[]; review: Review[]; notice: string; notes?: ChapterNote[] }
 
 const HEADING_RE =
   /^(?:#{1,4}\s+\S|第[一二三四五六七八九十百\d]+[章节讲单元篇部分]\s*\S*|Chapter\s+\d+[^\n]*|Unit\s+\d+[^\n]*|Section\s+\d+[^\n]*|[一二三四五六七八九十]+[、.．]\s*[^\d\n]{2,30}$|\d+\.\d+(?:\.\d+)?\s+\S+)/i
@@ -132,7 +133,9 @@ export function snapSection(raw: string | undefined, syllabus: string[]): string
   }
   // Substring or token overlap match
   const sub = syllabus.find(
-    (c) => c.toLowerCase().includes(lower) || lower.includes(c.toLowerCase().replace(/^ch\s*\d+\s*[·:：.\-]\s*/i, '')),
+    (c) =>
+      c.toLowerCase().includes(lower) ||
+      lower.includes(c.toLowerCase().replace(/^ch\s*\d+\s*[·:：.\-]\s*/i, '')),
   )
   if (sub) return sub
   const tokens = lower.split(/[\s·:：,，、\-_/()（）]+/).filter((t) => t.length >= 2)
@@ -200,7 +203,8 @@ export function prepare(content: Page[], plan: Plan) {
   const selected = templateOnly ? plan.templates : content
   if (!selected.length) return []
   const templates = style && !templateOnly ? plan.templates : []
-  if (plan.strategy === 'combined') return [{ pages: selected, label: '合并资料', templates, templateOnly }]
+  if (plan.strategy === 'combined')
+    return [{ pages: selected, label: '合并资料', templates, templateOnly, includeNotes: true }]
   const outline = buildOutline(selected)
   const jobs: Job[] = []
   for (const [file, items] of byFile(selected)) {
@@ -228,18 +232,15 @@ export function prepare(content: Page[], plan: Plan) {
 // Keep logical module/chapter context without exposing raw filenames or extensions.
 function grouped(pages: Page[], template = false) {
   let id = 0
-  return Array.from(
-    byFile(pages).entries(),
-    ([file, group], i) => {
-      const mod = fileSection(file)
-      const head = template
-        ? `【风格样例 ${i + 1}】`
-        : mod
-          ? `【资料 ${i + 1} · 模块：${mod}】`
-          : `【资料 ${i + 1}】`
-      return head + '\n' + group.map((p) => `[${template ? 'T' + ++id : p.id}] ${p.text}`).join('\n')
-    },
-  ).join('\n\n')
+  return Array.from(byFile(pages).entries(), ([file, group], i) => {
+    const mod = fileSection(file)
+    const head = template
+      ? `【风格样例 ${i + 1}】`
+      : mod
+        ? `【资料 ${i + 1} · 模块：${mod}】`
+        : `【资料 ${i + 1}】`
+    return head + '\n' + group.map((p) => `[${template ? 'T' + ++id : p.id}] ${p.text}`).join('\n')
+  }).join('\n\n')
 }
 
 export function instruction(job: Job, mode: Mode, count: number, notes: string) {
@@ -269,13 +270,56 @@ export function instruction(job: Job, mode: Mode, count: number, notes: string) 
     .filter(Boolean)
     .join('\n\n')
   return {
-    guard,
+    guard: job.includeNotes
+      ? guard +
+        '\n优先完整输出题目。篇幅允许时，在同一 JSON 对象末尾附加 chapterNotes 数组，每章一项，section 必须与题目的章节名一致。格式为 {"section":"章节名","summary":"一句话概括","topics":[{"title":"考点","content":"简要解释"}]}。每章最多三个考点，只依据该章题目的资料，不要添加练习题。无题或篇幅不足时省略该字段。'
+      : guard,
     input:
       `【任务】\n${task}\n补充要求：${notes}` +
       (contextBlocks ? '\n\n' + contextBlocks : '') +
       `\n\n${grouped(job.pages)}` +
       (job.templates.length ? '\n' + grouped(job.templates, true) : ''),
   }
+}
+
+// Only attach notes to validated questions. The model cannot supply its own page links.
+export function chapterNote(raw: unknown, section: string, refs: string[]): ChapterNote | undefined {
+  const value = raw as Partial<ChapterNote> | null
+  if (!Array.isArray(value?.topics)) return
+  const topics = value.topics
+    .filter(
+      (t) =>
+        typeof t?.title === 'string' && typeof t.content === 'string' && t.title.trim() && t.content.trim(),
+    )
+    .slice(0, 6)
+    .map((t) => ({ title: t.title.trim(), content: t.content.trim() }))
+  if (!topics.length) return
+  const text = (s: unknown) => (typeof s === 'string' ? s.trim() || undefined : undefined)
+  return {
+    section,
+    summary: text(value.summary) || `${section} 核心知识点与高频考点整理。`,
+    topics,
+    trap: text(value.trap),
+    code: text(value.code),
+    refs: refs.slice(0, 12),
+  }
+}
+
+function combinedNotes(raw: unknown, questions: Question[]) {
+  const notes = (raw as { chapterNotes?: unknown }).chapterNotes
+  if (!Array.isArray(notes)) return
+  const sections = new Map<string, ChapterNote>()
+  for (const item of notes) {
+    if (typeof item?.section !== 'string') continue
+    const section = item.section.trim()
+    if (!section || sections.has(section)) continue
+    const matched = questions.filter((q) => q.section === section)
+    if (!matched.length) continue
+    const refs = new Set(matched.flatMap((q) => [...q.source.refs, ...q.answer.refs, ...q.explanation.refs]))
+    const note = chapterNote(item, section, [...refs])
+    if (note) sections.set(section, note)
+  }
+  return sections.size ? Array.from(sections.values()) : undefined
 }
 export function checkBatch(raw: unknown, job: Job, mode: Mode, limit: number) {
   const result = validate(raw, job.pages, mode !== 'original')
@@ -296,7 +340,8 @@ export function checkBatch(raw: unknown, job: Job, mode: Mode, limit: number) {
   const finalQuestions = [...originals, ...added].map((q) =>
     job.syllabus?.length ? { ...q, section: snapSection(q.section, job.syllabus) } : q,
   )
-  return { ...result, questions: finalQuestions }
+  const notes = job.includeNotes ? combinedNotes(raw, finalQuestions) : undefined
+  return { ...result, questions: finalQuestions, ...(notes && { notes }) }
 }
 
 export function combine(jobs: Job[], results: Map<number, Result>, plan: Plan) {

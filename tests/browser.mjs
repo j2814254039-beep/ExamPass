@@ -267,6 +267,16 @@ try {
   await page.locator('#secret').fill('fake-key')
   await click('保存')
 
+  // An oversized file must not silently turn a single request into many.
+  await load({ name: '长讲义.txt', mimeType: 'text/plain', buffer: Buffer.from('课件'.repeat(21000)) })
+  await main.getByText('长讲义.txt', { exact: true }).waitFor()
+  assert.equal(await btn('一次性合并交给 AI').getAttribute('aria-pressed'), 'true')
+  await click('使用 DeepSeek 提取原题')
+  assert.match(await main.getByRole('alert').innerText(), /40,000/)
+  assert.equal(await page.evaluate(() => window.__aiCalls), 0)
+  await click('返回练习')
+  await click('导入资料')
+
   // Test 1: per-file concurrent background processing does NOT block main page
   await page.getByLabel('选择文件', { exact: true }).setInputFiles([
     { name: '第一章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text) },
@@ -301,10 +311,12 @@ try {
     { name: '模板1.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题1：栈的特征是什么？') },
     { name: '模板2.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题2：队列的特征是什么？') },
   ])
+  const beforeCombined = await page.evaluate(() => window.__aiCalls)
   await click('使用 DeepSeek 按模板出题')
   await dock.getByRole('button', { name: '核对题目' }).click()
   await page.getByRole('button', { name: '保存并练习' }).first().click()
   await page.locator('.stem').getByText(/仿照模板生成的新题/).waitFor()
+  assert.equal(await page.evaluate(() => window.__aiCalls), beforeCombined + 1)
 
   // Test 3: experimental prompt-driven AI section organization + undo inside Bank Management
   await click('题库')
