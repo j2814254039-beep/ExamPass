@@ -142,6 +142,7 @@ export async function ask(
 ) {
   const context = {
     题干: q.stem,
+    配对左列: q.left,
     选项: q.options,
     来源: q.source,
     我的作答: draft,

@@ -4,16 +4,19 @@ export const types = {
   true_false: '判断题',
   fill_blank: '填空题',
   short_answer: '问答题',
+  matching: '配对题',
 }
-export type Page = { id: string; label: string; text: string }
+export type Page = { id: string; label: string; text: string; file?: string }
+export type Item = { id: string; text: string }
 type Evidence = { refs: string[]; origin: 'ai' | 'material' }
 export type Question = {
   type: keyof typeof types
   stem: string
-  options: { id: string; text: string }[]
+  options: Item[]
+  left?: Item[]
   source: { kind: 'original' | 'derived'; refs: string[] }
   answer: Evidence & { values: string[] }
-  explanation: Evidence & { text: string }
+  explanation: Evidence & { text: string; comparison?: boolean }
   rubric: null | (Evidence & { criteria: { criterion: string; points: number }[] })
 }
 export type DialogMessage = { role: 'user' | 'assistant'; content: string }
@@ -73,7 +76,21 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
   const values = q.answer.values
   if (!Array.isArray(values) || !values.length || !values.every(nonempty)) return '答案缺失'
   const choice = q.type === 'single_choice' || q.type === 'multiple_choice'
-  if (choice) {
+  const validList = (items: Item[] | undefined) =>
+    Array.isArray(items) &&
+    items.length >= 2 &&
+    items.every((o) => o && nonempty(o.text) && nonempty(o.id)) &&
+    new Set(items.map((o) => o.id)).size === items.length
+  if (q.type === 'matching') {
+    if (
+      !validList(q.left) ||
+      !validList(q.options) ||
+      q.left!.length !== values.length ||
+      new Set(values).size !== values.length ||
+      !values.every((v) => q.options.some((o) => o.id === v))
+    )
+      return '配对题的左右两列或对应答案不完整'
+  } else if (choice) {
     if (q.options.length < 2 || !q.options.every((o) => o && nonempty(o.text) && nonempty(o.id)))
       return '选项不完整'
     const ids = new Set(q.options.map((o) => o.id))
@@ -85,7 +102,8 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
       return '答案与选项不匹配'
   } else if (q.options.length) return '题型和选项不符'
   if (q.type === 'true_false' && !['正确', '错误'].includes(values[0])) return '判断题答案不明确'
-  if (!['multiple_choice', 'fill_blank'].includes(q.type) && values.length !== 1) return '答案数量不符'
+  if (!['multiple_choice', 'fill_blank', 'matching'].includes(q.type) && values.length !== 1)
+    return '答案数量不符'
   if (q.type === 'short_answer') {
     const rubric = q.rubric
     if (
@@ -107,12 +125,15 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
     )
     let pos = text.indexOf(clean(q.stem))
     if (pos < 0) return '原文中未找到完整题干'
-    pos += clean(q.stem).length
-    for (const option of q.options) {
-      const value = clean(option.text)
-      pos = text.indexOf(value, pos)
-      if (pos < 0) return '选项内容或顺序与原文不符'
-      pos += value.length
+    const start = pos + clean(q.stem).length
+    for (const list of q.type === 'matching' ? [q.left!, q.options] : [q.options]) {
+      pos = start
+      for (const option of list) {
+        const value = clean(option.text)
+        pos = text.indexOf(value, pos)
+        if (pos < 0) return '选项内容或顺序与原文不符'
+        pos += value.length
+      }
     }
   }
 }
@@ -130,55 +151,145 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
   const refs = (ids: string[]) =>
     pages.filter((p) => Array.isArray(ids) && ids.includes(p.id)).map((p) => p.id)
   for (const r of batch.review) if (nonempty(r?.reason)) review.push({ reason: r.reason, refs: refs(r.refs) })
+  const unique = new Map<string, number>()
   for (const q of batch.questions) {
     const reason = problem(q, pages, allowNew)
     if (reason) {
       review.push({ reason, refs: refs(q?.source?.refs) })
       continue
     }
-    const prior = questions.find(
-      (item) =>
-        clean(item.stem) === clean(q.stem) && JSON.stringify(item.options) === JSON.stringify(q.options),
-    )
-    if (!prior) questions.push(q)
-    else if (prior.source.kind === q.source.kind)
+    const key = JSON.stringify([q.type, clean(q.stem), q.type === 'matching' ? q.left : null, q.options])
+    const idx = unique.get(key)
+    const prior = idx === undefined ? null : questions[idx]
+    if (!prior) {
+      unique.set(key, questions.length)
+      questions.push(q)
+    } else if (prior.source.kind === q.source.kind)
       prior.source.refs = [...new Set([...prior.source.refs, ...q.source.refs])]
-    else if (q.source.kind === 'original') questions[questions.indexOf(prior)] = q
+    else if (q.source.kind === 'original') questions[idx!] = q
   }
   return { questions, review, notice: batch.notice }
 }
 
-// Also accept well-formed exported exercises without network access.
+// Offline recognition only accepts explicit answer keys. Unkeyed notes are left for DeepSeek.
+function oneItem(text: string) {
+  const pair = text.trim().match(/^([A-Z]|\d+)[.、．:：)]\s*(.+)$/i)
+  return pair ? { id: pair[1], text: pair[2].trim() } : null
+}
+
+function matchTable(lines: string[]) {
+  const start = lines.findIndex((s) => /^column a\tcolumn b/i.test(s))
+  if (start <= 0) return
+  const left: Item[] = [],
+    options: Item[] = []
+  let i = start + 1
+  for (; i < lines.length; i++) {
+    const [a, b] = lines[i].split('\t')
+    const l = oneItem(a),
+      r = b && oneItem(b)
+    if (!l || !r) break
+    left.push(l)
+    options.push(r)
+  }
+  const pairs = new Map<string, string>()
+  for (const row of lines.slice(i)) {
+    if (/^answer\s*:/i.test(row)) {
+      for (const pair of row.matchAll(/(\w+)\s*[-–—]\s*(\w+)/g)) pairs.set(pair[1], pair[2])
+      break
+    }
+    const [a, b] = row.split('\t')
+    const key = oneItem(a)?.id
+    if (key && b) pairs.set(key, b.trim().split(/[.、\s]/)[0])
+  }
+  const values = left.map((o) => pairs.get(o.id) || '')
+  if (!left.length || values.some((v) => !v)) return
+  return { stem: lines[start - 1], left, options, values }
+}
+
 export function localExtract(pages: Page[]) {
   const questions: Question[] = []
+  const review: Review[] = []
   for (const page of pages) {
-    for (const part of page.text.split(/\n(?=\s*(?:\d+[.、．]|题目[：:]))/)) {
+    const info = { origin: 'material' as const, refs: [page.id] }
+    const source = { kind: 'original' as const, refs: info.refs }
+    for (const part of page.text.split(/\n(?=[ \t]*(?![^\n]*\t)(?:\d+[.、．)]|题目[：:]))/)) {
       const lines = part
-        .trim()
         .split(/\n/)
-        .map((l) => l.trim())
+        .map((s) => s.trim())
         .filter(Boolean)
-      const a = lines.findIndex((l) => /^(?:参考)?答案[：:]/.test(l))
-      if (a < 3 || !/^解析[：:]/.test(lines[a + 1] || '')) continue
-      const options = lines.slice(1, a).map((l) => l.match(/^([A-Z])[.、．:：)]\s*(.+)$/))
-      if (options.some((o) => !o)) continue
-      const values = lines[a]
-        .split(/[：:]/)[1]
-        .replace(/[、,，\s]/g, '')
-        .split('')
-      const info = { origin: 'material' as const, refs: [page.id] }
+      const table = matchTable(lines)
+      if (table) {
+        const { left, options, values, stem } = table
+        const text = left
+          .map((item, i) => `${item.text} → ${options.find((o) => o.id === values[i])?.text}`)
+          .join('\n')
+        questions.push({
+          type: 'matching',
+          stem,
+          left,
+          options,
+          source,
+          answer: { ...info, values },
+          explanation: { ...info, text, comparison: true },
+          rubric: null,
+        })
+        continue
+      }
+      const a = lines.findIndex((l) => /^(?:(?:正确|参考)?答案|answer)\s*[:：]/i.test(l))
+      if (a < 1) continue
+      const key = lines[a].replace(/^[^：:]*[：:]\s*/, '').trim()
+      const expl = lines[a + 1]?.match(/^(?:解析|explanation)\s*[:：]\s*(.*)/i)?.[1]
+      const from = lines.slice(0, a).findIndex((l) => /^[A-Z][.、．:：)]\s*.+$/.test(l))
+      const stem = lines
+        .slice(0, from > 0 ? from : a)
+        .join('\n')
+        .replace(/^(?:\d+[.、．)]|题目[：:])\s*/, '')
+      let type: Question['type'],
+        values: string[],
+        options: Item[] = []
+      let text = ''
+      if (from > 0) {
+        const choices = lines.slice(from, a).map(oneItem)
+        if (choices.some((c) => !c)) {
+          review.push({ refs: info.refs, reason: '选项跨行或不完整，建议用 AI 核对' })
+          continue
+        }
+        options = choices as Item[]
+        const ids = key.match(/^([A-Z](?:[、,，\s]*[A-Z])*)(?:$|[.、．:：)])/)
+        if (!ids) {
+          review.push({ refs: info.refs, reason: '无法确定选项答案' })
+          continue
+        }
+        values = Array.from(ids[1].replace(/[、,，\s]/g, ''))
+        type = values.length > 1 ? 'multiple_choice' : 'single_choice'
+        text = options
+          .filter((o) => values.includes(o.id))
+          .map((o) => o.id + '. ' + o.text)
+          .join('\n')
+      } else if (/^(true|false|正确|错误|对|错|T|F)[.。]?$/i.test(key)) {
+        type = 'true_false'
+        values = [/^(true|正确|对|T)[.。]?$/i.test(key) ? '正确' : '错误']
+        text = stem + ' → ' + key
+      } else if ((stem.match(/_{2,}/g) || []).length === 1) {
+        type = 'fill_blank'
+        values = [key]
+        text = stem.replace(/_{2,}/, () => key)
+      } else {
+        review.push({ refs: info.refs, reason: '题型或答案需 AI 识别' })
+        continue
+      }
       questions.push({
-        stem: lines[0].replace(/^(?:\d+[.、．]|题目[：:])\s*/, ''),
-        type: values.length > 1 ? 'multiple_choice' : 'single_choice',
-        source: { kind: 'original', refs: [page.id] },
-        options: options.map((o) => ({ id: o![1], text: o![2] })),
+        stem,
+        type,
+        options,
+        source,
         answer: { ...info, values },
-        explanation: { ...info, text: lines[a + 1].slice(3).trim() },
+        explanation: { ...info, text: expl || text, comparison: !expl },
         rubric: null,
       })
     }
   }
-  return validate({ questions, review: [], notice: '' }, pages)
+  return validate({ questions, review, notice: '' }, pages)
 }
 
 export function gradeResult(q: Question, raw: unknown) {

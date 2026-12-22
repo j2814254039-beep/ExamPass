@@ -46,3 +46,25 @@ test('rubric bounds and partial scores', () => {
   items[1].earned = 9
   assert.throws(() => gradeResult(questions[5], { items }))
 })
+test('detect mixed English and Chinese answer keys without guessing from the filename', () => {
+  const texts = [
+    '1. Prefix?\nA. pre\nB. post\nAnswer: A. pre',
+    '2. 可多选\nA. a\nB. b\nC. c\n答案：A、C\n解析：两个选项成立。',
+    '3. Text ____\nAnswer: word',
+    '4. Yes\nAnswer: True',
+    'Question 5\nColumn A\tColumn B\n1. cat\tA. 狗\n2. dog\tB. 猫\nAnswer: 1-B, 2-A',
+    'Match them\nColumn A\tColumn B\nA. Red\t1. 蓝\nB. Blue\t2. 红\nSolution\nColumn A\tCorrect Match\nA. Red\t2\nB. Blue\t1',
+    'Lecture content, explanation only',
+  ]
+  const pages = texts.map((text, i) => ({ id: 'P' + i, file: 'notes.docx', text, label: 'part' }))
+  const { questions: items } = localExtract(pages)
+  assert.deepEqual(
+    items.map((x) => x.type),
+    ['single_choice', 'multiple_choice', 'fill_blank', 'true_false', 'matching', 'matching'],
+  )
+  assert.ok(correctAnswer(items[4], ['B', 'A']))
+  assert.ok(!correctAnswer(items[4], ['A', 'B']))
+  assert.ok(correctAnswer(items[5], ['2', '1']))
+  items[4].answer.values = ['B', 'B']
+  assert.equal(validate({ questions: items, notice: '', review: [] }, pages).review.length, 1)
+})

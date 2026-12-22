@@ -87,13 +87,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const short = q.type === 'short_answer'
   const many = q.type === 'multiple_choice'
   const fill = q.type === 'fill_blank'
+  const matching = q.type === 'matching'
   const options =
     q.type === 'true_false'
       ? [
           { id: '正确', text: '正确' },
           { id: '错误', text: '错误' },
         ]
-      : q.options
+      : matching
+        ? []
+        : q.options
   const allowed = questions
     .map((_, i) => i)
     .filter((i) => !bank.onlyOriginal || questions[i].source.kind === 'original')
@@ -101,7 +104,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const done = allowed.filter((i) => entries[i]?.result).length
   const passed = allowed.filter((i) => entries[i]?.result?.correct).length
   const next = pos < allowed.length - 1 ? allowed[pos + 1] : allowed.find((i) => !entries[i]?.result)
-  const canSubmit = Array.from({ length: fill ? q.answer.values.length : 1 }, (_, i) =>
+  const canSubmit = Array.from({ length: fill || matching ? q.answer.values.length : 1 }, (_, i) =>
     draft[i]?.trim(),
   ).every(Boolean)
   const source = bank.pages.find((p) => q.source.refs.includes(p.id))
@@ -359,7 +362,43 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               </div>
               <h2 className="stem">{q.stem}</h2>
               {many && <small>可选择多个选项</small>}
+              {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
               <div className="options">
+                {matching &&
+                  q.left!.map((item, i) => (
+                    <label className="pair" key={item.id}>
+                      <span>
+                        {item.id}. {item.text}
+                      </span>
+                      <select
+                        value={draft[i] || ''}
+                        aria-label={'配对 ' + item.id}
+                        disabled={answered}
+                        onChange={(e) => {
+                          const values = [...draft]
+                          values[i] = e.target.value
+                          change({ draft: values })
+                        }}
+                      >
+                        <option value="">选择对应项</option>
+                        {q.options.map((o) => (
+                          <option
+                            key={o.id}
+                            value={o.id}
+                            disabled={draft.includes(o.id) && draft[i] !== o.id}
+                          >
+                            {o.id}. {o.text}
+                          </option>
+                        ))}
+                      </select>
+                      {draft[i] && (
+                        <small className={answered ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}>
+                          {answered ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
+                          {q.options.find((o) => o.id === draft[i])?.text}
+                        </small>
+                      )}
+                    </label>
+                  ))}
                 {options.map((o, i) => {
                   const selected = draft.includes(o.id)
                   const right = answered && q.answer.values.includes(o.id)
@@ -417,10 +456,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   {result?.feedback && <p>{result.feedback}</p>}
                   <p>
                     <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : '参考答案'}　</b>
-                    {q.answer.values.join('、')}
+                    {q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}
                   </p>
                   <p>
-                    <b>{q.explanation.origin === 'ai' ? 'AI 解析' : '文字解析'}　</b>
+                    <b>
+                      {q.explanation.comparison
+                        ? '答案对照'
+                        : q.explanation.origin === 'ai'
+                          ? 'AI 解析'
+                          : '文字解析'}
+                      　
+                    </b>
                     {q.explanation.text}
                   </p>
                   {q.rubric && (
@@ -524,7 +570,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             <button className="source" aria-label="查看原文" onClick={() => show('课件原文')}>
               <span>
                 <strong>题目来源</strong>
-                <span className="file">{bank.file}</span>
+                <span className="file" title={source?.file || bank.file}>
+                  {source?.file?.split('/').pop() || bank.file}
+                </span>
                 <span>{source?.label}</span>
                 <b>
                   查看原文

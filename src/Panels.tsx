@@ -172,11 +172,14 @@ export function Sources({ bank, q, answered }: { bank: Bank; q: Question; answer
     <>
       <h3>
         <FileText />
-        {bank.file}
+        {pages[0]?.file?.split('/').pop() || bank.file}
       </h3>
       {pages.map((p) => (
         <div className="extract" key={p.id}>
-          <strong>{p.label}</strong>
+          <strong>
+            {p.file && p.file + ' · '}
+            {p.label}
+          </strong>
           <p>{p.text}</p>
         </div>
       ))}

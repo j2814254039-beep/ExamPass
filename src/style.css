@@ -1245,3 +1245,31 @@ summary {
     padding-top: 18px;
   }
 }
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  align-items: center;
+  gap: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.pair select {
+  min-width: 0;
+  width: 100%;
+  padding: 12px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.pair small {
+  grid-column: 2;
+}
+@media (max-width: 760px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pair small {
+    grid-column: 1;
+  }
+}

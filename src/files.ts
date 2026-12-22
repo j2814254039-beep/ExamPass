@@ -1,6 +1,26 @@
 import { strFromU8, unzipSync } from 'fflate'
 import type { Page } from './quiz.ts'
 
+// Split on the next exercise, keeping its options, solution and explanation together.
+export function sections(text: string): string[] {
+  const blocks = text
+    .replace(/\r\n?/g, '\n')
+    .split(
+      /\n(?=[ \t]*(?:(?![^\n]*\t)\d+[.、．)]\s*|题目[：:]|Question\s+\d+\s*$|Match\b[^\n]*\nColumn A\t))/im,
+    )
+  const pieces: string[] = []
+  for (let block of blocks) {
+    while (block.length > 18000) {
+      const boundary = block.lastIndexOf('\n', 18000)
+      const end = boundary > 9000 ? boundary : 18000
+      pieces.push(block.slice(0, end))
+      block = block.slice(end)
+    }
+    if (block.trim()) pieces.push(block.trim())
+  }
+  return pieces
+}
+
 function page(text: string, n: number, label = `第 ${n} 页`): Page {
   return { id: 'P' + n, label, text: text.trim() }
 }
@@ -8,6 +28,7 @@ export function textPages(text: string) {
   return text
     .replace(/\r\n?/g, '\n')
     .split(/\f|\n---+\n/)
+    .flatMap((s) => (s.length > 18000 ? sections(s) : [s]))
     .map((s, i) => page(s, i + 1, `第 ${i + 1} 段`))
 }
 
@@ -87,12 +108,39 @@ function officePages(bytes: Uint8Array, word: boolean) {
     paths = Array.from(ids, (s) => 'ppt/' + rels.get(s.getAttribute('r:id')))
     if (paths.some((f) => !files[f])) throw Error('课件的页面索引异常，请重新导出。')
   }
+  function paragraph(p: Element) {
+    return Array.from(p.getElementsByTagName('*'), (n) => {
+      if (n.localName === 't') return n.textContent
+      if (n.localName === 'br' || n.localName === 'cr') return '\n'
+      if (n.localName === 'tab') return '\t'
+      return ''
+    })
+      .join('')
+      .trim()
+  }
+  if (word) {
+    const xml = parse('word/document.xml')
+    const body = xml.getElementsByTagNameNS('*', 'body')[0] || xml.documentElement
+    const lines: string[] = []
+    for (const node of body.children) {
+      if (node.localName === 'tbl') {
+        for (const row of node.getElementsByTagNameNS('*', 'tr')) {
+          lines.push(
+            Array.from(row.getElementsByTagNameNS('*', 'tc'), (cell) =>
+              Array.from(cell.getElementsByTagNameNS('*', 'p'), paragraph).join(' '),
+            ).join('\t'),
+          )
+        }
+      } else if (node.localName === 'p') lines.push(paragraph(node))
+      else lines.push(...Array.from(node.getElementsByTagNameNS('*', 'p'), paragraph))
+    }
+    const parts = sections(lines.filter(Boolean).join('\n'))
+    return parts.map((s, i) => page(s, i + 1, parts.length === 1 ? '文档正文' : `第 ${i + 1} 段`))
+  }
   return paths.map((path, i) => {
     const xml = parse(path)
-    const text = Array.from(xml.getElementsByTagNameNS('*', 'p'), (p) =>
-      Array.from(p.getElementsByTagNameNS('*', 't'), (t) => t.textContent).join(''),
-    ).join('\n')
-    return page(text, i + 1, word ? '文档正文' : `第 ${i + 1} 页`)
+    const text = Array.from(xml.getElementsByTagNameNS('*', 'p'), paragraph).join('\n')
+    return page(text, i + 1)
   })
 }
 
