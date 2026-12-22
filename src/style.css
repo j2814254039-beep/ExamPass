@@ -2361,3 +2361,539 @@ summary {
     border-radius: 16px;
   }
 }
+
+/* ==========================================================================
+   Manga Study Zine / Anime Visual System + Persistent Side Navigation Rail
+   ========================================================================== */
+:root {
+  --bg: #fbf8f1;
+  --ink: #1c2434;
+  --muted: #526075;
+  --blue: #2e7cf6;
+  --wash: #e8f1ff;
+  --line: #1c2434;
+  --green: #149661;
+  --mint: #dff7eb;
+  --red: #e64553;
+  --rose: #ffebee;
+  --paper: #ffffff;
+  --manga-yellow: #ffd84d;
+  --manga-shadow: 3px 3px 0 #1c2434;
+  --manga-shadow-lg: 5px 5px 0 #1c2434;
+}
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(#1c243412 1.1px, transparent 1.1px);
+  background-size: 20px 20px;
+}
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+.rail {
+  width: 232px;
+  flex: none;
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: #ffffff;
+  border-right: 2.5px solid var(--ink);
+  padding: 22px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  z-index: 10;
+}
+.rail .brand {
+  justify-content: flex-start;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+.brand-text {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
+}
+.brand-text b {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  color: var(--ink);
+}
+.brand-text small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: 0.4px;
+}
+.rail-nav {
+  display: grid;
+  gap: 8px;
+  height: auto;
+}
+.rail-nav button {
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  padding: 10px 14px;
+  justify-content: flex-start;
+  gap: 12px;
+  border-radius: 11px;
+  border: 2px solid transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: #36455d;
+  background: transparent;
+}
+.rail-nav button:hover:not(:disabled) {
+  background: #f3f0e6;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.rail-nav button[aria-current='page'] {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: var(--manga-shadow);
+}
+.rail-nav button[aria-current='page']:after {
+  display: none;
+}
+.rail-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 2px dashed #c8c1b0;
+}
+.rail-import,
+.rail-setting {
+  width: 100%;
+}
+.rail-setting.active-setting {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  margin-left: 232px;
+}
+.focused .rail {
+  display: none;
+}
+.focused .stage {
+  margin-left: 0;
+}
+.mobile-bar {
+  display: none;
+}
+.wrap {
+  max-width: 1120px;
+  padding: 0 32px;
+}
+
+/* Manga Panels & Cards */
+.card,
+.paper,
+.sheet.desktop,
+dialog,
+.task-dock {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--manga-shadow);
+}
+.bank-card.active,
+.note-card.active-note {
+  border-color: var(--ink);
+  box-shadow: 5px 5px 0 var(--blue);
+}
+.source {
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--manga-shadow);
+  background: #fffdf5;
+}
+.source:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--manga-shadow-lg);
+}
+
+/* Manga Tactile Buttons */
+.solid,
+.outline,
+.danger,
+.ask {
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s,
+    background-color 0.12s;
+}
+.solid {
+  background: var(--blue);
+  color: white;
+}
+.solid:hover:not(:disabled) {
+  background: #1d6be8;
+  color: white;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.solid:active:not(:disabled),
+.outline:active:not(:disabled),
+.danger:active:not(:disabled),
+.ask:active:not(:disabled) {
+  opacity: 1;
+  transform: translate(2px, 2px);
+  box-shadow: 0.5px 0.5px 0 var(--ink);
+}
+.solid:disabled {
+  background: #8aaee8;
+  border-color: #5b687d;
+  box-shadow: none;
+}
+.outline {
+  background: white;
+  color: var(--ink);
+}
+.outline:hover:not(:disabled) {
+  background: #fff7d6;
+  color: var(--ink);
+  border-color: var(--ink);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.ask {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+.ask:hover:not(:disabled) {
+  background: #ffcf26;
+  color: var(--ink);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.danger {
+  background: var(--red);
+  color: white;
+}
+.danger:hover:not(:disabled) {
+  background: #d63241;
+  color: white;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.icon {
+  border: 1.5px solid transparent;
+  color: var(--ink);
+}
+.icon:hover,
+.icon[aria-pressed='true'] {
+  background: var(--manga-yellow);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* Manga Hero Cover */
+.home-hero {
+  background-color: var(--blue);
+  background-image:
+    radial-gradient(#ffffff24 1.3px, transparent 1.3px),
+    linear-gradient(135deg, #2e7cf6 0%, #1c5ed1 100%);
+  background-size: 16px 16px, 100% 100%;
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 28px 30px;
+}
+.hero-eyebrow {
+  display: inline-block;
+  width: fit-content;
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.home-hero h1 {
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+.hero-light {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+.hero-light:hover:not(:disabled) {
+  background: #ffdf6b;
+  color: var(--ink);
+}
+.hero-ghost {
+  background: white;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.hero-ghost:hover:not(:disabled) {
+  background: #f4f7ff;
+  color: var(--ink);
+}
+
+/* Manga Badges, Tags, Options & Speech Bubbles */
+.badge,
+.type,
+.origin,
+.section-tag {
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  border-radius: 7px;
+}
+.badge {
+  background: var(--wash);
+  color: var(--ink);
+}
+.badge.active-badge {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+.badge.derived,
+.origin.derived {
+  background: #ffe8c2;
+  color: var(--ink);
+}
+.section-tag {
+  background: #fff3b0;
+  color: var(--ink);
+}
+.type {
+  background: var(--wash);
+  color: var(--ink);
+}
+.origin {
+  background: #dff7eb;
+  color: var(--ink);
+}
+.ch-no {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 900;
+}
+.chapter-card:hover,
+.stat-btn:hover,
+.preset-card:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--manga-shadow-lg);
+  background: #fffdf4;
+}
+.preset-card {
+  border: 2px solid var(--ink);
+  box-shadow: var(--manga-shadow);
+  background: white;
+}
+.options > button {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.options > button:hover:not(:disabled) {
+  background: #fffbe6;
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 var(--ink);
+}
+.options > button[aria-pressed='true'] {
+  background: #e8f1ff;
+  border-color: var(--ink);
+}
+.options > button[aria-pressed='true'] .letter {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+}
+.options > button.right {
+  background: var(--mint);
+  border-color: var(--ink);
+}
+.options > button.wrong {
+  background: var(--rose);
+  border-color: var(--ink);
+}
+.letter {
+  border: 1.5px solid var(--ink);
+  background: #f8f5ec;
+  color: var(--ink);
+  font-weight: 800;
+}
+.feedback {
+  background: #fffdf5;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+.msg {
+  border: 2px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+  border-radius: 14px;
+}
+.msg.user {
+  background: #dbeaff;
+}
+.msg.assistant {
+  background: #fffdf5;
+}
+.mode {
+  background: #efeae0;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  padding: 4px;
+}
+.mode [aria-pressed='true'] {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+  font-weight: 800;
+}
+.scope-banner {
+  background: var(--manga-yellow);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  box-shadow: var(--manga-shadow);
+}
+.scope-banner .link {
+  color: var(--ink);
+  text-decoration: underline;
+  font-weight: 700;
+}
+.field input:not([type='checkbox']),
+.page-view input:not([type='checkbox']),
+.page-view select,
+.page-view textarea,
+.keybox input,
+.tutor-form input,
+.sheet-section select {
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  border-radius: 10px;
+}
+.upload {
+  border: 2px dashed var(--ink);
+  background: #fffdf5;
+  color: var(--ink);
+}
+.numbers button {
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+}
+.numbers button[aria-current='step'] {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.trap-box {
+  background: #fff5cc;
+  border: 2px solid var(--ink);
+  border-left: 6px solid #e64553;
+  color: var(--ink);
+}
+.task-dock-head {
+  background: var(--manga-yellow);
+  border-bottom: 2px solid var(--ink);
+}
+
+/* Mobile & Tablet Responsive Shell (Zero Horizontal Overflow) */
+@media (max-width: 860px) {
+  .app {
+    display: block;
+  }
+  .stage {
+    margin-left: 0;
+  }
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    padding: 0 14px;
+    background: white;
+    border-bottom: 2px solid var(--ink);
+    position: sticky;
+    top: 0;
+    z-index: 8;
+  }
+  .mobile-bar .brand {
+    font-size: 19px;
+    font-weight: 900;
+  }
+  .mobile-bar .solid {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .rail {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    height: 66px;
+    padding: 6px 6px;
+    border-right: 0;
+    border-top: 2px solid var(--ink);
+    flex-direction: row;
+    gap: 0;
+    z-index: 12;
+  }
+  .rail .brand,
+  .rail-foot {
+    display: none;
+  }
+  .rail-nav {
+    display: flex;
+    width: 100%;
+    gap: 4px;
+  }
+  .rail-nav button {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 4px 2px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  .rail-nav button .lucide {
+    width: 20px;
+    height: 20px;
+  }
+  .rail-nav button[aria-current='page'] {
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+  }
+  .wrap {
+    padding: 0 14px;
+  }
+  .page-view {
+    padding: 16px 0 88px;
+  }
+  .workspace {
+    padding-bottom: 88px;
+  }
+}
+@media (max-width: 390px) {
+  .wrap {
+    padding: 0 10px;
+  }
+  .card,
+  .paper {
+    padding: 14px;
+  }
+  .home-hero {
+    padding: 16px 14px;
+  }
+}

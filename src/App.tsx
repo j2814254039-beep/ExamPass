@@ -492,43 +492,68 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
   return (
     <div className={focus && view === '练习' ? 'app focused' : 'app'}>
-      <header className="top">
-        <div className="wrap">
+      <aside className="rail" aria-label="主导航">
+        <button className="brand" onClick={() => navigate('首页')}>
+          <Logo />
+          <span className="brand-text">
+            <b>ExamPass</b>
+            <small>漫画复习台</small>
+          </span>
+        </button>
+        <nav className="rail-nav">
+          {tabs.map(([label, Icon]) => (
+            <button
+              key={label}
+              aria-current={topTab === label ? 'page' : undefined}
+              onClick={() => navigate(label)}
+            >
+              <Icon />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="rail-foot">
+          <button className="solid rail-import" onClick={() => navigate('导入资料')}>
+            <Plus size={19} />
+            导入资料
+          </button>
+          <button
+            className={view === '设置' ? 'outline rail-setting active-setting' : 'outline rail-setting'}
+            aria-label="设置"
+            title="设置"
+            aria-pressed={view === '设置'}
+            onClick={() => navigate(view === '设置' ? '首页' : '设置')}
+          >
+            <Gear size={18} />
+            设置
+          </button>
+        </div>
+      </aside>
+
+      <div className="stage">
+        <header className="mobile-bar">
           <button className="brand" onClick={() => navigate('首页')}>
             <Logo />
             ExamPass
           </button>
-          <nav>
-            {tabs.map(([label, Icon]) => (
-              <button
-                key={label}
-                aria-current={topTab === label ? 'page' : undefined}
-                onClick={() => navigate(label)}
-              >
-                <Icon />
-                {label}
-              </button>
-            ))}
-          </nav>
           <div className="row actions">
             <button
               className="icon"
-              aria-label="设置"
+              aria-label="打开设置"
               title="设置"
               aria-pressed={view === '设置'}
-              onClick={() => navigate(view === '设置' ? '练习' : '设置')}
+              onClick={() => navigate(view === '设置' ? '首页' : '设置')}
             >
               <Gear />
             </button>
             <button className="solid" onClick={() => navigate('导入资料')}>
-              <Plus size={20} />
-              导入资料
+              <Plus size={18} />
+              导入
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="wrap">
+        <main className="wrap">
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
         {view === '首页' && (
@@ -545,9 +570,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onOpenWrong={(id) => openBankManage(id, 'wrong')}
             onOpenBanks={() => navigate('题库')}
             onOpenMaterials={() => navigate('资料库')}
-            onOpenSaved={() => navigate('收藏')}
             onOpenImport={() => navigate('导入资料')}
-            onOpenSettings={() => navigate('设置')}
           />
         )}
 
@@ -1245,6 +1268,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </>
         )}
       </main>
+      </div>
 
       <TaskDock
         tasks={tasks}

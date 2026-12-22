@@ -1,15 +1,10 @@
 import {
   BookOpen,
-  Bookmark,
   ChevronRight,
   FolderOpen,
-  Layers,
-  NotebookPen,
   Play,
   Plus,
-  Settings as Gear,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react'
 import { sectionOf, sortSections, type Bank } from './quiz.ts'
 
@@ -24,9 +19,7 @@ export function HomeView({
   onOpenWrong,
   onOpenBanks,
   onOpenMaterials,
-  onOpenSaved,
   onOpenImport,
-  onOpenSettings,
 }: {
   banks: Bank[]
   activeBank: Bank
@@ -38,9 +31,7 @@ export function HomeView({
   onOpenWrong: (bankId: string) => void
   onOpenBanks: () => void
   onOpenMaterials: () => void
-  onOpenSaved: () => void
   onOpenImport: () => void
-  onOpenSettings: () => void
 }) {
   const totalQuestions = banks.reduce((s, b) => s + b.questions.length, 0)
   const totalAnswered = banks.reduce(
@@ -179,9 +170,9 @@ export function HomeView({
 
       <section className="stack">
         <div className="between">
-          <h2>全部题库</h2>
+          <h2>我的题库</h2>
           <button className="link" onClick={onOpenBanks}>
-            查看全部（{banks.length}）
+            管理全部（{banks.length}）
             <ChevronRight size={16} />
           </button>
         </div>
@@ -219,42 +210,6 @@ export function HomeView({
               </article>
             )
           })}
-        </div>
-      </section>
-
-      <section className="stack">
-        <h2>功能索引</h2>
-        <div className="quick-index-grid">
-          <button type="button" className="card quick-tile" onClick={onOpenImport}>
-            <Sparkles size={20} />
-            <strong>导入资料与 AI 出题</strong>
-            <small>多文件并发处理、模板仿题与自动归纳章节</small>
-          </button>
-          <button type="button" className="card quick-tile" onClick={onOpenMaterials}>
-            <FolderOpen size={20} />
-            <strong>资料库与考点速查</strong>
-            <small>浏览 AI 生成的章节笔记，全文检索并与题目双向定位</small>
-          </button>
-          <button type="button" className="card quick-tile" onClick={onOpenSaved}>
-            <Bookmark size={20} />
-            <strong>我的收藏（{totalSaved}）</strong>
-            <small>考前快速回看标记的重点与难题</small>
-          </button>
-          <button type="button" className="card quick-tile" onClick={() => onOpenWrong(activeBank.id)}>
-            <NotebookPen size={20} />
-            <strong>本库错题本（{activeWrong}）</strong>
-            <small>集中重练答错和标记不会的题目</small>
-          </button>
-          <button type="button" className="card quick-tile" onClick={onOpenBanks}>
-            <Layers size={20} />
-            <strong>题库管理中心</strong>
-            <small>按章节、题型管理题库并支持实验性 AI 提示词整理</small>
-          </button>
-          <button type="button" className="card quick-tile" onClick={onOpenSettings}>
-            <Gear size={20} />
-            <strong>模型与偏好设置</strong>
-            <small>配置 DeepSeek API Key、AI 讲解风格与学习备忘</small>
-          </button>
         </div>
       </section>
     </div>
