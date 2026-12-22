@@ -4,6 +4,7 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {mkdirSync} from 'node:fs'
 import {zipSync,strToU8} from 'fflate'
+import {example} from '../src/example.ts'
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,chromiumSandbox:true})
 try{
   const page=await browser.newPage({viewport:{width:1400,height:920},locale:'zh-CN'})
@@ -34,6 +35,9 @@ try{
   await click('提交答案')
   await page.getByText('回答错误').waitFor()
   await click('收藏本题')
+  await click('收藏')
+  await dialog.getByText(/栈顶元素是多少/).waitFor()
+  await close()
   await page.reload()
   await page.getByText('回答错误').waitFor()
   await click('错题本')
@@ -69,7 +73,48 @@ try{
   await load('测试.pdf',pdf)
   await dialog.getByText(/OfflinePDF/).waitFor()
   await close()
+  await click('题库')
+  await click('删除复习练习')
+  await click('确认删除')
+  await page.locator('.heading').getByText(/数据结构/).waitFor()
   assert.deepEqual(errors,[])
   assert.deepEqual(requests,[])
   console.log('Practice, sources, local storage, grading, bookmarks, review, import and offline network checks passed')
+  const source=example().questions[0]
+  const question={...source,source:{kind:'original',refs:['P1']},answer:{...source.answer,refs:['P1']},explanation:{...source.explanation,refs:['P1']}}
+  // Native preview uses a mock transport only inside this isolated test page.
+  await page.addInitScript(({question})=>{
+    let saved=false
+    window.ExamPass={send(text){
+      const {id,action,value}=JSON.parse(text)
+      let body=''
+      if(action==='save')saved=!!value
+      if(action==='has')body=String(saved)
+      if(action==='request'){
+        const data=JSON.parse(value)
+        if(data.model!=='deepseek-flash'||!saved||value.includes('fake-key'))throw Error('unexpected AI request')
+        const content=data.response_format?JSON.stringify({questions:[question],review:[],notice:''}):'先想想哪一个最晚入栈。'
+        body=JSON.stringify({choices:[{message:{content}}]})
+      }
+      queueMicrotask(()=>window.examReply(id,200,body))
+    }}
+  },{question})
+  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+  await click('导入资料')
+  await page.locator('#secret').fill('fake-key')
+  await click('保存')
+  await dialog.locator('textarea').fill(example().pages[0].text)
+  await click('使用 DeepSeek 提取原题')
+  await click('保存并练习')
+  await click('问 AI')
+  await click('给我一点提示')
+  await click('发送问题')
+  await dialog.getByText(/哪一个最晚入栈/).waitFor()
+  await close()
+  await click('设置')
+  await click('删除密钥')
+  await page.locator('#secret[placeholder="输入你的 API Key"]').waitFor()
+  assert.deepEqual(errors,[])
+  assert.deepEqual(requests,[])
+  console.log('Simulated native DeepSeek extraction, tutor and credential controls passed')
 }finally{await browser.close()}
