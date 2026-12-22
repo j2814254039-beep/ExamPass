@@ -96,6 +96,17 @@ try {
   await page.locator('.scope-banner').waitFor()
   await click('退出专项，查看全部')
 
+  // Practice Setup: limit session size, order, and skip already-correct questions from practice page
+  await page.getByRole('button', { name: '刷题设置' }).first().click()
+  assert.equal(await page.locator('dialog').count(), 0)
+  await page.getByLabel('单次刷题数').selectOption('5')
+  await page.getByLabel('刷法').selectOption('ordered')
+  await page.getByLabel('已做题目过滤').selectOption('skip_correct')
+  await page.getByRole('button', { name: /开始本轮练习/ }).click()
+  await page.locator('.scope-banner').waitFor()
+  assert.match(await page.locator('.number').innerText(), /\/\s*5/)
+  await click('退出专项，查看全部')
+
   // Inline AI tutor is directly accessible on the practice page
   await click('问 AI')
   assert.equal(await page.locator('dialog').count(), 0)

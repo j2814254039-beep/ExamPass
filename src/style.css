@@ -2093,3 +2093,85 @@ summary {
   line-height: 1.6;
   overflow: auto;
 }
+
+/* Practice setup view & practice navigation shortcuts */
+.heading-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.compact-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.sheet-actions .outline {
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.foot-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.preset-card {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  justify-items: start;
+  white-space: normal;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #d2dff2;
+  background: #f8fbff;
+  color: var(--ink);
+}
+.preset-card:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: var(--wash);
+  color: var(--ink);
+}
+.preset-card strong {
+  font-size: 15px;
+  color: var(--blue);
+}
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.setup-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .preset-grid,
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .compact-btn {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}

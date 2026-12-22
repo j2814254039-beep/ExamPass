@@ -22,6 +22,7 @@ import { originSummary, sectionOf, types, type Bank, type Entry, type Question }
 export type ManageTab = 'chapters' | 'wrong' | 'types'
 export type PracticeScope = {
   bankId: string
+  ids?: number[]
   section?: string
   type?: Question['type']
   origin?: 'original' | 'derived'
