@@ -295,11 +295,13 @@ try {
   await page.getByRole('button', { name: '保存并练习' }).first().click()
   await page.locator('.stem').getByText(/仿照模板生成的新题/).waitFor()
 
-  // Test 3: one-click AI section organization inside Bank Management
+  // Test 3: experimental prompt-driven AI section organization + undo inside Bank Management
   await click('题库')
   await page.getByRole('button', { name: '管理题库' }).last().click()
-  await click('AI 整理章节')
+  await page.getByLabel('AI 整理题库提示词').fill('按核心知识点归为两章')
+  await click('执行 AI 整理')
   await main.getByRole('heading', { name: 'AI归纳·核心栈' }).waitFor()
+  await click('撤销本次整理')
 
   // Full-page Settings view: delete key
   await click('设置')

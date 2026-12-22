@@ -77,30 +77,47 @@ export function BankManageView({
   const [renamingSection, setRenamingSection] = useState<string | null>(null)
   const [sectionDraft, setSectionDraft] = useState('')
   const [organizing, setOrganizing] = useState(false)
+  const [orgPrompt, setOrgPrompt] = useState('')
+  const [orgBackup, setOrgBackup] = useState<Question[] | null>(null)
   const [orgMsg, setOrgMsg] = useState('')
   const [orgErr, setOrgErr] = useState('')
 
   async function runOrganize() {
     if (organizing || bank.questions.length < 2) return
     if (!keyReady) {
-      setOrgErr('请先在设置中配置 DeepSeek API Key 后再使用 AI 整理章节。')
+      setOrgErr('请先在设置中配置 DeepSeek API Key 后再使用 AI 整理题库。')
       return
     }
     setOrganizing(true)
     setOrgErr('')
     setOrgMsg('')
+    const snapshot = bank.questions.map((q) => ({ ...q }))
     try {
-      const nextSections = await organizeSections(bank.questions, bank.pages, bank.name)
+      const nextSections = await organizeSections(
+        bank.questions,
+        bank.pages,
+        bank.name,
+        undefined,
+        orgPrompt.trim(),
+      )
+      setOrgBackup(snapshot)
       onUpdateBank((b) => ({
         questions: b.questions.map((q, i) => ({ ...q, section: nextSections[i] || q.section })),
       }))
       setSectionFilter('all')
-      setOrgMsg(`已由 AI 重新归纳为 ${new Set(nextSections).size} 个章节/知识点。`)
+      setOrgMsg(`已按你的要求重新整理为 ${new Set(nextSections).size} 个章节/知识点。`)
     } catch (e) {
       setOrgErr(message(e))
     } finally {
       setOrganizing(false)
     }
+  }
+
+  function undoOrganize() {
+    if (!orgBackup) return
+    onUpdateBank(() => ({ questions: orgBackup }))
+    setOrgBackup(null)
+    setOrgMsg('已撤销上次 AI 整理，恢复为原来的章节分类。')
   }
 
   const items = bank.questions.map((q, i) => ({
@@ -245,12 +262,6 @@ export function BankManageView({
           </div>
         </div>
         <div className="row manage-head-actions">
-          {bank.questions.length >= 2 && (
-            <button className="outline" disabled={organizing} onClick={runOrganize}>
-              {organizing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
-              {organizing ? 'AI 归类中…' : 'AI 整理章节'}
-            </button>
-          )}
           <button className="outline" onClick={onReset}>
             <RotateCcw size={16} />
             重置进度
@@ -268,20 +279,76 @@ export function BankManageView({
         </div>
       </div>
 
-      {orgMsg && (
-        <p className="info-banner" role="status">
-          {orgMsg}
-        </p>
-      )}
-      {orgErr && (
-        <div className="between" role="alert">
-          <span>{orgErr}</span>
-          {!keyReady && (
-            <button className="link" onClick={onOpenSettings}>
-              去设置密钥
+      {bank.questions.length >= 2 && (
+        <section className="card ai-org-card stack">
+          <div className="between">
+            <div className="row">
+              <h3>
+                <Sparkles size={18} />
+                AI 整理题库分类
+              </h3>
+              <span className="badge derived">实验性 · 可能有 Bug</span>
+            </div>
+            <small>用自然语言告诉 AI 如何重新归纳或修正当前题库的章节分类</small>
+          </div>
+          <form
+            className="row ai-org-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              runOrganize()
+            }}
+          >
+            <input
+              aria-label="AI 整理题库提示词"
+              placeholder="例如：合并零碎章节为 10 个标准章节、统一用「第1章…」命名、把某类题归到一起…"
+              maxLength={400}
+              disabled={organizing}
+              value={orgPrompt}
+              onChange={(e) => setOrgPrompt(e.target.value)}
+            />
+            <button type="submit" className="solid" disabled={organizing}>
+              {organizing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+              {organizing ? 'AI 整理中…' : '执行 AI 整理'}
             </button>
+          </form>
+          <div className="row tutor-chips">
+            {[
+              '合并零碎章节为 3～10 个标准大章，按 1、2、3 顺序命名',
+              '统一章节命名为「第1章 xxx」中文格式',
+              '修正明显归错章节的题目',
+            ].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className="outline"
+                disabled={organizing}
+                onClick={() => setOrgPrompt(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          {orgMsg && (
+            <div className="info-banner between" role="status">
+              <span>{orgMsg}</span>
+              {orgBackup && (
+                <button type="button" className="link" onClick={undoOrganize}>
+                  撤销本次整理
+                </button>
+              )}
+            </div>
           )}
-        </div>
+          {orgErr && (
+            <div className="soft-note between" role="alert">
+              <span>{orgErr}</span>
+              {!keyReady && (
+                <button type="button" className="link" onClick={onOpenSettings}>
+                  去设置密钥
+                </button>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       <div className="stat-grid">

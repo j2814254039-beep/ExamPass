@@ -195,9 +195,11 @@ export async function organizeSections(
   pages: Page[],
   bankName: string,
   presetSyllabus?: string[],
+  userInstruction = '',
 ) {
   if (questions.length < 2) return questions.map((q) => sectionOf(q, pages))
-  let chapters = presetSyllabus?.length ? presetSyllabus : []
+  const custom = userInstruction.trim()
+  let chapters = !custom && presetSyllabus?.length ? presetSyllabus : []
   if (chapters.length < 2) {
     const skeleton = extractSkeleton(pages, 2000)
     const sectionCounts = new Map<string, string>()
@@ -209,10 +211,20 @@ export async function organizeSections(
       .slice(0, 60)
       .map(([sec, stem]) => ({ 当前章节: sec, 示例题干: stem }))
     const syllabusPrompt =
-      '你是教材与题库编辑。请根据资料骨架和现有题目分布，归纳出整套题库的唯一权威标准章节表（通常 3～12 章，合并同章分册与重复/细碎知识点，命名简洁统一，如 "Ch 1 · 简介" 或 "第1章 栈与队列"）。只返回合法 JSON：{"chapters":["章节1","章节2",...]}。'
+      '你是教材与题库编辑。请根据用户的整理要求、资料骨架和现有题目分布，归纳出整套题库的唯一权威标准章节表（通常 3～12 章，合并同章分册与重复/细碎知识点，命名简洁统一）。若提供了「用户要求」，必须优先严格遵循用户指定的章节数量、合并规则或命名风格。只返回合法 JSON：{"chapters":["章节1","章节2",...]}。'
     const rawSyl = await request(
       syllabusPrompt,
-      [user(JSON.stringify({ 题库名称: bankName, 总题数: questions.length, 资料骨架: skeleton, 现有章节抽样: sampleList }))],
+      [
+        user(
+          JSON.stringify({
+            题库名称: bankName,
+            用户要求: custom || '按教材章节合理归类并合并零碎章节',
+            总题数: questions.length,
+            资料骨架: skeleton,
+            现有章节抽样: sampleList,
+          }),
+        ),
+      ],
       true,
     )
     const parsedSyl = parse(rawSyl) as { chapters?: unknown }
@@ -224,7 +236,9 @@ export async function organizeSections(
           .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
           .map((x) => x.trim().slice(0, 48)),
       ),
-    ).slice(0, 15)
+    )
+      .slice(0, 20)
+      .sort(compareNatural)
   }
   if (!chapters.length) return questions.map((q) => sectionOf(q, pages))
 
@@ -244,7 +258,7 @@ export async function organizeSections(
 
   const assigned = new Array<string>(questions.length)
   const classifyPrompt =
-    '你是题库分类专家。将每道题归入给定 chapters 列表中最匹配的一个章节，返回对应下标整数（0 到 chapters.length-1）。只返回合法 JSON：{"indices":[0,1,2,...]}，数组长度必须与题目数量完全一致。'
+    '你是题库分类专家。将每道题归入给定 chapters 列表中最匹配的一个章节，返回对应下标整数（0 到 chapters.length-1）。若提供了用户整理要求，请严格遵循其中的分类偏好。只返回合法 JSON：{"indices":[0,1,2,...]}，数组长度必须与题目数量完全一致。'
 
   let cursor = 0
   const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
@@ -253,7 +267,7 @@ export async function organizeSections(
       try {
         const raw = await request(
           classifyPrompt,
-          [user(JSON.stringify({ chapters, 题目: b.items }))],
+          [user(JSON.stringify({ chapters, 用户要求: custom, 题目: b.items }))],
           true,
         )
         const parsed = parse(raw) as { indices?: unknown }

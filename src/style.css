@@ -2186,3 +2186,24 @@ summary {
     font-size: 13px;
   }
 }
+
+/* Experimental prompt-driven AI bank organizer */
+.ai-org-card {
+  border-color: #d6dff2;
+  background: linear-gradient(180deg, #fafcff 0%, #ffffff 45%);
+}
+.ai-org-card > .between {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ai-org-form {
+  align-items: stretch;
+}
+.ai-org-form .solid {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .ai-org-form {
+    flex-direction: column;
+  }
+}
