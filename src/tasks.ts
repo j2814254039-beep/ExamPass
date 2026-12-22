@@ -1,6 +1,6 @@
-import { processJob } from './ai.ts'
+import { organizeSections, processJob } from './ai.ts'
 import { combine, type Job, type Mode, type Plan, type Result } from './batch.ts'
-import type { Bank } from './quiz.ts'
+import type { Bank, Page, Question } from './quiz.ts'
 
 export const DEFAULT_CONCURRENCY = 3
 
@@ -10,7 +10,7 @@ export type JobState =
   | { status: 'done'; result: Result }
   | { status: 'error'; error: string }
 
-export type TaskStatus = 'running' | 'done' | 'partial' | 'error' | 'stopped'
+export type TaskStatus = 'running' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
 
 export type BackgroundTask = {
   id: string
@@ -23,10 +23,12 @@ export type BackgroundTask = {
   notice: string
   error: string
   questionCount: number
+  sections?: string[]
   createdAt: number
 }
 
 export type JobRunner = (job: Job, mode: Mode, count: number, notes: string) => Promise<Result>
+export type SectionOrganizer = (questions: Question[], pages: Page[], bankName: string) => Promise<string[]>
 
 /**
  * Lightweight async coroutine pool: runs up to `concurrency` async workers
@@ -65,6 +67,10 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
       .join(' ')
     throw Error(reasons || '没有生成可练习的题目。请检查资料内容、模板或放宽要求后重试。')
   }
+  const questions =
+    task.sections && task.sections.length === combined.questions.length
+      ? combined.questions.map((q, i) => ({ ...q, section: task.sections![i] }))
+      : combined.questions
   return {
     bank: {
       id: crypto.randomUUID(),
@@ -73,7 +79,7 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
       entries: {},
       index: 0,
       pages: combined.pages,
-      questions: combined.questions,
+      questions,
       review: combined.review,
     },
     notice: combined.notice,
@@ -84,6 +90,7 @@ export function createTaskManager(
   onChange: (tasks: BackgroundTask[]) => void,
   runner: JobRunner = processJob,
   concurrency = DEFAULT_CONCURRENCY,
+  organizer: SectionOrganizer | null = organizeSections,
 ) {
   let tasks: BackgroundTask[] = []
   const stops = new Map<string, boolean>()
@@ -179,8 +186,34 @@ export function createTaskManager(
             : stopped
               ? 'stopped'
               : 'error'
-      return { ...t, status, questionCount, notice, error }
+      return { ...t, status, questionCount, notice, error, sections: undefined }
     })
+
+    // Reduce phase: when multiple batches finished with >= 2 questions, run one lightweight global section pass.
+    const latest = tasks.find((t) => t.id === id)
+    if (
+      organizer &&
+      latest &&
+      !stops.get(id) &&
+      (latest.status === 'done' || latest.status === 'partial') &&
+      latest.jobs.length > 1 &&
+      latest.questionCount >= 2
+    ) {
+      const finalStatus = latest.status
+      updateTask(id, (t) => ({ ...t, status: 'organizing' }))
+      try {
+        const results = new Map<number, Result>()
+        latest.states.forEach((s, i) => {
+          if (s.status === 'done') results.set(i, s.result)
+        })
+        const combined = combine(latest.jobs, results, latest.plan)
+        const sections = await organizer(combined.questions, combined.pages, latest.name)
+        updateTask(id, (t) => ({ ...t, status: finalStatus, sections }))
+      } catch {
+        // Fallback gracefully to per-job / module sections without losing extracted questions.
+        updateTask(id, (t) => ({ ...t, status: finalStatus }))
+      }
+    }
   }
 
   return {

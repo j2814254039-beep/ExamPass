@@ -178,24 +178,31 @@ try {
             const userMsg = data.messages[1]?.content || ''
             let content = '先想想哪一个最晚入栈。'
             if (data.response_format) {
-              const pRef = (userMsg.match(/\[(P\d+)\]/) || [, 'P1'])[1]
-              if (userMsg.includes('风格样例')) {
-                const q = {
-                  ...derivedQ,
-                  stem: '仿照模板生成的新题：关于数据结构核心特性的判断',
-                  source: { kind: 'derived', refs: [pRef] },
-                  answer: { ...derivedQ.answer, refs: [pRef] },
-                  explanation: { ...derivedQ.explanation, refs: [pRef] },
-                }
-                content = JSON.stringify({ questions: [q], review: [], notice: '' })
+              if (userMsg.includes('"题目列表"')) {
+                const payload = JSON.parse(userMsg)
+                content = JSON.stringify({
+                  sections: payload.题目列表.map((_, idx) => (idx % 2 === 0 ? 'AI归纳·核心栈' : 'AI归纳·核心队列')),
+                })
               } else {
-                const q = {
-                  ...source,
-                  source: { kind: 'original', refs: [pRef] },
-                  answer: { ...source.answer, refs: [pRef] },
-                  explanation: { ...source.explanation, refs: [pRef] },
+                const pRef = (userMsg.match(/\[(P\d+)\]/) || [, 'P1'])[1]
+                if (userMsg.includes('风格样例')) {
+                  const q = {
+                    ...derivedQ,
+                    stem: '仿照模板生成的新题：关于数据结构核心特性的判断',
+                    source: { kind: 'derived', refs: [pRef] },
+                    answer: { ...derivedQ.answer, refs: [pRef] },
+                    explanation: { ...derivedQ.explanation, refs: [pRef] },
+                  }
+                  content = JSON.stringify({ questions: [q], review: [], notice: '' })
+                } else {
+                  const q = {
+                    ...source,
+                    source: { kind: 'original', refs: [pRef] },
+                    answer: { ...source.answer, refs: [pRef] },
+                    explanation: { ...source.explanation, refs: [pRef] },
+                  }
+                  content = JSON.stringify({ questions: [q], review: [], notice: '' })
                 }
-                content = JSON.stringify({ questions: [q], review: [], notice: '' })
               }
             }
             body = JSON.stringify({ choices: [{ message: { content } }] })
@@ -248,6 +255,12 @@ try {
   await dock.getByRole('button', { name: '核对题目' }).click()
   await page.getByRole('button', { name: '保存并练习' }).first().click()
   await page.locator('.stem').getByText(/仿照模板生成的新题/).waitFor()
+
+  // Test 3: one-click AI section organization inside Bank Management
+  await click('题库')
+  await page.getByRole('button', { name: '管理题库' }).last().click()
+  await click('AI 整理章节')
+  await main.getByRole('heading', { name: 'AI归纳·核心栈' }).waitFor()
 
   // Full-page Settings view: delete key
   await click('设置')

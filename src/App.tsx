@@ -536,6 +536,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             key={managedBank.id + '-' + manageTab}
             bank={managedBank}
             initialTab={manageTab}
+            keyReady={ready}
+            onOpenSettings={() => navigate('设置')}
             onBack={() => navigate('题库')}
             onPractice={(nextScope, startIndex = managedBank.index, clearWrongResults = false) => {
               let targetBank = managedBank

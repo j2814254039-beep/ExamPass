@@ -1,5 +1,5 @@
 import { checkBatch, instruction, type Job, type Mode } from './batch.ts'
-import { citations, gradeResult } from './quiz.ts'
+import { citations, gradeResult, sectionOf, types } from './quiz.ts'
 import type { Data, DialogMessage, Page, Question } from './quiz.ts'
 
 type Host = {
@@ -166,6 +166,26 @@ export async function grade(q: Question, pages: Page[], values: string[]) {
     true,
   )
   return gradeResult(q, parse(raw))
+}
+export async function organizeSections(questions: Question[], pages: Page[], bankName: string) {
+  if (questions.length < 2) return questions.map((q) => sectionOf(q, pages))
+  const items = questions.map((q, i) => ({
+    i,
+    type: types[q.type],
+    section: sectionOf(q, pages),
+    stem: q.stem.replace(/\s+/g, ' ').slice(0, 140),
+  }))
+  const prompt =
+    '你是教材与题库编辑。请根据整套题目的学科背景、初拟章节和题干内容，为每道题分配统一、清晰、简洁的章节或核心知识点名称（如“第1章 线性表”“栈与队列”“图论与最短路径”）。合并含义重复或命名风格不统一的章节，通常归为 2～10 个结构清晰的章节，不要把所有题混在一个泛泛的名称里。只返回合法 JSON：{"sections":["第0题章节","第1题章节",...]}，数组长度必须与输入题目数量完全一致，每项为非空字符串。'
+  const raw = await request(prompt, [user(JSON.stringify({ 题库名称: bankName, 题目列表: items }))], true)
+  const parsed = parse(raw) as { sections?: unknown }
+  if (
+    !Array.isArray(parsed?.sections) ||
+    parsed.sections.length !== questions.length ||
+    parsed.sections.some((s) => typeof s !== 'string' || !s.trim())
+  )
+    throw Error('章节归类结果不完整，已保留原始章节。')
+  return (parsed.sections as string[]).map((s) => s.trim().slice(0, 48))
 }
 export const generate = (pages: Page[], allowNew: boolean, count: number, notes: string) =>
   processJob(

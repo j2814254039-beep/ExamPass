@@ -7,12 +7,16 @@ import {
   FileText,
   FolderTree,
   Layers,
+  LoaderCircle,
   NotebookPen,
   Pencil,
   Play,
   RotateCcw,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
+import { organizeSections } from './ai.ts'
+import { message } from './Panels.tsx'
 import { sectionOf, types, type Bank, type Entry, type Question } from './quiz.ts'
 
 export type ManageTab = 'chapters' | 'wrong' | 'types'
@@ -40,6 +44,8 @@ function removeQuestionFromBank(bank: Bank, targetIdx: number): Partial<Bank> {
 export function BankManageView({
   bank,
   initialTab = 'chapters',
+  keyReady,
+  onOpenSettings,
   onBack,
   onPractice,
   onViewSource,
@@ -49,6 +55,8 @@ export function BankManageView({
 }: {
   bank: Bank
   initialTab?: ManageTab
+  keyReady: boolean
+  onOpenSettings: () => void
   onBack: () => void
   onPractice: (scope?: PracticeScope, startIndex?: number, clearResult?: boolean) => void
   onViewSource: (index: number) => void
@@ -65,6 +73,32 @@ export function BankManageView({
   const [bankNameDraft, setBankNameDraft] = useState(bank.name)
   const [renamingSection, setRenamingSection] = useState<string | null>(null)
   const [sectionDraft, setSectionDraft] = useState('')
+  const [organizing, setOrganizing] = useState(false)
+  const [orgMsg, setOrgMsg] = useState('')
+  const [orgErr, setOrgErr] = useState('')
+
+  async function runOrganize() {
+    if (organizing || bank.questions.length < 2) return
+    if (!keyReady) {
+      setOrgErr('请先在设置中配置 DeepSeek API Key 后再使用 AI 整理章节。')
+      return
+    }
+    setOrganizing(true)
+    setOrgErr('')
+    setOrgMsg('')
+    try {
+      const nextSections = await organizeSections(bank.questions, bank.pages, bank.name)
+      onUpdateBank((b) => ({
+        questions: b.questions.map((q, i) => ({ ...q, section: nextSections[i] || q.section })),
+      }))
+      setSectionFilter('all')
+      setOrgMsg(`已由 AI 重新归纳为 ${new Set(nextSections).size} 个章节/知识点。`)
+    } catch (e) {
+      setOrgErr(message(e))
+    } finally {
+      setOrganizing(false)
+    }
+  }
 
   const items = bank.questions.map((q, i) => ({
     q,
@@ -208,6 +242,12 @@ export function BankManageView({
           </div>
         </div>
         <div className="row manage-head-actions">
+          {bank.questions.length >= 2 && (
+            <button className="outline" disabled={organizing} onClick={runOrganize}>
+              {organizing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+              {organizing ? 'AI 归类中…' : 'AI 整理章节'}
+            </button>
+          )}
           <button className="outline" onClick={onReset}>
             <RotateCcw size={16} />
             重置进度
@@ -224,6 +264,22 @@ export function BankManageView({
           </button>
         </div>
       </div>
+
+      {orgMsg && (
+        <p className="info-banner" role="status">
+          {orgMsg}
+        </p>
+      )}
+      {orgErr && (
+        <div className="between" role="alert">
+          <span>{orgErr}</span>
+          {!keyReady && (
+            <button className="link" onClick={onOpenSettings}>
+              去设置密钥
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="stat-grid">
         <div className="card stat">

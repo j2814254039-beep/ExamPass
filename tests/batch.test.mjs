@@ -73,3 +73,18 @@ test('module context is passed without extensions and questions inherit section 
   const out = checkBatch(batch({ ...derived('P2', '队列特性'), section: undefined }), job, 'extend', 5)
   assert.equal(out.questions[0].section, '数据结构 · 第二章_队列')
 })
+test('split chunks inherit previous heading, tail overlap, and global outline', () => {
+  const longDoc = Array.from({ length: 15 }, (_, i) => ({
+    file: '操作系统.pdf',
+    id: 'P' + (i + 1),
+    label: `第 ${i + 1} 页`,
+    text: (i === 0 ? '第一章 进程管理\n' : '') + `题 ${i + 1}\nAnswer: A\n重点概念_${i + 1}`,
+  }))
+  const parts = prepare(longDoc, { ...plan, strategy: 'separate', split: true })
+  assert.equal(parts.length, 2)
+  const secondPrompt = instruction(parts[1], 'original', 5, '').input
+  assert.ok(secondPrompt.includes('【全局目录'))
+  assert.ok(secondPrompt.includes('【前文所属章节】第一章 进程管理'))
+  assert.ok(secondPrompt.includes('【前文末尾衔接'))
+  assert.ok(secondPrompt.includes('重点概念_13'))
+})

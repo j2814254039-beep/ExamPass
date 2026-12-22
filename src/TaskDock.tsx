@@ -31,10 +31,11 @@ export function TaskDock({
   const [expanded, setExpanded] = useState(true)
   if (!tasks.length) return null
 
-  const runningCount = tasks.filter((t) => t.status === 'running').length
+  const runningCount = tasks.filter((t) => t.status === 'running' || t.status === 'organizing').length
   const primary = tasks[0]
   const primaryDone = primary.states.filter((s) => s.status === 'done').length
   const primaryActive = primary.states.filter((s) => s.status === 'running').length
+  const primaryWorking = primary.status === 'running' || primary.status === 'organizing'
 
   return (
     <aside className="task-dock" aria-label="后台出题任务状态">
@@ -49,17 +50,19 @@ export function TaskDock({
           )}
           <div className="dock-title">
             <strong>
-              {runningCount > 0
-                ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
-                : primary.status === 'done'
-                  ? `已完成 · ${primary.questionCount} 道题`
-                  : primary.status === 'partial'
-                    ? `部分完成 · ${primary.questionCount} 道题`
-                    : '后台任务未完成'}
+              {primary.status === 'organizing'
+                ? '正在全局整理章节与知识点…'
+                : runningCount > 0
+                  ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
+                  : primary.status === 'done'
+                    ? `已完成 · ${primary.questionCount} 道题`
+                    : primary.status === 'partial'
+                      ? `部分完成 · ${primary.questionCount} 道题`
+                      : '后台任务未完成'}
             </strong>
             <small>
-              {runningCount > 0
-                ? `${primary.name}${primaryActive > 1 ? ` · ${primaryActive} 路并发` : ''}`
+              {primaryWorking
+                ? `${primary.name}${primary.status === 'running' && primaryActive > 1 ? ` · ${primaryActive} 路并发` : ''}`
                 : primary.name}
             </small>
           </div>
@@ -79,23 +82,26 @@ export function TaskDock({
             const done = task.states.filter((s) => s.status === 'done').length
             const active = task.states.filter((s) => s.status === 'running').length
             const failed = task.states.filter((s) => s.status === 'error').length
-            const canSave = task.status !== 'running' && task.questionCount > 0
+            const working = task.status === 'running' || task.status === 'organizing'
+            const canSave = !working && task.questionCount > 0
             return (
               <div key={task.id} className="dock-task stack">
                 <div className="between">
                   <div className="dock-task-name">
                     <strong>{task.name}</strong>
                     <small>
-                      {task.status === 'running'
-                        ? `已完成 ${done}/${task.jobs.length}${active ? ` · ${active} 个并行请求中` : ''}`
-                        : task.status === 'done'
-                          ? `全部完成 · 共 ${task.questionCount} 题`
-                          : task.status === 'partial'
-                            ? `完成 ${done}/${task.jobs.length} · 已得 ${task.questionCount} 题`
-                            : task.error || '任务未完成'}
+                      {task.status === 'organizing'
+                        ? `题目已提取（${task.questionCount} 题），正在统一归类章节…`
+                        : task.status === 'running'
+                          ? `已完成 ${done}/${task.jobs.length}${active ? ` · ${active} 个并行请求中` : ''}`
+                          : task.status === 'done'
+                            ? `全部完成 · 共 ${task.questionCount} 题${task.sections ? '（已自动归纳章节）' : ''}`
+                            : task.status === 'partial'
+                              ? `完成 ${done}/${task.jobs.length} · 已得 ${task.questionCount} 题`
+                              : task.error || '任务未完成'}
                     </small>
                   </div>
-                  {task.status !== 'running' && (
+                  {!working && (
                     <button
                       type="button"
                       className="icon"
@@ -139,7 +145,7 @@ export function TaskDock({
                   </details>
                 )}
 
-                {task.error && task.status !== 'running' && <p role="alert">{task.error}</p>}
+                {task.error && !working && <p role="alert">{task.error}</p>}
 
                 <div className="row dock-actions">
                   {task.status === 'running' && (
@@ -148,7 +154,7 @@ export function TaskDock({
                       停止剩余
                     </button>
                   )}
-                  {task.status !== 'running' && (failed > 0 || done < task.jobs.length) && (
+                  {!working && (failed > 0 || done < task.jobs.length) && (
                     <button type="button" className="outline" onClick={() => onRetry(task.id)}>
                       <RotateCcw size={15} />
                       重试未完成

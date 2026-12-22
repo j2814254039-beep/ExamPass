@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createTaskManager, runConcurrent } from '../src/tasks.ts'
+import { buildBankFromTask, createTaskManager, runConcurrent } from '../src/tasks.ts'
 import { example } from '../src/example.ts'
 
 test('runConcurrent executes tasks in parallel up to concurrency limit', async () => {
@@ -49,6 +49,7 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
   let inFlight = 0
   let maxInFlight = 0
   let latest = []
+  let organizedCount = 0
   const manager = createTaskManager(
     (tasks) => {
       latest = tasks
@@ -69,6 +70,10 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
       }
     },
     2,
+    async (qs) => {
+      organizedCount++
+      return qs.map((_, idx) => (idx === 0 ? '统一章节一 · 栈' : '统一章节二 · 队列'))
+    },
   )
 
   const id = manager.enqueue({ name: '并发测试', file: '2 份资料', plan, jobs })
@@ -78,7 +83,13 @@ test('createTaskManager runs jobs concurrently, supports partial failure retry a
   assert.equal(latest[0].questionCount, 1)
 
   manager.retry(id)
-  await new Promise((r) => setTimeout(r, 60))
+  await new Promise((r) => setTimeout(r, 80))
   assert.equal(latest[0].status, 'done')
   assert.equal(latest[0].questionCount, 2)
+  assert.equal(organizedCount, 1)
+  const { bank } = buildBankFromTask(latest[0])
+  assert.deepEqual(
+    bank.questions.map((q) => q.section),
+    ['统一章节一 · 栈', '统一章节二 · 队列'],
+  )
 })
