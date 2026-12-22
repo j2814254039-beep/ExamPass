@@ -3311,3 +3311,151 @@ dialog,
     border-top: 1.5px solid var(--border-color);
   }
 }
+
+/* ==========================================================================
+   High-Res Multi-Expression Chibi Emote Stickers (orzzz.ltd inspired)
+   ========================================================================== */
+.home-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.hero-copy {
+  flex: 1;
+  min-width: 0;
+}
+.hero-companion {
+  flex: none;
+  width: 132px;
+  pointer-events: none;
+  user-select: none;
+  transition: transform 0.22s ease-out;
+  filter: drop-shadow(0 6px 14px #10204030);
+}
+.home-hero:focus-within .hero-companion,
+.home-hero:hover .hero-companion {
+  transform: translateY(-3px);
+}
+.hero-companion img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.nav-companion {
+  position: relative;
+  overflow: visible;
+}
+.nav-sticker {
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px) scale(0.88);
+  transition:
+    opacity 0.16s ease,
+    visibility 0.16s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nav-companion[aria-current='page'] .nav-sticker,
+.nav-companion:focus-visible .nav-sticker {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+@media (hover: hover) {
+  .nav-companion:hover .nav-sticker {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+  }
+}
+.always-sticker-btn {
+  position: relative;
+  overflow: visible;
+  margin-top: 16px;
+}
+.always-sticker {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% - 10px);
+  width: 48px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 100%;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: drop-shadow(0 3px 6px #10204024);
+}
+@media (hover: hover) {
+  .always-sticker-btn:hover .always-sticker,
+  .always-sticker-btn:focus-visible .always-sticker {
+    transform: translateY(-2px) rotate(-4deg);
+  }
+}
+.sticker-btn {
+  position: relative;
+  overflow: visible;
+}
+.btn-sticker {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 6px);
+  width: 48px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 5px);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.16s ease,
+    visibility 0.16s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: drop-shadow(0 3px 6px #10204024);
+  z-index: 6;
+}
+.sticker-btn:focus-visible:not(:disabled) .btn-sticker {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+@media (hover: hover) {
+  .sticker-btn:hover:not(:disabled) .btn-sticker {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+}
+.feedback-head {
+  align-items: center;
+}
+.feedback-sticker {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex: none;
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  .nav-sticker,
+  .always-sticker,
+  .btn-sticker {
+    display: none;
+  }
+  .always-sticker-btn {
+    margin-top: 0;
+  }
+  .hero-companion {
+    width: 88px;
+  }
+}
+@media (max-width: 520px) {
+  .hero-companion {
+    display: none;
+  }
+}

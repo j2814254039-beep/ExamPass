@@ -7,6 +7,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { sectionOf, sortSections, type Bank } from './quiz.ts'
+import { STICKERS } from './stickers.ts'
 
 export function HomeView({
   banks,
@@ -68,7 +69,8 @@ export function HomeView({
             {activeDone} 题{activeWrong ? `，待巩固错题 ${activeWrong} 道` : ''}。所有学习记录均保存在本机。
           </p>
           <div className="row hero-actions">
-            <button className="solid hero-light" onClick={() => onOpenSetup(activeBank)}>
+            <button className="solid hero-light sticker-btn" onClick={() => onOpenSetup(activeBank)}>
+              <img className="btn-sticker" src={STICKERS.study} alt="" aria-hidden="true" />
               <Play size={17} />
               配置并开始刷题
             </button>
@@ -76,11 +78,15 @@ export function HomeView({
               <BookOpen size={17} />
               继续当前题目
             </button>
-            <button className="outline hero-ghost" onClick={onOpenImport}>
+            <button className="outline hero-ghost sticker-btn" onClick={onOpenImport}>
+              <img className="btn-sticker" src={STICKERS.books} alt="" aria-hidden="true" />
               <Plus size={17} />
               导入新资料
             </button>
           </div>
+        </div>
+        <div className="hero-companion" aria-hidden="true">
+          <img src={STICKERS.badge} alt="" />
         </div>
       </section>
 

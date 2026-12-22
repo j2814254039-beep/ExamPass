@@ -31,6 +31,7 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
+import { STICKERS, type StickerId } from './stickers.ts'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
@@ -46,14 +47,14 @@ import { types, correctAnswer, sectionOf, sortSections, citations, originSummary
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
-const tabs = [
-  ['首页', Home],
-  ['练习', BookOpen],
-  ['题库', Layers],
-  ['资料库', FolderOpen],
-  ['收藏', Bookmark],
+const tabs: readonly [string, typeof BookOpen, StickerId][] = [
+  ['首页', Home, 'wave'],
+  ['练习', BookOpen, 'study'],
+  ['题库', Layers, 'books'],
+  ['资料库', FolderOpen, 'think'],
+  ['收藏', Bookmark, 'cheer'],
 ] as const
-type Tab = (typeof tabs)[number][0]
+type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
 type PageView = Tab | '导入资料' | '设置' | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
@@ -512,19 +513,22 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </span>
         </button>
         <nav className="rail-nav">
-          {tabs.map(([label, Icon]) => (
+          {tabs.map(([label, Icon, sticker]) => (
             <button
               key={label}
+              className="nav-companion"
               aria-current={topTab === label ? 'page' : undefined}
-              onClick={() => navigate(label)}
+              onClick={() => navigate(label as Tab)}
             >
               <Icon />
               <span>{label}</span>
+              <img className="nav-sticker" src={STICKERS[sticker]} alt="" aria-hidden="true" />
             </button>
           ))}
         </nav>
         <div className="rail-foot">
-          <button className="solid rail-import" onClick={() => navigate('导入资料')}>
+          <button className="solid rail-import always-sticker-btn" onClick={() => navigate('导入资料')}>
+            <img className="always-sticker" src={STICKERS.badge} alt="" aria-hidden="true" />
             <Plus size={19} />
             导入资料
           </button>
@@ -1038,7 +1042,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       >
                         <Bookmark fill={entry.saved ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="ask" onClick={jumpToTutor}>
+                      <button className="ask sticker-btn" onClick={jumpToTutor}>
+                        <img className="btn-sticker" src={STICKERS.think} alt="" aria-hidden="true" />
                         <Sparkles size={18} />问 AI
                       </button>
                     </div>
@@ -1133,10 +1138,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   {showExplanation && (
                     <div className="feedback" aria-live="polite">
                       {result && (
-                        <h3 className={result.correct ? 'good' : 'bad'}>
-                          {result.correct ? <CheckCircle2 /> : <XCircle />}
-                          {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
-                        </h3>
+                        <div className="between feedback-head">
+                          <h3 className={result.correct ? 'good' : 'bad'}>
+                            {result.correct ? <CheckCircle2 /> : <XCircle />}
+                            {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
+                          </h3>
+                          <img
+                            className="feedback-sticker"
+                            src={result.correct ? STICKERS.cheer : STICKERS.sweat}
+                            alt=""
+                            aria-hidden="true"
+                          />
+                        </div>
                       )}
                       {result?.feedback && <p>{result.feedback}</p>}
                       <p>
@@ -1215,7 +1228,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </button>
                       )}
                       {!answered && !selfCheck ? (
-                        <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
+                        <button
+                          className="solid submit sticker-btn"
+                          disabled={!canSubmit || busy}
+                          onClick={() => submit()}
+                        >
+                          <img className="btn-sticker" src={STICKERS.study} alt="" aria-hidden="true" />
                           {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
                         </button>
                       ) : !answered ? (
