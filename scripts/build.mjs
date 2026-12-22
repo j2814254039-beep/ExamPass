@@ -1,0 +1,28 @@
+import {build} from 'esbuild'
+import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+
+const text=path=>readFileSync(path,'utf8')
+const rules=text('docs/deepseek.md').split('```text\n')[1].split('```')[0]
+const result=await build({
+  entryPoints:['src/App.tsx'],format:'iife',write:false,minify:true,bundle:true,charset:'utf8',
+  target:'chrome110',legalComments:'inline',define:{__EXTRACTION_RULES__:JSON.stringify(rules),'import.meta.url':'"file:///index.html"'},
+  plugins:[{name:'offline-maps',setup(ctx){
+    ctx.onResolve({filter:/^local:cmaps$/},()=>({path:'cmaps',namespace:'local'}))
+    ctx.onLoad({filter:/.*/,namespace:'local'},()=>{
+      const dir='node_modules/pdfjs-dist/cmaps/'
+      const entries=readdirSync(dir).filter(f=>f.endsWith('.bcmap')).map(f=>[f.slice(0,-6),readFileSync(dir+f,'base64')])
+      return {contents:JSON.stringify(Object.fromEntries(entries)),loader:'json'}
+    })
+  }}]
+})
+const js=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
+const hash=createHash('sha256').update(js).digest('base64')
+const style=text('src/style.css')
+const licenses=['react/LICENSE','react-dom/LICENSE','scheduler/LICENSE','lucide-react/LICENSE','fflate/LICENSE','pdfjs-dist/LICENSE','pdfjs-dist/cmaps/LICENSE'].map(file=>file+'\n'+text('node_modules/'+file)).join('\n\n')
+mkdirSync('dist',{recursive:true})
+for(const native of [false,true]){
+  const csp=`default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src ${native?"'none'":'https://api.deepseek.com'}; base-uri 'none'; form-action 'none'`
+  const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ExamPass · 期末复习</title><link rel="icon" href="data:,"><style>${style}</style></head><body><div id="root"></div><script>${js}</script></body></html>\n<!--${licenses.replaceAll('--','- -')}-->`
+  writeFileSync(native?'dist/index.html':'dist/ExamPass.html',html)
+}
