@@ -1,5 +1,5 @@
 import { StudyContext } from './Annotations.tsx'
-import { fragments } from './annotations.ts'
+import { fragments, isHexColor, isPresetColor, swatches, type PresetColor } from './annotations.ts'
 import { useContext, type CSSProperties } from 'react'
 import { Type } from 'lucide-react'
 import type { ThemeId } from './quiz.ts'
@@ -13,14 +13,28 @@ function colors(theme: ThemeId, prefs?: ReadingPrefs) {
   return { ...defaultColors, ...prefs?.colors?.[theme] }
 }
 
+export function highlightColors(theme: ThemeId, prefs?: ReadingPrefs): Record<PresetColor, string> {
+  const defaults: Record<ThemeId, Record<PresetColor, string>> = {
+    anime: { gold: '#ffe699', mint: '#b5f0df', rose: '#ffc7dc' },
+    sakura: { gold: '#ffe7b3', mint: '#c8f2dc', rose: '#ffbfd8' },
+    night: { gold: '#6b5317', mint: '#195447', rose: '#6e2845' },
+    manga: { gold: '#ffd84d', mint: '#9be7c4', rose: '#ffaac5' },
+  }
+  return { ...defaults[theme], ...prefs?.highlights?.[theme] }
+}
+
 export function readingStyle(theme: ThemeId, prefs?: ReadingPrefs) {
   const palette = colors(theme, prefs)
+  const hl = highlightColors(theme, prefs)
   return {
     '--read-size': (prefs?.size ?? 100) + '%',
     '--read-strength': (prefs?.strength ?? 95) + '%',
     '--key-concept': palette.concept,
     '--key-focus': palette.focus,
     '--key-trap': palette.trap,
+    '--hl-gold': hl.gold,
+    '--hl-mint': hl.mint,
+    '--hl-rose': hl.rose,
   } as CSSProperties
 }
 
@@ -30,19 +44,24 @@ export function StudyText({ text, field, keywords }: { text: string; field: stri
   return (
     <span className="study-text" data-study-owner={owner} data-study-field={field}>
       {parts
-        ? parts.map((p) =>
-            p.kind ? (
-              <mark key={p.start} data-kind={p.kind} data-highlight={p.color}>
+        ? parts.map((p) => {
+            const hlAttr = p.color ? (isPresetColor(p.color) ? p.color : 'custom') : undefined
+            const hlStyle =
+              p.color && !isPresetColor(p.color) && isHexColor(p.color)
+                ? ({ '--highlight': p.color } as CSSProperties)
+                : undefined
+            return p.kind ? (
+              <mark key={p.start} data-kind={p.kind} data-highlight={hlAttr} style={hlStyle}>
                 {p.text}
               </mark>
             ) : p.color ? (
-              <span data-highlight={p.color} key={p.start}>
+              <span data-highlight={hlAttr} style={hlStyle} key={p.start}>
                 {p.text}
               </span>
             ) : (
               p.text
-            ),
-          )
+            )
+          })
         : text}
     </span>
   )
@@ -64,22 +83,28 @@ export function ReadingSettings({
   save: (prefs: ReadingPrefs) => void
 }) {
   const palette = colors(theme, prefs)
+  const hl = highlightColors(theme, prefs)
   return (
     <section className="card stack reading-settings">
       <div className="between">
         <h3>
           <Type />
-          阅读与关键词
+          阅读与标注配色
         </h3>
         <button
           type="button"
           className="link"
-          onClick={() => save({ colors: { ...prefs.colors, [theme]: {} } })}
+          onClick={() =>
+            save({
+              colors: { ...prefs.colors, [theme]: {} },
+              highlights: { ...prefs.highlights, [theme]: {} },
+            })
+          }
         >
           重置阅读设置
         </button>
       </div>
-      <small>调整题目、解析和资料正文。三种关键词颜色按主题单独保存。</small>
+      <small>调整题目、解析和资料正文。关键词与划词标注颜色均按当前主题单独保存。</small>
       <div className="read-sliders">
         {(['size', 'strength'] as const).map((key) => {
           const label = key === 'size' ? '正文字号' : '文字深浅'
@@ -103,23 +128,50 @@ export function ReadingSettings({
           )
         })}
       </div>
-      <div className="read-palette">
-        {(Object.keys(categories) as Kind[]).map((kind) => (
-          <label key={kind}>
-            <input
-              type="color"
-              aria-label={categories[kind] + '颜色'}
-              value={palette[kind]}
-              onChange={(e) =>
-                save({
-                  ...prefs,
-                  colors: { ...prefs.colors, [theme]: { ...prefs.colors?.[theme], [kind]: e.target.value } },
-                })
-              }
-            />
-            {categories[kind]}
-          </label>
-        ))}
+      <div className="read-palette-group">
+        <small>AI 关键词颜色</small>
+        <div className="read-palette">
+          {(Object.keys(categories) as Kind[]).map((kind) => (
+            <label key={kind}>
+              <input
+                type="color"
+                aria-label={categories[kind] + '颜色'}
+                value={palette[kind]}
+                onChange={(e) =>
+                  save({
+                    ...prefs,
+                    colors: { ...prefs.colors, [theme]: { ...prefs.colors?.[theme], [kind]: e.target.value } },
+                  })
+                }
+              />
+              {categories[kind]}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="read-palette-group">
+        <small>划词标注默认色</small>
+        <div className="read-palette">
+          {(Object.keys(swatches) as PresetColor[]).map((c) => (
+            <label key={c}>
+              <input
+                type="color"
+                aria-label={`标注${swatches[c]}颜色`}
+                value={hl[c]}
+                onChange={(e) =>
+                  save({
+                    ...prefs,
+                    highlights: {
+                      ...prefs.highlights,
+                      [theme]: { ...prefs.highlights?.[theme], [c]: e.target.value },
+                    },
+                  })
+                }
+              />
+              {swatches[c]}
+            </label>
+          ))}
+        </div>
       </div>
       <p className="read-sample">
         <StudyText field="preview" text="栈遵循后进先出，别和队列的先进先出混淆。" keywords={sample} />

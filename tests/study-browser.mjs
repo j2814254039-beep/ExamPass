@@ -147,8 +147,9 @@ try {
       selection.addRange(r)
       return r.toString()
     },[from,to])
-    await click('标注选中文字')
-    assert.equal(await page.locator('.note-editor .excerpt').innerText(),quote)
+  await click('标注选中文字')
+  await page.locator('.note-editor.floating').waitFor()
+  assert.equal(await page.locator('.note-editor .excerpt').innerText(),quote)
     return quote
   }
   const stem=page.locator('.stem .study-text')
@@ -186,8 +187,9 @@ try {
   await page.getByRole('tab',{name:/原始文件/}).click()
   const raw=page.locator('[data-study-field="page"]').first()
   await selectText(raw)
+  await page.getByLabel('自定义标注颜色').fill('#66ccff')
   await click('保存标注')
-  await raw.locator('[data-highlight=gold]').waitFor()
+  await raw.locator('[data-highlight=custom]').waitFor()
   await page.getByLabel('存入资料文件',{exact:true}).setInputFiles({name:'独立资料.txt',mimeType:'text/plain',buffer:Buffer.from('本页只有测试材料。')})
   await page.getByText('独立资料.txt').first().waitFor()
   await raw.getByText('本页只有测试材料。').or(page.getByText('本页只有测试材料。')).first().waitFor()

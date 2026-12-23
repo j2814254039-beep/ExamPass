@@ -1,4 +1,5 @@
 import type { ThemeId } from './quiz.ts'
+import type { PresetColor } from './annotations.ts'
 
 export const categories = { concept: '概念', focus: '重点', trap: '易错' }
 export type Kind = keyof typeof categories
@@ -7,6 +8,7 @@ export type ReadingPrefs = {
   size?: number
   strength?: number
   colors?: Partial<Record<ThemeId, Partial<Record<Kind, string>>>>
+  highlights?: Partial<Record<ThemeId, Partial<Record<PresetColor, string>>>>
 }
 
 export const keywordRule =

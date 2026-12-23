@@ -1,7 +1,11 @@
 import type { Keyword } from './reading.ts'
 import { keywordRanges } from './reading.ts'
 export const swatches = { gold: '暖黄', mint: '薄荷', rose: '粉红' }
-export type Color = keyof typeof swatches
+export type PresetColor = keyof typeof swatches
+export type Color = PresetColor | (string & {})
+export const isPresetColor = (c?: string): c is PresetColor => Boolean(c && c in swatches)
+export const isHexColor = (c?: string): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)
+export const colorLabel = (c: Color) => (isPresetColor(c) ? swatches[c] : '自定义 ' + c)
 export type Anchor = { field: string; start: number; quote: string }
 type Revision = { text: string; color: Color; at: number }
 export type Annotation = Revision & { id: string; anchor?: Anchor; created: number; history: Revision[] }

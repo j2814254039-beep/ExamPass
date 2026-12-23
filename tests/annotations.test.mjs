@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fragments, saveAnnotation } from '../src/annotations.ts'
+import { colorLabel, fragments, isHexColor, isPresetColor, saveAnnotation } from '../src/annotations.ts'
 
 test('saveAnnotation creates records with timestamps and appends revision history on edit', () => {
   const anchor = { field: 'stem', start: 2, quote: '后进先出' }
@@ -44,6 +44,16 @@ test('fragments splits overlapping AI keywords and user highlights, re-anchors s
   const shifted = '补充说明：栈是一种后进先出的线性表。'
   const reanchored = fragments(shifted, 'summary', items)
   assert.ok(reanchored?.some((p) => p.text === '后进先出' && p.color === 'gold'))
+
+  // Custom hex color support
+  assert.equal(isPresetColor('mint'), true)
+  assert.equal(isPresetColor('#7dd3fc'), false)
+  assert.equal(isHexColor('#7dd3fc'), true)
+  assert.equal(colorLabel('mint'), '薄荷')
+  assert.equal(colorLabel('#7dd3fc'), '自定义 #7dd3fc')
+  const customItems = saveAnnotation([], '自选色', '#7dd3fc', { field: 'summary', start: 4, quote: '后进先出' })
+  const customParts = fragments(baseText, 'summary', customItems)
+  assert.ok(customParts?.some((p) => p.text === '后进先出' && p.color === '#7dd3fc'))
 
   // Ambiguous repeated quote does not mis-highlight
   const ambiguous = '后进先出和后进先出重复出现'
