@@ -29,6 +29,7 @@ const result = await build({
   target: 'chrome110',
   legalComments: 'inline',
   define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(text('package.json')).version),
     __APP_ICONS__: JSON.stringify(icons),
     __API_GUIDE__: JSON.stringify(guide),
     __EXTRACTION_RULES__: JSON.stringify(rules),

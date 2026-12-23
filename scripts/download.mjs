@@ -57,5 +57,7 @@ summary{cursor:pointer;color:#005993;font-weight:650}code{display:block;overflow
 <footer>题库和进度保存在当前设备。离线练习无需账号。需要 AI 出题、追问或判题时，请在设置里按指引配置自己的 API 密钥，费用由服务商收取。</footer>
 </main></body></html>`
 assets['index.html'] = strToU8(html)
+// Publish this last, after both versioned installers are available.
+assets['version.json'] = strToU8(JSON.stringify({ version }) + '\n')
 for (const [name, bytes] of Object.entries(assets)) writeFileSync(directory + '/' + name, bytes)
 writeFileSync('release/ExamPass-' + version + '-download-page.zip', zipSync(assets, { level: 0 }))
