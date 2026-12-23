@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MessageCircle, Plus, Send, Settings as Gear, Sparkles, Trash2, UserRound } from 'lucide-react'
 import {
   chatWithAssistant,
@@ -14,7 +14,7 @@ import {
   type MemoryItem,
 } from './assistant.ts'
 import { KeyForm, message, type KeyProps } from './Panels.tsx'
-import type { Data, DialogMessage } from './quiz.ts'
+import { DEFAULT_AI_CONFIG, type Data, type DialogMessage } from './quiz.ts'
 
 const STARTERS = [
   '介绍一下 ExamPass 有哪些核心功能？',
@@ -23,19 +23,43 @@ const STARTERS = [
   '帮我制定一份期末刷题与错题复盘计划',
 ]
 
+// Keep requests alive across page changes, without saving transient state in backups.
+export function useAssistantRequests(assistant?: AssistantState) {
+  const latest = useRef(assistant)
+  useLayoutEffect(() => { latest.current = assistant }, [assistant])
+  const [pending, setPending] = useState<Record<string, 'busy' | { error: string }>>({})
+  function finish(id: string, error?: string) {
+    setPending((previous) => {
+      const next = { ...previous }
+      if (error) next[id] = { error }
+      else delete next[id]
+      return next
+    })
+  }
+  return {
+    latest,
+    pending,
+    start: (id: string) => setPending((previous) => ({ ...previous, [id]: 'busy' })),
+    finish,
+  }
+}
+
 export function AssistantView({
   data,
   keys,
+  requests,
   updateAssistant,
   onOpenSettings,
 }: {
   data: Data
   keys: KeyProps
-  updateAssistant: (patch: Partial<AssistantState>) => void
+  requests: ReturnType<typeof useAssistantRequests>
+  updateAssistant: (patch: Partial<AssistantState> | ((current: AssistantState) => Partial<AssistantState> | null)) => void
   onOpenSettings: () => void
 }) {
   const st: AssistantState = data.assistant || {}
-  const sessions: ChatSession[] = st.sessions?.length ? st.sessions : [createSession('默认对话')]
+  const [initialSession] = useState(() => createSession('默认对话'))
+  const sessions: ChatSession[] = st.sessions?.length ? st.sessions : [initialSession]
   const activeId = sessions.some((s) => s.id === st.activeSessionId) ? st.activeSessionId! : sessions[0].id
   const active = sessions.find((s) => s.id === activeId) || sessions[0]
 
@@ -43,7 +67,7 @@ export function AssistantView({
     ? (st.profiles || []).find((p) => p.id === st.assistantProfileId)
     : undefined
   const activeSlot = customProfile?.id || st.activeProfileId || 'default'
-  const override: RequestOverride | undefined = customProfile
+  const override: RequestOverride = customProfile
     ? {
         slot: customProfile.id,
         config: {
@@ -55,13 +79,16 @@ export function AssistantView({
           rate: customProfile.rate,
         },
       }
-    : undefined
+    : { slot: activeSlot, config: data.ai || DEFAULT_AI_CONFIG }
 
   const [slotReady, setSlotReady] = useState(!customProfile && keys.ready)
-  const [input, setInput] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const input = drafts[active.id] || ''
+  const setInput = (text: string) => setDrafts((all) => ({ ...all, [active.id]: text }))
+  const request = requests.pending[active.id]
+  const busy = request === 'busy'
+  const error = !busy && request?.error
   const [reflecting, setReflecting] = useState(false)
-  const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -74,7 +101,7 @@ export function AssistantView({
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
-  }, [active.messages.length, busy])
+  }, [active.id, active.messages.length, busy])
 
   function saveSessions(next: ChatSession[], nextActiveId = active.id) {
     updateAssistant({ sessions: next, activeSessionId: nextActiveId })
@@ -83,11 +110,16 @@ export function AssistantView({
   function newSession() {
     const s = createSession(`会话 ${sessions.length + 1}`)
     saveSessions([s, ...sessions], s.id)
-    setError('')
     setStatus('')
   }
 
   function deleteSession(id: string) {
+    setDrafts((all) => {
+      const next = { ...all }
+      delete next[id]
+      return next
+    })
+    requests.finish(id)
     const rest = sessions.filter((s) => s.id !== id)
     if (!rest.length) {
       const fresh = createSession('默认对话')
@@ -103,7 +135,8 @@ export function AssistantView({
     setStatus('')
     try {
       const { profile, newMemories } = await reflectProfileAndMemory(data, recent, override)
-      const existing = st.memories || []
+      if (!requests.latest.current?.sessions?.some((s) => s.id === active.id)) return
+      const existing = requests.latest.current.memories || []
       const added: MemoryItem[] = []
       for (const content of newMemories) {
         if (existing.some((m) => m.content === content)) continue
@@ -128,9 +161,14 @@ export function AssistantView({
           ...(vector ? { vector } : {}),
         })
       }
-      updateAssistant({
-        userProfile: profile,
-        memories: [...added, ...existing].slice(0, 80),
+      updateAssistant((current) => {
+        if (!current.sessions?.some((s) => s.id === active.id)) return null
+        const kept = current.memories || []
+        const fresh = added.filter((item) => !kept.some((m) => m.content === item.content))
+        return {
+          ...(current.userProfile === st.userProfile ? { userProfile: profile } : {}),
+          memories: [...fresh, ...kept].slice(0, 80),
+        }
       })
       setStatus(added.length ? `已更新用户画像并存入 ${added.length} 条新记忆` : '已更新用户画像')
     } catch {
@@ -143,8 +181,7 @@ export function AssistantView({
   async function send(preset?: string) {
     const q = (preset ?? input).trim()
     if (!q || busy) return
-    setBusy(true)
-    setError('')
+    requests.start(active.id)
     setStatus('')
     const now = Date.now()
     const nextTitle =
@@ -158,10 +195,7 @@ export function AssistantView({
       messages: [...active.messages, userMsg],
       updatedAt: now,
     }
-    const baseSessions = sessions.some((s) => s.id === active.id)
-      ? sessions.map((s) => (s.id === active.id ? optimistic : s))
-      : [optimistic, ...sessions]
-    saveSessions(baseSessions, active.id)
+    saveSessions(sessions.map((s) => (s.id === active.id ? optimistic : s)), active.id)
     if (!preset) setInput('')
 
     try {
@@ -176,18 +210,18 @@ export function AssistantView({
           .join(' | '),
         updatedAt: Date.now(),
       }
-      saveSessions(
-        baseSessions.map((s) => (s.id === active.id ? updatedSession : s)),
-        active.id,
-      )
+      // Only the exact turn we sent can receive the reply. Never reactivate a deleted chat.
+      updateAssistant((current) => {
+        if (!current.sessions?.includes(optimistic)) return null
+        return { sessions: current.sessions.map((s) => (s === optimistic ? updatedSession : s)) }
+      })
+      requests.finish(active.id)
       const userTurns = completedMessages.filter((m) => m.role === 'user').length
-      if (userTurns > 0 && userTurns % 3 === 0) {
+      if (userTurns % 3 === 0 && requests.latest.current?.sessions?.includes(optimistic)) {
         runReflect(completedMessages)
       }
     } catch (e) {
-      setError(message(e))
-    } finally {
-      setBusy(false)
+      requests.finish(active.id, message(e))
     }
   }
 
@@ -250,7 +284,6 @@ export function AssistantView({
                   aria-current={s.id === active.id ? 'true' : undefined}
                   onClick={() => {
                     saveSessions(sessions, s.id)
-                    setError('')
                     setStatus('')
                   }}
                 >

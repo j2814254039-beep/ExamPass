@@ -34,7 +34,7 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
-import { AssistantView } from './AssistantView.tsx'
+import { AssistantView, useAssistantRequests } from './AssistantView.tsx'
 import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
@@ -72,6 +72,7 @@ const icons = __APP_ICONS__
 function App({ data: initial, save }: { data: Data; save?: (value: Data) => Promise<void> }) {
   useStudySelection()
   const [data, setData] = useState(initial)
+  const assistantRequests = useAssistantRequests(data.assistant)
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<PageView>(
@@ -1052,9 +1053,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <AssistantView
             data={data}
             keys={keys}
-            updateAssistant={(patch) =>
-              update({ assistant: { ...(data.assistant || {}), ...patch } })
-            }
+            requests={assistantRequests}
+            updateAssistant={(patch) => setData((d) => {
+              const current = d.assistant || {}
+              const changes = typeof patch === 'function' ? patch(current) : patch
+              return changes ? { ...d, assistant: { ...current, ...changes } } : d
+            })}
             onOpenSettings={() => navigate('设置')}
           />
         )}

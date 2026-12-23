@@ -221,5 +221,50 @@ try {
   await page.locator('.personal-note').waitFor({state:'hidden'})
   assert.equal(await raw.locator('[data-highlight]').count(),0)
   console.log('Highlights, offline notes, revision history and deletion on questions, chapters and files OK')
+  // Resolve concurrent chat requests out of order. The active session must stay selected.
+  await click('助手')
+  if (await page.locator('.assistant-chat #secret').count()) {
+    await page.locator('.assistant-chat #secret').fill('test-only')
+    await click('保存', page.locator('.assistant-chat'))
+  }
+  await page.evaluate(() => {
+    window.answers = {}
+    window.fetch = (_url, { body }) => new Promise((resolve) => {
+      const q = JSON.parse(body).messages.at(-1).content
+      window.answers[q] = () => resolve(Response.json({
+        usage: { prompt_tokens: 5, completion_tokens: 8 },
+        choices: [{ message: { content: '答复' + q } }],
+      }))
+    })
+  })
+  const ask = async (text) => {
+    await page.getByLabel('向站内 AI 助手提问').fill(text)
+    await click('发送')
+    await page.waitForFunction((q) => !!window.answers[q], text)
+  }
+  const answer = (text) => page.evaluate((q) => window.answers[q](), text)
+  await ask('课程甲')
+  await click('新建')
+  await ask('课程乙')
+  await answer('课程乙')
+  await page.getByText('答复课程乙', { exact: true }).waitFor()
+  await answer('课程甲')
+  await page.waitForTimeout(150)
+  assert.equal(await page.locator('.session-item.active span').innerText(), '课程乙')
+  await click('课程甲')
+  await page.getByText('答复课程甲', { exact: true }).waitFor()
+  await ask('会被删除的问题')
+  await click('首页')
+  await click('助手')
+  assert.ok(await page.getByLabel('向站内 AI 助手提问').isDisabled())
+  await click('删除会话 课程甲')
+  await answer('会被删除的问题')
+  await page.waitForTimeout(200)
+  assert.equal(await page.locator('.session-item').count(), 1)
+  const chat = (await state()).assistant
+  assert.equal(chat.sessions.length, 1)
+  assert.equal(chat.sessions[0].messages[1].content, '答复课程乙')
+  assert.equal(chat.activeSessionId, chat.sessions[0].id)
+  console.log('Chat replies remain in the sending session and never restore deleted history')
   assert.deepEqual(errors,[])
 } finally { await browser.close() }
