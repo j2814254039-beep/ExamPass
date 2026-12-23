@@ -31,6 +31,7 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
+import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
@@ -699,9 +700,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 </div>
               </div>
             </div>
-            <button className="outline billing-shortcut" onClick={() => openLedger()}>
-              <Wallet />AI 消费明细 · {money(usage)}
-            </button>
+            <ApiGuide apiUrl={keys.apiUrl}>
+              <button className="outline billing-shortcut" onClick={() => openLedger()}>
+                <Wallet />AI 消费明细 · {money(usage)}
+              </button>
+              <button className="link" onClick={() => document.getElementById('secret')?.focus()}>填写 API Key</button>
+            </ApiGuide>
             <Settings keys={keys} data={data} update={update} />
           </div>
         )}

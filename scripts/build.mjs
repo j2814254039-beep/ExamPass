@@ -5,6 +5,14 @@ import { THEMES } from '../src/quiz.ts'
 
 const text = (path) => readFileSync(path, 'utf8')
 const rules = text('docs/deepseek.md').split('```text\n')[1].split('```')[0]
+const guide = Object.fromEntries(
+  ['desktop', 'mobile'].map((device) => [
+    device,
+    Array.from({ length: 5 }, (_, i) =>
+      'data:image/webp;base64,' + readFileSync(`src/art/guide/${device}-${i + 1}.webp`, 'base64'),
+    ),
+  ]),
+)
 const result = await build({
   entryPoints: ['src/App.tsx'],
   format: 'iife',
@@ -14,7 +22,7 @@ const result = await build({
   charset: 'utf8',
   target: 'chrome110',
   legalComments: 'inline',
-  define: { __EXTRACTION_RULES__: JSON.stringify(rules), 'import.meta.url': '"file:///index.html"' },
+  define: { __API_GUIDE__: JSON.stringify(guide), __EXTRACTION_RULES__: JSON.stringify(rules), 'import.meta.url': '"file:///index.html"' },
   plugins: [
     {
       name: 'offline-maps',

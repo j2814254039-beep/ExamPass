@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet } from 'lucide-react'
+import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { RateSettings, RequestCost } from './UsageView.tsx'
 import { accountOf } from './usage.ts'
 import { citations, DEFAULT_AI_CONFIG, THEMES, type AiConfig, type ThemeId } from './quiz.ts'
@@ -73,52 +74,8 @@ function WebApiNotice() {
   )
 }
 
-function ApiGuide({ apiUrl, expanded }: { apiUrl?: string; expanded: boolean }) {
-  const [open, setOpen] = useState(expanded)
-  let origin = ''
-  try {
-    origin = new URL(apiUrl?.trim() || DEFAULT_AI_CONFIG.apiUrl).origin
-  } catch {
-    // An incomplete URL is common while editing the channel in settings.
-  }
-  const official = origin === 'https://api.deepseek.com'
-  return (
-    <>
-      <details className="api-guide" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>API 是什么？怎么配置？</summary>
-        <p>
-          API 是让 ExamPass 直接向 AI 提问的接口。API Key 是你的专用密钥，服务商用它识别账号并按用量计费。
-          离线刷题、看文字解析和本地提取都不需要密钥。
-        </p>
-        <ol>
-          <li>
-            <b>创建密钥</b>
-            <p>在浏览器登录 DeepSeek 开放平台，进入「API keys」，创建并复制新密钥。请勿填写登录密码或把密钥发给别人。</p>
-            <a href="https://platform.deepseek.com/api_keys" target={native ? '_self' : '_blank'} rel="noopener noreferrer">
-              打开 DeepSeek 密钥页 ↗
-            </a>
-            <small>platform.deepseek.com/api_keys</small>
-          </li>
-          <li>
-            <b>回到这里保存</b>
-            <p>使用官方服务时，确认地址为 api.deepseek.com，保留默认模型 {DEFAULT_AI_CONFIG.model}。把密钥粘贴到下方，点「保存」。</p>
-          </li>
-          <li>
-            <b>检查连接</b>
-            <p>在「设置 → AI 渠道与参数」点「校验并获取模型」。只查询模型列表，不发送课件。连接成功后可在题目旁点「问 AI」。</p>
-          </li>
-        </ol>
-        <p>密钥无效时请重新复制。提示余额不足时，到开放平台查看 API 余额。使用 AI 时，相关题目、资料或作答会发送给所选服务商。</p>
-      </details>
-      {!official && (
-        <p className="warning">
-          当前接口为 {origin || '未识别地址'}。请使用该服务自己的密钥。使用 DeepSeek 官方密钥前，请在设置中点「恢复默认」。
-        </p>
-      )}
-    </>
-  )
-}
-export function KeyForm({ keys, guide = false }: { keys: KeyProps; guide?: boolean }) {
+export function KeyForm({ keys, inSettings = false }: { keys: KeyProps; inSettings?: boolean }) {
+  const origin = serviceOrigin(keys.apiUrl)
   const [raw, setRaw] = useState('')
   const [error, setError] = useState('')
   async function store(value: string) {
@@ -134,7 +91,12 @@ export function KeyForm({ keys, guide = false }: { keys: KeyProps; guide?: boole
   return (
     <div className="keybox">
       {!native && <WebApiNotice />}
-      <ApiGuide apiUrl={keys.apiUrl} expanded={guide && !keys.ready} />
+      {!inSettings && <ApiGuide apiUrl={keys.apiUrl} />}
+      {origin !== 'https://api.deepseek.com' && (
+        <p className="warning">
+          当前接口为 {origin || '未识别地址'}。请使用该服务自己的密钥。使用 DeepSeek 官方密钥前，请在设置中点「恢复默认」。
+        </p>
+      )}
       <label htmlFor="secret">
         <KeyRound size={17} />
         API Key {keys.ready && <small className="good">已设置</small>}
@@ -313,7 +275,7 @@ export function Settings({
               恢复默认
             </button>
           </div>
-          <KeyForm guide keys={{ ...keys, onKey: (value) => {
+          <KeyForm inSettings keys={{ ...keys, onKey: (value) => {
             resetCheck()
             keys.onKey(value)
           } }} />

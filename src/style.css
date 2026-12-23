@@ -3425,42 +3425,96 @@ dialog,
 }
 
 .api-guide {
-  background: var(--surface-tint);
+  min-width: 0;
   color: var(--ink);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 0 14px;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  container-type: inline-size;
 }
-.api-guide summary {
+.guide-tools, .guide-switch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.guide-launch {
+  min-height: 50px;
+  font-size: 16px;
+  font-weight: 750;
+  padding-inline: 18px;
+}
+.guide-panel {
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.guide-panel p {
+  margin: 0 0 12px;
+}
+.guide-panel .key-reminder {
+  padding: 8px 12px;
+  border-inline-start: 4px solid var(--accent);
+  background: var(--surface-tint);
+}
+.guide-panel a {
+  color: var(--accent);
   font-weight: 700;
-  padding: 11px 0;
-}
-.api-guide ol {
-  margin: 12px 0;
-  padding-inline-start: 22px;
-}
-.api-guide li + li {
-  margin-top: 12px;
-}
-.api-guide li::marker {
-  font-weight: 800;
-  color: var(--accent);
-}
-.api-guide p {
-  line-height: 1.7;
-  margin: 4px 0 10px;
-}
-.api-guide a {
-  display: inline-block;
-  padding-block: 6px;
-  color: var(--accent);
   text-underline-offset: 3px;
-  font-weight: 700;
 }
-.api-guide small {
+.guide-panel .guide-tools {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.guide-body {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: 1.55fr 1fr;
+  align-items: center;
+}
+.guide-body img {
   display: block;
+  width: 100%;
+  justify-self: center;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+.guide-body img.phone-step {
+  max-width: 344px;
+}
+.guide-copy b {
+  font-size: 17px;
+}
+.guide-copy p {
+  margin: 6px 0 16px;
+}
+@container (max-width: 660px) {
+  .guide-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .guide-panel {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .guide-launch {
+    width: 100%;
+    font-size: 15px;
+    padding-inline: 4px;
+    gap: 5px;
+  }
+  .guide-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+  .guide-switch button {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
 }
 .keybox .warning {
   overflow-wrap: anywhere;

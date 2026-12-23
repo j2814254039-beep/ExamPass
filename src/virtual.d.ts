@@ -3,3 +3,4 @@ declare module 'local:cmaps' {
   export default maps
 }
 declare const __EXTRACTION_RULES__: string
+declare const __API_GUIDE__: Record<'mobile' | 'desktop', string[]>

@@ -78,18 +78,42 @@ try {
 
   // Verify every asset decodes offline, including poses used only after interaction.
   await click('设置')
-  await page.locator('.api-guide[open]').waitFor()
+  const launch = btn('API是什么，要怎么获得？')
+  await launch.waitFor()
+  assert.equal(await launch.getAttribute('aria-expanded'), 'false')
+  await launch.click()
+  assert.equal(await btn('电脑图解').getAttribute('aria-pressed'), 'true')
+  const help = page.locator('.api-guide')
+  assert.match(await help.innerText(), /完整密钥只显示一次.*丢失只能重新生成/)
+  for (const device of ['手机图解', '电脑图解']) {
+    await click(device)
+    for (let step = 1; step <= 5; step++) {
+      const img = help.locator('img')
+      const portrait = await img.evaluate(async (el) => {
+        await el.decode()
+        return el.naturalHeight > el.naturalWidth
+      })
+      assert.equal(portrait, device === '手机图解')
+      assert.ok((await help.innerText()).includes('第 ' + step + ' / 5 步'))
+      if (step < 5) await click('下一步')
+    }
+    if (device === '手机图解') for (let step = 4; step > 0; step--) await click('上一步')
+  }
+  await help.screenshot({ path: 'release/guide-desktop.png' })
+  await click('去填密钥')
+  assert.ok(await page.locator('#secret').evaluate((el) => document.activeElement === el))
   const notice = page.getByRole('complementary', { name: '联网与费用说明' })
   assert.match(await notice.innerText(), /只连接 DeepSeek 官方接口/)
   assert.match(await notice.innerText(), /小文件.*AI 消费明细.*用量信息.*官方账单/s)
   assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
     /connect-src https:\/\/api\.deepseek\.com;/)
-  await page.locator('.api-guide summary').click()
+  await launch.click()
   assert.ok(await notice.isVisible())
-  await page.locator('.api-guide summary').click()
+  await launch.click()
   const keysLink = page.locator('.api-guide a')
   assert.equal(await keysLink.getAttribute('href'), 'https://platform.deepseek.com/api_keys')
   assert.equal(await keysLink.getAttribute('target'), '_blank')
+  await launch.click()
   const imageCount = await page.locator('.theme-card').evaluateAll(async (cards) => {
     const images = new Set()
     for (const card of cards) {
@@ -108,6 +132,7 @@ try {
   for (const theme of ['sakura', 'night', 'manga', 'anime']) {
     await page.locator(`[data-art="${theme}"]`).click()
     await page.locator(`html[data-theme="${theme}"]`).waitFor()
+    await buttonFill(launch)
     await click('首页')
     assert.ok(await hasArt('.home-hero', null, 'scene'))
     assert.ok(await hasArt('.home-hero', '::after', 'main'))
@@ -257,7 +282,7 @@ try {
   await click('问 AI')
   assert.equal(await page.locator('dialog').count(), 0)
   await page.locator('.tutor-card #secret').waitFor()
-  await page.locator('.tutor-card .api-guide summary').click()
+  await launch.click()
   await page.locator('.tutor-card .api-guide a').waitFor()
 
   // Materials library: structured AI notes view + standalone file + full-text search
@@ -558,7 +583,17 @@ try {
   await fresh.getByText('还没有题库').waitFor()
   await fresh.screenshot({ path: 'release/empty-banks.png' })
   await press('打开设置')
-  await fresh.locator('.api-guide[open]').waitFor()
+  await press('API是什么，要怎么获得？')
+  assert.equal(await fresh.getByRole('button', { name: '手机图解' }).getAttribute('aria-pressed'), 'true')
+  await press('下一步')
+  await fresh.getByText(/三条横线/).waitFor()
+  assert.ok(await fresh.evaluate(() => document.body.scrollWidth <= innerWidth))
+  // Capture the whole scrollable guide without repeating the fixed application navigation over it.
+  await fresh.locator('.api-guide').screenshot({
+    path: 'release/guide-mobile.png',
+    style: '.mobile-bar, .rail { visibility: hidden !important; }',
+  })
+  await press('API是什么，要怎么获得？')
   await fresh.locator('.api-notice').screenshot({ path: 'release/web-api-notice.png' })
   await fresh.locator('.keybox').screenshot({ path: 'release/new-user-help.png' })
   await press('返回首页')
