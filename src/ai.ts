@@ -33,7 +33,7 @@ function device(action: 'has' | 'save' | 'request' | 'models', value = '', url =
         waiting.delete(id)
         reject(Error('操作超时，请检查网络并重试。'))
       },
-      action === 'request' ? 125000 : 5000,
+      action === 'request' ? 125000 : action === 'models' ? 35000 : 5000,
     )
     waiting.set(id, (result) => {
       clearTimeout(timer)

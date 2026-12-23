@@ -56,7 +56,20 @@ internal sealed class ExamPass : Form {
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.IsWebMessageEnabled = true;
             core.Settings.IsStatusBarEnabled = false;
-            core.NavigationStarting += (s,e) => { if (e.Uri != Home) e.Cancel = true; };
+            core.NavigationStarting += (s,e) => {
+                if (e.Uri == Home) return;
+                e.Cancel = true;
+                const string KeysPage = "https://platform.deepseek.com/api_keys";
+                if (e.IsUserInitiated && core.Source == Home && e.Uri == KeysPage) {
+                    try {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(KeysPage) {
+                            UseShellExecute = true
+                        });
+                    } catch {
+                        MessageBox.Show("请在浏览器打开 platform.deepseek.com/api_keys", "ExamPass");
+                    }
+                }
+            };
             core.NewWindowRequested += (s,e) => e.Handled = true;
             core.PermissionRequested += (s,e) => e.State = CoreWebView2PermissionState.Deny;
             core.DownloadStarting += (s,e) => e.Cancel = true;

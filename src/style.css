@@ -3388,3 +3388,45 @@ dialog,
 .bank-card .icon {
   flex: none;
 }
+
+.api-guide {
+  background: var(--surface-tint);
+  color: var(--ink);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 0 14px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.api-guide summary {
+  font-weight: 700;
+  padding: 11px 0;
+}
+.api-guide ol {
+  margin: 12px 0;
+  padding-inline-start: 22px;
+}
+.api-guide li + li {
+  margin-top: 12px;
+}
+.api-guide li::marker {
+  font-weight: 800;
+  color: var(--accent);
+}
+.api-guide p {
+  line-height: 1.7;
+  margin: 4px 0 10px;
+}
+.api-guide a {
+  display: inline-block;
+  padding-block: 6px;
+  color: var(--accent);
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+.api-guide small {
+  display: block;
+}
+.keybox .warning {
+  overflow-wrap: anywhere;
+}

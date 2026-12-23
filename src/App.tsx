@@ -110,7 +110,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setBankFilter('all')
   }, [view])
 
-  const keys = { ready, onKey: setReady }
+  const keys = { ready, onKey: setReady, apiUrl: data.ai?.apiUrl }
   const bank = data.banks.find((b) => b.id === data.active) || data.banks.at(0)
   const questions = bank?.questions ?? []
   const entries = bank?.entries ?? {}

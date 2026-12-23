@@ -47,8 +47,53 @@ export const message = (e: unknown) =>
   e instanceof Error && !/[a-z]{8}/i.test(e.message.replace(/DeepSeek/gi, ''))
     ? e.message
     : '无法读取内容，请检查文件格式或重试。'
-export type KeyProps = { ready: boolean; onKey: (value: boolean) => void }
-export function KeyForm({ keys }: { keys: KeyProps }) {
+export type KeyProps = { ready: boolean; onKey: (value: boolean) => void; apiUrl?: string }
+function ApiGuide({ apiUrl, expanded }: { apiUrl?: string; expanded: boolean }) {
+  const [open, setOpen] = useState(expanded)
+  let origin = ''
+  try {
+    origin = new URL(apiUrl?.trim() || DEFAULT_AI_CONFIG.apiUrl).origin
+  } catch {
+    // An incomplete URL is common while editing the channel in settings.
+  }
+  const official = origin === 'https://api.deepseek.com'
+  return (
+    <>
+      <details className="api-guide" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>API 是什么？怎么配置？</summary>
+        <p>
+          API 是让 ExamPass 直接向 AI 提问的接口。API Key 是你的专用密钥，服务商用它识别账号并按用量计费。
+          离线刷题、看文字解析和本地提取都不需要密钥。
+        </p>
+        <ol>
+          <li>
+            <b>创建密钥</b>
+            <p>在浏览器登录 DeepSeek 开放平台，进入「API keys」，创建并复制新密钥。请勿填写登录密码或把密钥发给别人。</p>
+            <a href="https://platform.deepseek.com/api_keys" target={native ? '_self' : '_blank'} rel="noopener noreferrer">
+              打开 DeepSeek 密钥页 ↗
+            </a>
+            <small>platform.deepseek.com/api_keys</small>
+          </li>
+          <li>
+            <b>回到这里保存</b>
+            <p>使用官方服务时，确认地址为 api.deepseek.com，保留默认模型 {DEFAULT_AI_CONFIG.model}。把密钥粘贴到下方，点「保存」。</p>
+          </li>
+          <li>
+            <b>检查连接</b>
+            <p>在「设置 → AI 渠道与参数」点「校验并获取模型」。只查询模型列表，不发送课件。连接成功后可在题目旁点「问 AI」。</p>
+          </li>
+        </ol>
+        <p>密钥无效时请重新复制。提示余额不足时，到开放平台查看 API 余额。使用 AI 时，相关题目、资料或作答会发送给所选服务商。</p>
+      </details>
+      {!official && (
+        <p className="warning">
+          当前接口为 {origin || '未识别地址'}。请使用该服务自己的密钥。使用 DeepSeek 官方密钥前，请在设置中点「恢复默认」。
+        </p>
+      )}
+    </>
+  )
+}
+export function KeyForm({ keys, guide = false }: { keys: KeyProps; guide?: boolean }) {
   const [raw, setRaw] = useState('')
   const [error, setError] = useState('')
   async function store(value: string) {
@@ -63,6 +108,7 @@ export function KeyForm({ keys }: { keys: KeyProps }) {
   }
   return (
     <div className="keybox">
+      <ApiGuide apiUrl={keys.apiUrl} expanded={guide && !keys.ready} />
       <label htmlFor="secret">
         <KeyRound size={17} />
         API Key {keys.ready && <small className="good">已设置</small>}
@@ -92,8 +138,7 @@ export function KeyForm({ keys }: { keys: KeyProps }) {
         )}
       </form>
       <small>
-        {native ? '密钥由本机系统加密保存。' : '预览版密钥仅在本次打开期间有效。'}支持 DeepSeek 及任意
-        OpenAI 兼容接口。
+        {native ? '密钥由本机系统加密保存，切换服务时请更换密钥。' : '网页版仅支持 DeepSeek 官方接口，密钥在关闭或刷新后失效。'}
       </small>
       {error && <p role="alert">{error}</p>}
     </div>
@@ -140,7 +185,16 @@ export function Settings({
   const [models, setModels] = useState<string[]>([])
   const [checkMsg, setCheckMsg] = useState('')
   const [checkErr, setCheckErr] = useState('')
+  const checkId = useRef(0)
+  function resetCheck() {
+    checkId.current++
+    setTesting(false)
+    setModels([])
+    setCheckMsg('')
+    setCheckErr('')
+  }
   const updateAi = (patch: Partial<AiConfig>) => {
+    if ('apiUrl' in patch) resetCheck()
     const next = { ...ai, ...patch }
     setAiConfig(next)
     update({ ai: next })
@@ -153,17 +207,21 @@ export function Settings({
   }
   async function checkConnection() {
     if (testing) return
+    const id = ++checkId.current
     setTesting(true)
+    setModels([])
     setCheckMsg('')
     setCheckErr('')
     try {
       const list = await testAndFetchModels(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl)
+      if (id !== checkId.current) return
+      if (!list.length) throw Error('没有获取到可用模型，请检查接口地址与账号权限。')
       setModels(list)
-      setCheckMsg(list.length ? `连接成功，Key 有效（已获取 ${list.length} 个模型）` : '连接成功，Key 有效')
+      setCheckMsg(`连接成功，Key 有效（已获取 ${list.length} 个模型）`)
     } catch (e) {
-      setCheckErr(message(e))
+      if (id === checkId.current) setCheckErr(message(e))
     } finally {
-      setTesting(false)
+      if (id === checkId.current) setTesting(false)
     }
   }
   return (
@@ -226,9 +284,12 @@ export function Settings({
               恢复默认
             </button>
           </div>
-          <KeyForm keys={keys} />
+          <KeyForm guide keys={{ ...keys, onKey: (value) => {
+            resetCheck()
+            keys.onKey(value)
+          } }} />
           <div className="preset-pills" aria-label="快捷渠道预设">
-            {CHANNEL_PRESETS.map((p) => (
+            {CHANNEL_PRESETS.filter((p) => native || p.label === 'DeepSeek').map((p) => (
               <button
                 key={p.label}
                 type="button"
@@ -243,6 +304,7 @@ export function Settings({
             接口地址（API URL）
             <input
               type="url"
+              readOnly={!native}
               value={ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl}
               placeholder="https://api.deepseek.com/chat/completions 或 /v1"
               onChange={(e) => updateAi({ apiUrl: e.target.value })}
@@ -268,7 +330,7 @@ export function Settings({
               </button>
             </div>
           </label>
-          {checkMsg && <p className="good">{checkMsg}</p>}
+          {checkMsg && <p className="good" role="status">{checkMsg}。实际出题还需可用余额。</p>}
           {checkErr && <p role="alert">{checkErr}</p>}
           {models.length > 0 && (
             <label className="field">

@@ -66,6 +66,14 @@ public final class MainActivity extends Activity {
         view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (r.isForMainFrame() && r.hasGesture() && START.equals(v.getUrl())
+                        && "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
+                    catch (android.content.ActivityNotFoundException ignored) {
+                        android.widget.Toast.makeText(MainActivity.this, "请在浏览器打开 platform.deepseek.com/api_keys",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {

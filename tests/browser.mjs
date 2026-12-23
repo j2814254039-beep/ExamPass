@@ -78,6 +78,10 @@ try {
 
   // Verify every asset decodes offline, including poses used only after interaction.
   await click('设置')
+  await page.locator('.api-guide[open]').waitFor()
+  const keysLink = page.locator('.api-guide a')
+  assert.equal(await keysLink.getAttribute('href'), 'https://platform.deepseek.com/api_keys')
+  assert.equal(await keysLink.getAttribute('target'), '_blank')
   const imageCount = await page.locator('.theme-card').evaluateAll(async (cards) => {
     const images = new Set()
     for (const card of cards) {
@@ -245,6 +249,8 @@ try {
   await click('问 AI')
   assert.equal(await page.locator('dialog').count(), 0)
   await page.locator('.tutor-card #secret').waitFor()
+  await page.locator('.tutor-card .api-guide summary').click()
+  await page.locator('.tutor-card .api-guide a').waitFor()
 
   // Materials library: structured AI notes view + standalone file + full-text search
   await click('资料库')
@@ -476,6 +482,7 @@ try {
   await page.getByLabel('人设提示词（System Prompt）').fill('你是耐心的指导老师。')
   await click('恢复默认')
   assert.equal(await page.getByLabel('模型名称（Model）').inputValue(), 'deepseek-flash')
+  assert.equal(await main.getByText(/连接成功，Key 有效/).count(), 0)
   await click('删除密钥')
   await page.locator('#secret[placeholder="输入你的 API Key"]').waitFor()
   assert.deepEqual(errors, [])
