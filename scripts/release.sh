@@ -23,3 +23,6 @@ cd release
 sha256sum "$apk" "$installer" ExamPass.html > SHA256SUMS.txt.tmp
 sha256sum --check SHA256SUMS.txt.tmp
 mv SHA256SUMS.txt.tmp SHA256SUMS.txt
+
+cd ..
+node scripts/download.mjs
