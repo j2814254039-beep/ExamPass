@@ -11,6 +11,10 @@ export type Purpose =
   | '归类题目'
   | '章节笔记'
   | '校验模型'
+  | '图片识别'
+  | 'AI 助手'
+  | '记忆整理'
+  | '记忆向量化'
 export type Source = { purpose: Purpose; bankId?: string; question?: number }
 export type Rate = { input: number; output: number; cached?: number }
 export type Usage = Source & {

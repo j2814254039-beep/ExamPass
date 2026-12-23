@@ -1,11 +1,12 @@
-import { readFile } from './files.ts'
+import { readFile, textPages } from './files.ts'
 import type { Page } from './quiz.ts'
 
 export type Picked = { path: string; file: () => Promise<File> }
 export type SourceDoc = { path: string; pages: Page[]; error?: string }
-export const accept = '.pptx,.pdf,.docx,.txt,.md'
+export const accept = '.pptx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp'
+export const isImageFile = (path: string) => /\.(png|jpe?g|webp|bmp)$/i.test(path)
 export const supported = (path: string) =>
-  /\.(pptx|pdf|docx|txt|md)$/i.test(path) &&
+  /\.(pptx|pdf|docx|txt|md|png|jpe?g|webp|bmp)$/i.test(path) &&
   !path.split('/').some((p) => p.startsWith('.') || p.startsWith('~$'))
 export function fromFiles(files: FileList) {
   return Array.from(files, (f) => ({ path: f.webkitRelativePath || f.name, file: async () => f }))
@@ -40,22 +41,41 @@ export async function readDocuments(
   existing: SourceDoc[],
   progress: (s: string) => void,
   stop: () => boolean,
+  options?: { ocrImage?: (file: File, path: string) => Promise<string> },
 ) {
   const docs: SourceDoc[] = []
   const seen = new Set(existing.map((d) => d.path))
   let ignored = 0
+  let skippedImages = 0
   for (const [i, pick] of files.entries()) {
     if (stop()) break
     if (!supported(pick.path)) {
       ignored++
       continue
     }
+    if (isImageFile(pick.path) && !options?.ocrImage) {
+      skippedImages++
+      continue
+    }
     let name = pick.path
     // Same basename can come from separate picker operations.
     for (let n = 2; seen.has(name); n++) name = pick.path.replace(/(\.[^.]+)$/, ` (${n})$1`)
-    progress(`正在读取 ${i + 1} / ${files.length}　${name}`)
+    progress(
+      isImageFile(pick.path)
+        ? `正在用 AI 识别图片 ${i + 1} / ${files.length}　${name}`
+        : `正在读取 ${i + 1} / ${files.length}　${name}`,
+    )
     try {
-      const pages = await readFile(await pick.file())
+      const file = await pick.file()
+      let pages: Page[]
+      if (isImageFile(pick.path)) {
+        if (file.size > 15 * 1024 * 1024) throw Error('单张图片请控制在 15 MB 以内。')
+        const recognized = await options!.ocrImage!(file, name)
+        pages = textPages(recognized)
+        if (!pages.some((p) => p.text)) throw Error('AI 未能从该图片识别出文字。')
+      } else {
+        pages = await readFile(file)
+      }
       const all = [...existing, ...docs]
       if (
         all.some(
@@ -76,7 +96,7 @@ export async function readDocuments(
     }
     seen.add(name)
   }
-  return { docs, ignored }
+  return { docs, ignored, skippedImages }
 }
 
 type FolderBridge = { chooseFolder: () => void; nextBlock: (i: number) => string; releaseFolder: () => void }

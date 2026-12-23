@@ -14,6 +14,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { KeyForm, Sources, message, type KeyProps } from './Panels.tsx'
+import { recognizeImageToText } from './ai.ts'
 import { prepare, type Job, type Mode, type Plan, type Strategy } from './batch.ts'
 import { useDuplicateReview } from './DuplicateReview.tsx'
 import { mergeTarget } from './merge.ts'
@@ -278,6 +279,7 @@ export function ImportView({
   const [split, setSplit] = useState(true)
   const [count, setCount] = useState(10)
   const [extra, setExtra] = useState('')
+  const [enableImageOcr, setEnableImageOcr] = useState(false)
   const [templates, setTemplates] = useState<SourceDoc[]>([])
   const [templateText, setTemplateText] = useState('')
   const [reading, setReading] = useState('')
@@ -321,6 +323,15 @@ export function ImportView({
             ? '请输入 1～50 之间的目标题数。'
             : ''
 
+  function fileToDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result || ''))
+      reader.onerror = () => reject(Error('无法读取图片文件。'))
+      reader.readAsDataURL(file)
+    })
+  }
+
   async function ingest(picked: Picked[], target: 'content' | 'template') {
     if (!picked.length || reading) return
     stopRef.current = false
@@ -329,11 +340,19 @@ export function ImportView({
     setReading('正在读取文件…')
     try {
       const current = target === 'content' ? docs : templates
-      const { docs: added, ignored } = await readDocuments(
+      const ocrImage = enableImageOcr
+        ? async (file: File, path: string) => {
+            if (!keys.ready) throw Error('识别图片前请先填写并保存 API Key。')
+            const dataUrl = await fileToDataUrl(file)
+            return recognizeImageToText(dataUrl, path, { bankId: destination || undefined })
+          }
+        : undefined
+      const { docs: added, ignored, skippedImages } = await readDocuments(
         picked,
         current,
         (s) => setReading(s),
         () => stopRef.current,
+        { ocrImage },
       )
       if (target === 'content') {
         const next = [...docs, ...added]
@@ -349,7 +368,10 @@ export function ImportView({
       } else {
         setTemplates((prev) => [...prev, ...added])
       }
-      if (ignored) setInfo(`已忽略 ${ignored} 个不支持或重复的文件。`)
+      const notes: string[] = []
+      if (skippedImages) notes.push(`已跳过 ${skippedImages} 张图片（如需 AI 识图转文本，请先勾选下方图片识别选项）`)
+      if (ignored) notes.push(`已忽略 ${ignored} 个不支持或重复的文件`)
+      if (notes.length) setInfo(notes.join('；') + '。')
     } catch (e) {
       setError(message(e))
     } finally {
@@ -525,7 +547,7 @@ export function ImportView({
             >
               <FileUp />
               <strong>拖拽文件或整个文件夹到这里</strong>
-              <small>支持 PPTX、文字版 PDF、DOCX、TXT、MD · 单文件最大 40 MB</small>
+              <small>支持 PPTX、文字版 PDF、DOCX、TXT、MD（开启下方选项后支持 PNG/JPG/WebP 图片）· 单文件最大 40 MB</small>
               <div className="row upload-btns">
                 <label className="solid picker-btn">
                   选择文件
@@ -567,6 +589,22 @@ export function ImportView({
                   </label>
                 )}
               </div>
+            </div>
+
+            <div className="soft-note stack">
+              <label className="row check-row">
+                <input
+                  type="checkbox"
+                  checked={enableImageOcr}
+                  onChange={(e) => setEnableImageOcr(e.target.checked)}
+                />
+                启用图片 AI 识别转文本（可选）
+              </label>
+              <small className="muted">
+                {enableImageOcr
+                  ? '费用提醒：识别图片会消耗较多视觉 Token，费用可能比纯文本更贵（以 DeepSeek / 当前所选渠道实际消费为准，需模型支持识图）。'
+                  : '默认关闭：未激活时会自动跳过图片文件，不产生额外识图费用。'}
+              </small>
             </div>
 
             {failedDocs.length > 0 && (
