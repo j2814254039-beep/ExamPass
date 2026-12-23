@@ -1,3 +1,5 @@
+import { StudyScope } from './Annotations.tsx'
+import type { Annotation, Annotations } from './annotations.ts'
 import { StudyText } from './Reading.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -38,6 +40,7 @@ type DocEntry = {
   key: string
   kind: 'bank' | 'standalone'
   bank?: Bank
+  annotations?:Annotations
   materialId?: string
   groupLabel: string
   file: string
@@ -54,6 +57,7 @@ export function MaterialsView({
   onAddMaterials,
   onDeleteMaterial,
   onSaveNotes,
+  onAnnotate,
   onOpenQuestion,
   onOpenSettings,
 }: {
@@ -66,6 +70,7 @@ export function MaterialsView({
   onAddMaterials: (docs: MaterialDoc[]) => void
   onDeleteMaterial: (id: string) => void
   onSaveNotes: (bankId: string, notes: ChapterNote[]) => void
+  onAnnotate: (owner:{bankId?:string;materialId?:string},slot:string,items:Annotation[])=>void
   onOpenQuestion: (bank: Bank, index: number) => void
   onOpenSettings: () => void
 }) {
@@ -94,6 +99,7 @@ export function MaterialsView({
         key: `mat::${m.id}`,
         kind: 'standalone' as const,
         materialId: m.id,
+        annotations:m.annotations,
         groupLabel: '独立参考资料',
         file: m.name,
         pages: m.pages,
@@ -113,6 +119,7 @@ export function MaterialsView({
         bankDocs.push({
           key: `bank::${bank.id}::${file}`,
           kind: 'bank',
+          annotations:bank.annotations,
           bank,
           groupLabel: bank.name,
           file,
@@ -165,6 +172,7 @@ export function MaterialsView({
       for (const note of bank.notes || []) {
         const blob = [
           note.section,
+          ...(bank.annotations?.['chapter:'+note.section]??[]).map(item=>item.text),
           note.summary,
           note.trap || '',
           note.code || '',
@@ -184,6 +192,7 @@ export function MaterialsView({
     for (const doc of entries) {
       for (const p of doc.pages) {
         if (
+          doc.annotations?.['page:'+p.id]?.some(item=>item.text.toLowerCase().includes(query)) ||
           p.text.toLowerCase().includes(query) ||
           doc.file.toLowerCase().includes(query) ||
           doc.groupLabel.toLowerCase().includes(query)
@@ -533,10 +542,11 @@ export function MaterialsView({
                     const secQuestions = activeBank.questions
                       .map((q, qi) => ({ q, qi }))
                       .filter(({ q }) => sectionOf(q, activeBank.pages) === note.section)
+                    const slot='chapter:'+note.section
                     const isFocusedSection = focus?.section === note.section
                     return (
                       <article
-                        key={note.section + idx}
+                        key={activeBank.id+":"+note.section}
                         className={isFocusedSection ? 'card note-card active-note stack' : 'card note-card stack'}
                       >
                         <div className="between">
@@ -546,6 +556,7 @@ export function MaterialsView({
                           </div>
                           <small>{secQuestions.length} 道关联题</small>
                         </div>
+                        <StudyScope items={activeBank.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeBank.id},slot,items)}>
                         <p className="muted"><StudyText field="summary" text={note.summary} keywords={note.keywords}/></p>
 
                         <div className="note-topics stack">
@@ -568,6 +579,7 @@ export function MaterialsView({
 
                         {note.code && <pre className="code-block"><StudyText field="code" text={note.code}/></pre>}
 
+                        </StudyScope>
                         {secQuestions.length > 0 && (
                           <div className="linked-qs">
                             <small>
@@ -675,6 +687,7 @@ export function MaterialsView({
                 <div className="stack">
                   {activeDoc.pages.map((p, idx) => {
                     const isCited = citedSet.has(p.id)
+                    const slot='page:'+p.id
                     const linkedQuestions = activeDoc.bank
                       ? activeDoc.bank.questions
                           .map((q, qi) => ({ q, qi }))
@@ -687,7 +700,7 @@ export function MaterialsView({
                       : []
                     return (
                       <div
-                        key={p.id + idx}
+                        key={activeDoc.key+":"+p.id}
                         ref={isCited && focus?.pageIds[0] === p.id ? highlightRef : undefined}
                         className={isCited ? 'extract cited' : 'extract'}
                       >
@@ -702,7 +715,9 @@ export function MaterialsView({
                           </strong>
                           <small>{p.id}</small>
                         </div>
-                        <p><StudyText field="page" text={p.text}/></p>
+                        <StudyScope items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
+                          <p><StudyText field="page" text={p.text}/></p>
+                        </StudyScope>
                         {linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>

@@ -1,3 +1,4 @@
+import type { Annotation, Annotations } from './annotations.ts'
 import type { Keyword, ReadingPrefs } from './reading.ts'
 import type { Rate, Usage } from './usage.ts'
 
@@ -26,6 +27,7 @@ export type Question = {
 export type DialogMessage = { role: 'user' | 'assistant'; content: string }
 export type Attempt = { values: string[]; correct: boolean; feedback?: string }
 export type Entry = {
+  annotations?: Annotation[]
   draft?: string[]
   result?: Attempt
   history?: Attempt[]
@@ -44,6 +46,7 @@ export type ChapterNote = {
   refs: string[]
 }
 export type Bank = {
+  annotations?: Annotations
   usageId?: string
   id: string
   name: string
@@ -57,6 +60,7 @@ export type Bank = {
   onlyOriginal?: boolean
 }
 export type MaterialDoc = {
+  annotations?: Annotations
   id: string
   name: string
   pages: Page[]

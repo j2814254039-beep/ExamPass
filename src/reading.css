@@ -80,12 +80,114 @@
   border-radius: 10px;
   background: var(--surface-tint);
 }
-.duplicate-check, .duplicate-pair {
+.duplicate-check,
+.duplicate-pair {
   padding: 14px;
   border-radius: 12px;
   background: var(--surface-tint);
   overflow-wrap: anywhere;
   font-size: 14px;
 }
-.duplicate-pair { background: var(--paper); line-height: 1.75; }
-.duplicate-check button { justify-self:start; }
+.duplicate-pair {
+  background: var(--paper);
+  line-height: 1.75;
+}
+.duplicate-check button {
+  justify-self: start;
+}
+.study-tools {
+  margin-top: 12px;
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.study-tools .link {
+  font-size: 14px;
+  min-height: 38px;
+}
+.study-tools .between,
+.study-tools .row {
+  flex-wrap: wrap;
+}
+.study-tools .mark-selection {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  box-shadow: 0 3px 16px #1113;
+  white-space: nowrap;
+}
+.study-tools .mark-selection:hover {
+  transform: translateX(-50%);
+}
+.note-editor,
+.personal-note {
+  background: var(--surface-tint);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.personal-note details {
+  font-size: 13px;
+}
+.personal-note summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.personal-note .revision {
+  white-space: pre-wrap;
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent);
+  margin: 8px 0;
+}
+.study-tools .excerpt {
+  padding: 5px 10px;
+  border-radius: 6px;
+  max-height: 9em;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.note-editor textarea {
+  min-height: 84px;
+  resize: vertical;
+  width: 100%;
+}
+.mark-colors button {
+  padding: 6px 12px;
+  font-size: 14px;
+  border-radius: 10px;
+  min-height: 36px;
+}
+.mark-colors button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-highlight='gold'] {
+  --highlight: #ffe18b;
+}
+[data-highlight='mint'] {
+  --highlight: #a4edd9;
+}
+[data-highlight='rose'] {
+  --highlight: #ffbfd5;
+}
+.study-text [data-highlight],
+.study-tools [data-highlight] {
+  background: var(--highlight);
+  color: #202333;
+  border-bottom: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.study-text::selection,
+.study-text *::selection {
+  background: #9fceff;
+  color: #102340;
+}
+.options button[aria-disabled='true'] {
+  cursor: default;
+}

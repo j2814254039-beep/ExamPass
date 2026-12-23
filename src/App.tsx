@@ -1,3 +1,4 @@
+import { StudyScope, useStudySelection } from './Annotations.tsx'
 import { StudyText, readingStyle } from './Reading.tsx'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -66,6 +67,7 @@ const empty: Entry = {}
 const icons = __APP_ICONS__
 
 function App({ data: initial, save }: { data: Data; save?: (value: Data) => Promise<void> }) {
+  useStudySelection()
   const [data, setData] = useState(initial)
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
@@ -791,7 +793,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onDeleteMaterial={(id) =>
               update({ materials: (data.materials || []).filter((m) => m.id !== id) })
             }
-            onSaveNotes={(bankId, notes) => edit(() => ({ notes }), bankId)}
+            onSaveNotes={(bankId, notes) => edit(b => ({
+              notes: [...notes, ...(b.notes ?? []).filter(n => b.annotations?.['chapter:'+n.section]?.length && !notes.some(next=>next.section===n.section))]
+            }), bankId)}
+            onAnnotate={(owner, slot, items) => {
+              if (owner.bankId) edit(b=>({ annotations:{ ...b.annotations, [slot]:items } }),owner.bankId)
+              else setData(d=>({...d,materials:d.materials?.map(m=>m.id===owner.materialId?
+                {...m,annotations:{...m.annotations,[slot]:items}}:m)}))
+            }}
             onOpenQuestion={(b, qi) => select(b, qi, '练习', null)}
             onOpenSettings={() => navigate('设置')}
           />
@@ -1189,6 +1198,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </button>
                     </div>
                   </div>
+                  <StudyScope key={bank.id+":"+index} items={entry.annotations} onSave={annotations=>change({annotations})}>
                   <h2 className="stem"><StudyText field="stem" text={q.stem}/></h2>
                   {many && <small>可选择多个选项</small>}
                   {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
@@ -1238,8 +1248,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           key={o.id}
                           className={right ? 'right' : answered && selected ? 'wrong' : ''}
                           aria-pressed={selected}
-                          disabled={answered}
-                          onClick={() => choose(o.id)}
+                          aria-disabled={answered}
+                          onClick={() => {if(!answered && document.getSelection()?.isCollapsed!==false) choose(o.id)}}
                         >
                           <span className={many ? 'letter square' : 'letter'}>
                             {q.type === 'true_false' ? 'AB'[i] : o.id}
@@ -1345,6 +1355,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     </div>
                   )}
                   {short && <RequestCost row={usage.find((r) => r.purpose === 'AI 判题' && r.bankId === accountOf(bank) && r.question === index)} />}
+                  </StudyScope>
                   <div className="foot between">
                     <button className="outline" disabled={pos === 0 || busy} onClick={() => go(allowed[pos - 1])}>
                       <ChevronLeft />
@@ -1486,7 +1497,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             <>
               <p>
                 从本机删除「{data.banks.find((b) => b.id === removing)?.name}
-                」及其资料片段、作答、对话、错题和收藏？
+                」及其资料片段、作答、对话、错题、收藏和个人笔记？
               </p>
               {removing === 'sample' && <small>以后可以恢复示例题目，已删除的练习记录无法恢复。</small>}
               <small>本机累计仍保留匿名消费记录。</small>
@@ -1543,7 +1554,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           )}
           {modal === '重置进度' && resetBankObj && (
             <>
-              <p>清除「{resetBankObj.name}」本轮作答，保留历史、错题、对话和收藏。</p>
+              <p>清除「{resetBankObj.name}」本轮作答，保留历史、错题、对话、收藏和个人笔记。</p>
               <button
                 className="solid"
                 onClick={() => {

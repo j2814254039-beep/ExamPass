@@ -1,7 +1,9 @@
-import { type CSSProperties } from 'react'
+import { StudyContext } from './Annotations.tsx'
+import { fragments } from './annotations.ts'
+import { useContext, type CSSProperties } from 'react'
 import { Type } from 'lucide-react'
 import type { ThemeId } from './quiz.ts'
-import { categories, keywordRanges, type Keyword, type Kind, type ReadingPrefs } from './reading.ts'
+import { categories, type Keyword, type Kind, type ReadingPrefs } from './reading.ts'
 
 function colors(theme: ThemeId, prefs?: ReadingPrefs) {
   const defaultColors =
@@ -23,22 +25,25 @@ export function readingStyle(theme: ThemeId, prefs?: ReadingPrefs) {
 }
 
 export function StudyText({ text, field, keywords }: { text: string; field: string; keywords?: Keyword[] }) {
-  const ranges = keywordRanges(text, keywords)
-  const spans = []
-  let pos = 0
-  for (const { start, end, kind } of ranges) {
-    spans.push(
-      text.slice(pos, start),
-      <mark key={start} data-kind={kind}>
-        {text.slice(start, end)}
-      </mark>,
-    )
-    pos = end
-  }
+  const { owner, items } = useContext(StudyContext)
+  const parts = fragments(text, field, items, keywords)
   return (
-    <span className="study-text" data-study-field={field}>
-      {spans}
-      {text.slice(pos)}
+    <span className="study-text" data-study-owner={owner} data-study-field={field}>
+      {parts
+        ? parts.map((p) =>
+            p.kind ? (
+              <mark key={p.start} data-kind={p.kind} data-highlight={p.color}>
+                {p.text}
+              </mark>
+            ) : p.color ? (
+              <span data-highlight={p.color} key={p.start}>
+                {p.text}
+              </span>
+            ) : (
+              p.text
+            ),
+          )
+        : text}
     </span>
   )
 }
