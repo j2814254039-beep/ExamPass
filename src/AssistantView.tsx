@@ -107,7 +107,15 @@ export function AssistantView({
       for (const content of newMemories) {
         if (existing.some((m) => m.content === content)) continue
         const vector = st.vectorEnabled
-          ? await createEmbedding(content, st.embeddingModel || 'text-embedding-3-small', override)
+          ? await createEmbedding(
+              content,
+              {
+                model: st.embeddingModel || 'text-embedding-3-small',
+                apiUrl: st.embeddingApiUrl,
+                slot: st.embeddingProfileId || 'embedding',
+              },
+              override,
+            )
           : undefined
         added.push({
           id: crypto.randomUUID().slice(0, 8),

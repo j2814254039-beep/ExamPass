@@ -1,7 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { example, initialData } from '../src/example.ts'
-import { ask, grade, saveKey, hasKey, processJob, normalizeApiUrl, modelsUrl, setAiConfig, testAndFetchModels } from '../src/ai.ts'
+import {
+  ask,
+  grade,
+  saveKey,
+  hasKey,
+  processJob,
+  normalizeApiUrl,
+  modelsUrl,
+  embeddingsUrl,
+  setAiConfig,
+  testAndFetchModels,
+} from '../src/ai.ts'
 test('DeepSeek request boundary and failure responses', async (t) => {
   setAiConfig()
   const { pages, questions } = example()
@@ -80,6 +91,9 @@ test('custom AI channel URL, model, sampling params and system persona prompt', 
 
   assert.equal(modelsUrl('https://api.openai.com/v1'), 'https://api.openai.com/v1/models')
   assert.equal(modelsUrl('https://api.deepseek.com/chat/completions'), 'https://api.deepseek.com/models')
+  assert.equal(embeddingsUrl('https://api.siliconflow.cn/v1'), 'https://api.siliconflow.cn/v1/embeddings')
+  assert.equal(embeddingsUrl('https://api.openai.com/v1/embeddings'), 'https://api.openai.com/v1/embeddings')
+  assert.equal(embeddingsUrl('https://api.openai.com/v1/chat/completions'), 'https://api.openai.com/v1/embeddings')
 
   t.mock.method(globalThis, 'fetch', async (url, config) => {
     assert.equal(url, 'https://api.openai.com/v1/models')

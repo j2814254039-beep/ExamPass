@@ -94,7 +94,12 @@ export function modelsUrl(raw?: string) {
   return normalizeApiUrl(raw).replace(/\/chat\/completions$/i, '/models')
 }
 export function embeddingsUrl(raw?: string) {
-  return normalizeApiUrl(raw).replace(/\/chat\/completions$/i, '/embeddings')
+  const s = (raw || '').trim().replace(/\/+$/, '')
+  if (!s) return normalizeApiUrl(activeConfig.apiUrl).replace(/\/chat\/completions$/i, '/embeddings')
+  if (!/^https?:\/\/[^/\s]+/i.test(s)) throw Error('Embedding 接口地址需以 https:// 或 http:// 开头。')
+  if (/\/embeddings$/i.test(s)) return s
+  if (/\/chat\/completions$/i.test(s)) return s.replace(/\/chat\/completions$/i, '/embeddings')
+  return s + '/embeddings'
 }
 export async function testAndFetchModels(apiUrl?: string, slot?: string): Promise<string[]> {
   const endpoint = modelsUrl(apiUrl ?? activeConfig.apiUrl)
@@ -369,13 +374,14 @@ export async function processJob(
 
 export async function createEmbedding(
   input: string,
-  model = 'text-embedding-3-small',
+  opts?: { model?: string; apiUrl?: string; slot?: string },
   override?: RequestOverride,
 ): Promise<number[] | undefined> {
-  const cfg = { ...activeConfig, ...(override?.config || {}) }
-  const useSlot = override?.slot || activeProfileSlot
+  const model = (opts?.model || '').trim() || 'text-embedding-3-small'
+  const rawUrl = (opts?.apiUrl || '').trim() || override?.config?.apiUrl || activeConfig.apiUrl
+  const useSlot = opts?.slot || override?.slot || activeProfileSlot
   if (!native && !keyFor(useSlot)) return undefined
-  const endpoint = embeddingsUrl(cfg.apiUrl)
+  const endpoint = embeddingsUrl(rawUrl)
   const finish = beginUsage({ purpose: '记忆向量化' }, model, endpoint)
   let ok = false
   let usage: unknown
@@ -406,7 +412,15 @@ export async function chatWithAssistant(
   const persona = (st.separatePersona ? st.assistantPersona : data.ai?.systemPrompt) || ''
   const profilePrompt = formatProfilePrompt(st.userProfile)
   const queryVec = st.vectorEnabled
-    ? await createEmbedding(query, st.embeddingModel || 'text-embedding-3-small', override)
+    ? await createEmbedding(
+        query,
+        {
+          model: st.embeddingModel || 'text-embedding-3-small',
+          apiUrl: st.embeddingApiUrl,
+          slot: st.embeddingProfileId || 'embedding',
+        },
+        override,
+      )
     : undefined
   const memories = retrieveMemories(query, st.memories, queryVec, 6)
   const cross = retrieveCrossSessionContext(query, st.sessions, session.id, 4)

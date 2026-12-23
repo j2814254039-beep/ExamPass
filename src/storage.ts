@@ -24,7 +24,9 @@ export type UserConfigSnapshot = Pick<
     separatePersona?: boolean
     assistantPersona?: string
     vectorEnabled?: boolean
+    embeddingApiUrl?: string
     embeddingModel?: string
+    embeddingProfileId?: string
   }
 }
 
@@ -49,7 +51,9 @@ export function extractConfig(data: Data): UserConfigSnapshot {
           separatePersona: st.separatePersona,
           assistantPersona: st.assistantPersona,
           vectorEnabled: st.vectorEnabled,
+          embeddingApiUrl: st.embeddingApiUrl,
           embeddingModel: st.embeddingModel,
+          embeddingProfileId: st.embeddingProfileId,
         }
       : undefined,
   }

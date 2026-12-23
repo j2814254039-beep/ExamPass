@@ -184,7 +184,15 @@ export function Settings({
   const [newProfileName, setNewProfileName] = useState('')
   const [newMemText, setNewMemText] = useState('')
   const [memBusy, setMemBusy] = useState(false)
+  const [embKeyRaw, setEmbKeyRaw] = useState('')
+  const [embKeyReady, setEmbKeyReady] = useState(false)
   const checkId = useRef(0)
+
+  useEffect(() => {
+    hasKey('embedding')
+      .then(setEmbKeyReady)
+      .catch(() => setEmbKeyReady(false))
+  }, [])
 
   const st: AssistantState = data.assistant || {}
   const profiles: AiProfile[] = st.profiles?.length
@@ -261,7 +269,11 @@ export function Settings({
     setMemBusy(true)
     try {
       const vector = st.vectorEnabled
-        ? await createEmbedding(text, st.embeddingModel || 'text-embedding-3-small')
+        ? await createEmbedding(text, {
+            model: st.embeddingModel || 'text-embedding-3-small',
+            apiUrl: st.embeddingApiUrl,
+            slot: st.embeddingProfileId || 'embedding',
+          })
         : undefined
       const item: MemoryItem = {
         id: crypto.randomUUID().slice(0, 8),
@@ -734,15 +746,116 @@ export function Settings({
               Embeddings 接口。关闭时使用免费的本地关键词匹配，零额外消耗。
             </small>
             {st.vectorEnabled && (
-              <label className="field">
-                Embedding 模型名称
-                <input
-                  type="text"
-                  value={st.embeddingModel || 'text-embedding-3-small'}
-                  placeholder="例如 text-embedding-3-small、BAAI/bge-m3"
-                  onChange={(e) => updateAssistant({ embeddingModel: e.target.value })}
-                />
-              </label>
+              <div className="stack">
+                <div className="preset-pills" aria-label="Embedding 快捷预设">
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() =>
+                      updateAssistant({
+                        embeddingApiUrl: 'https://api.siliconflow.cn/v1/embeddings',
+                        embeddingModel: 'BAAI/bge-m3',
+                      })
+                    }
+                  >
+                    硅基流动 BGE-M3
+                  </button>
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() =>
+                      updateAssistant({
+                        embeddingApiUrl: 'https://api.openai.com/v1/embeddings',
+                        embeddingModel: 'text-embedding-3-small',
+                      })
+                    }
+                  >
+                    OpenAI
+                  </button>
+                  <button
+                    type="button"
+                    className="outline"
+                    onClick={() =>
+                      updateAssistant({
+                        embeddingApiUrl: 'http://127.0.0.1:11434/v1/embeddings',
+                        embeddingModel: 'nomic-embed-text',
+                      })
+                    }
+                  >
+                    本地 Ollama
+                  </button>
+                </div>
+                <label className="field">
+                  Embedding 接口地址（API URL）
+                  <input
+                    type="url"
+                    value={st.embeddingApiUrl || ''}
+                    placeholder="例如 https://api.siliconflow.cn/v1/embeddings 或 .../v1"
+                    onChange={(e) => updateAssistant({ embeddingApiUrl: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Embedding 模型名称
+                  <input
+                    type="text"
+                    value={st.embeddingModel || 'text-embedding-3-small'}
+                    placeholder="例如 BAAI/bge-m3、text-embedding-3-small"
+                    onChange={(e) => updateAssistant({ embeddingModel: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Embedding 密钥来源
+                  <select
+                    aria-label="Embedding 密钥来源"
+                    value={st.embeddingProfileId || 'embedding'}
+                    onChange={(e) => updateAssistant({ embeddingProfileId: e.target.value })}
+                  >
+                    <option value="embedding">独立 Embedding API Key</option>
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        复用配置「{p.name}」的密钥
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {(!st.embeddingProfileId || st.embeddingProfileId === 'embedding') && (
+                  <div className="row">
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      aria-label="独立 Embedding API Key"
+                      placeholder={embKeyReady ? '已设置 Embedding Key（输入新密钥替换）' : '输入独立 Embedding API Key'}
+                      value={embKeyRaw}
+                      onChange={(e) => setEmbKeyRaw(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="outline"
+                      disabled={!embKeyRaw.trim()}
+                      onClick={async () => {
+                        await saveKey(embKeyRaw, 'embedding')
+                        setEmbKeyReady(true)
+                        setEmbKeyRaw('')
+                      }}
+                    >
+                      保存
+                    </button>
+                    {embKeyReady && (
+                      <button
+                        type="button"
+                        className="icon"
+                        aria-label="删除 Embedding Key"
+                        onClick={async () => {
+                          await saveKey('', 'embedding')
+                          setEmbKeyReady(false)
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 

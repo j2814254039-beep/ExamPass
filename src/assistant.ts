@@ -44,7 +44,9 @@ export type AssistantState = {
   separatePersona?: boolean
   assistantPersona?: string
   vectorEnabled?: boolean
+  embeddingApiUrl?: string
   embeddingModel?: string
+  embeddingProfileId?: string
   memories?: MemoryItem[]
   userProfile?: UserProfile
   sessions?: ChatSession[]
