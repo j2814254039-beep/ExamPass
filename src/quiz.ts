@@ -90,6 +90,7 @@ export type Data = {
   materials?: MaterialDoc[]
   theme?: ThemeId
   decorations?: boolean
+  introDismissed?: boolean
   ai?: Partial<AiConfig>
 }
 

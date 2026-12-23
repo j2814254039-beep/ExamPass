@@ -3397,6 +3397,65 @@ dialog,
   flex: none;
 }
 
+.quick-start {
+  margin-top: 22px;
+  padding: 12px 20px 20px;
+}
+.quick-start h2 {
+  font-size: 19px;
+}
+.quick-start ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.quick-start li button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  white-space: normal;
+  color: var(--accent);
+  gap: 9px;
+}
+.quick-start li button:hover b {
+  text-decoration: underline;
+}
+.quick-start li button span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  background: var(--action);
+  color: var(--on-action);
+}
+.quick-start p {
+  color: var(--muted);
+  margin: 0 0 0 34px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+@media (max-width: 990px) {
+  .quick-start ol {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .quick-start {
+    margin-top: 14px;
+    padding: 8px 14px 16px;
+  }
+  .quick-start h2 {
+    font-size: 17px;
+  }
+}
 .api-notice {
   display: grid;
   gap: 12px;

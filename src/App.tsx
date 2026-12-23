@@ -34,7 +34,7 @@ import { Logo, Books } from './Artwork.tsx'
 import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
-import { HomeView } from './HomeView.tsx'
+import { HomeView, QuickStart } from './HomeView.tsx'
 import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
 import { MaterialsView, type MaterialFocus } from './MaterialsView.tsx'
 import { PracticeSetupView } from './PracticeSetupView.tsx'
@@ -197,6 +197,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   }
   function navigate(target: PageView) {
     if (busy) return
+    if (view === '首页' && target !== '首页' && !data.introDismissed) update({ introDismissed: true })
     setLedger(null)
     if (target !== '资料库') setMatFocus(null)
     setModal(null)
@@ -630,6 +631,21 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         <main className="wrap" hidden={ledger !== null}>
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
+        {view === '首页' && !data.introDismissed && (
+          <QuickStart
+            hasBank={!!bank}
+            practice={() => {
+              if (bank) navigate('练习')
+              else {
+                update({ introDismissed: true })
+                restoreExample()
+              }
+            }}
+            settings={() => navigate('设置')}
+            startImport={() => navigate('导入资料')}
+            skip={() => update({ introDismissed: true })}
+          />
+        )}
         {!bank && (view === '首页' || view === '练习' || view === '题库') && (
           <section className="page-view">
             <div className="card empty-state empty-banks stack" data-pose="books">
@@ -705,6 +721,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 <Wallet />AI 消费明细 · {money(usage)}
               </button>
               <button className="link" onClick={() => document.getElementById('secret')?.focus()}>填写 API Key</button>
+              <button className="link" onClick={() => {
+                update({ introDismissed: false })
+                navigate('首页')
+              }}>重看新手引导</button>
             </ApiGuide>
             <Settings keys={keys} data={data} update={update} />
           </div>
