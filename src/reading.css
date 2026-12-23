@@ -310,7 +310,13 @@
 :root[data-theme='minimal-dark'] .study-text [data-highlight='rose'],
 :root[data-theme='minimal-dark'] .study-tools [data-highlight='gold'],
 :root[data-theme='minimal-dark'] .study-tools [data-highlight='mint'],
-:root[data-theme='minimal-dark'] .study-tools [data-highlight='rose'] {
+:root[data-theme='minimal-dark'] .study-tools [data-highlight='rose'],
+:root[data-theme='steins-gate'] .study-text [data-highlight='gold'],
+:root[data-theme='steins-gate'] .study-text [data-highlight='mint'],
+:root[data-theme='steins-gate'] .study-text [data-highlight='rose'],
+:root[data-theme='steins-gate'] .study-tools [data-highlight='gold'],
+:root[data-theme='steins-gate'] .study-tools [data-highlight='mint'],
+:root[data-theme='steins-gate'] .study-tools [data-highlight='rose'] {
   color: #f5f8ff;
 }
 .mark-style-toggle button {
@@ -336,7 +342,9 @@
 :root[data-theme='night'] .study-text [data-highlight][data-mark-style='underline'],
 :root[data-theme='night'] .study-tools [data-highlight][data-mark-style='underline'],
 :root[data-theme='minimal-dark'] .study-text [data-highlight][data-mark-style='underline'],
-:root[data-theme='minimal-dark'] .study-tools [data-highlight][data-mark-style='underline'] {
+:root[data-theme='minimal-dark'] .study-tools [data-highlight][data-mark-style='underline'],
+:root[data-theme='steins-gate'] .study-text [data-highlight][data-mark-style='underline'],
+:root[data-theme='steins-gate'] .study-tools [data-highlight][data-mark-style='underline'] {
   color: color-mix(in srgb, var(--highlight) 72%, #ffffff);
   text-decoration-color: color-mix(in srgb, var(--highlight) 85%, #ffffff);
 }

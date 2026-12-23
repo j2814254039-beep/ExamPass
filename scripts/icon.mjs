@@ -30,6 +30,11 @@ const palettes = {
     feather: ['#fafafa', '#e4e4e7', '#a1a1aa'],
     shaft: ['#d4d4d8', '#71717a', '#3f3f46'],
   },
+  'steins-gate': {
+    sky: ['#1f140d', '#090b0f'],
+    feather: ['#fff3e0', '#ffc98b', '#ff8c38'],
+    shaft: ['#ff9d42', '#ff6a00', '#a63600'],
+  },
 }
 
 function tintedMark(palette) {

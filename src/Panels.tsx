@@ -382,7 +382,7 @@ export function Settings({
           界面主题风格
         </h3>
         <div className="theme-grid">
-          {THEMES.map((t) => (
+          {THEMES.filter((t) => !t.hidden || data.steinsGateUnlocked || currentTheme === t.id).map((t) => (
             <button
               key={t.id}
               data-art={t.id}

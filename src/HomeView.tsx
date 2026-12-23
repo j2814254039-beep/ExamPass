@@ -1,11 +1,12 @@
 import { BookOpen, ChevronRight, FolderOpen, NotebookPen, Play, SlidersHorizontal } from 'lucide-react'
-import { sectionOf, sortSections, type Bank } from './quiz.ts'
+import { sectionOf, sortSections, type Bank, type ThemeId } from './quiz.ts'
 
 const chapterPoses = ['read', 'hint', 'books']
 
 export function HomeView({
   banks,
   activeBank,
+  theme,
   onReplay,
   onContinuePractice,
   onOpenSetup,
@@ -17,6 +18,7 @@ export function HomeView({
 }: {
   banks: Bank[]
   activeBank: Bank
+  theme?: ThemeId
   onReplay?: () => void
   onContinuePractice: () => void
   onOpenSetup: (bank: Bank) => void
@@ -36,6 +38,13 @@ export function HomeView({
     <div className="page-view home-view">
       <section className="home-hero">
         <div className="hero-copy stack">
+          {theme === 'steins-gate' && (
+            <div className="nixie-meter" aria-label="世界线变动率 1.048596">
+              <span>DIVERGENCE</span>
+              <b>1.048596</b>
+              <span>STEINS;GATE</span>
+            </div>
+          )}
           <h1>{activeBank.name}</h1>
           <p className="hero-meta">
             共 {activeBank.questions.length} 题 · {activeSections.length} 章 · 已答 {activeDone} 题

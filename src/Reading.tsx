@@ -30,10 +30,13 @@ export async function registerCustomFont(id: string, data: ArrayBuffer) {
 }
 
 function colors(theme: ThemeId, prefs?: ReadingPrefs) {
-  const dark = theme === 'night' || theme === 'minimal-dark'
-  const defaultColors = dark
-    ? { concept: '#88d2ff', focus: '#ffcf75', trap: '#ffa2b7' }
-    : { concept: '#00649b', focus: '#8d4b00', trap: '#b22552' }
+  const dark = theme === 'night' || theme === 'minimal-dark' || theme === 'steins-gate'
+  const defaultColors =
+    theme === 'steins-gate'
+      ? { concept: '#38d996', focus: '#ff9b42', trap: '#ff6b7a' }
+      : dark
+        ? { concept: '#88d2ff', focus: '#ffcf75', trap: '#ffa2b7' }
+        : { concept: '#00649b', focus: '#8d4b00', trap: '#b22552' }
   return { ...defaultColors, ...prefs?.colors?.[theme] }
 }
 
@@ -45,6 +48,7 @@ export function highlightColors(theme: ThemeId, prefs?: ReadingPrefs): Record<Pr
     manga: { gold: '#ffd84d', mint: '#9be7c4', rose: '#ffaac5' },
     'minimal-light': { gold: '#fef08a', mint: '#bbf7d0', rose: '#fecdd3' },
     'minimal-dark': { gold: '#5c4b14', mint: '#14493a', rose: '#5e2337' },
+    'steins-gate': { gold: '#6e3b0d', mint: '#124f3c', rose: '#6a1f36' },
   }
   return { ...defaults[theme], ...prefs?.highlights?.[theme] }
 }

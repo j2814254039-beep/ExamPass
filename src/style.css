@@ -3926,3 +3926,112 @@ dialog,
     font-size: 11px;
   }
 }
+
+/* ==========================================================================
+   Hidden Theme: Steins;Gate (World Line 1.048596 · Future Gadget Lab)
+   ========================================================================== */
+:root[data-theme='steins-gate'] {
+  --bg: #0b0e13;
+  --ink: #f3ece2;
+  --muted: #a69c8e;
+  --blue: #ff7a1a;
+  --accent: #ff7a1a;
+  --wash: #231912;
+  --line: #2d251e;
+  --green: #38d996;
+  --mint: #102a21;
+  --red: #ff5c6c;
+  --rose: #31161c;
+  --paper: #131820;
+  --border-color: #3a2b1e;
+  --accent-soft: #261a11;
+  --accent-pop: #142822;
+  --accent-pop-ink: #4be3a4;
+  --panel-shadow: 0 4px 16px #00000070;
+  --panel-shadow-lg: 0 8px 28px #00000088;
+  --hero-bg: linear-gradient(125deg, #1b130d 0%, #2a180b 52%, #101f1b 100%);
+  --rail-bg: #0f131a;
+  --surface-tint: #181e27;
+}
+:root[data-theme='steins-gate'] body {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 138, 42, 0.025) 0px,
+      rgba(255, 138, 42, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  background-size: auto;
+}
+:root[data-theme='steins-gate'] .home-hero {
+  border-color: #ff7a1a66;
+  box-shadow: 0 0 28px #ff7a1a22, var(--panel-shadow-lg);
+}
+:root[data-theme='steins-gate'] .solid {
+  background: linear-gradient(135deg, #ff7a1a, #e85d04);
+  border-color: #ff8c38;
+  color: #0e0a07;
+  font-weight: 700;
+}
+:root[data-theme='steins-gate'] .solid:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ff923c, #ff7a1a);
+  color: #0e0a07;
+}
+:root[data-theme='steins-gate'] .rail-nav button[aria-current='page'] {
+  background: #281b11;
+  color: #ff9b42;
+  border-color: #ff7a1a;
+  box-shadow: 0 0 12px #ff7a1a2e;
+}
+:root[data-theme='steins-gate'] .hero-light {
+  background: #ff7a1a;
+  color: #110b06;
+  border-color: #ff9c47;
+}
+:root[data-theme='steins-gate'] .hero-light:hover:not(:disabled) {
+  background: #ff923c;
+  color: #110b06;
+}
+:root[data-theme='steins-gate'] .brand-text small {
+  color: #38d996;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+.nixie-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(10, 12, 16, 0.82);
+  border: 1px solid #ff7a1a70;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #38d996;
+  box-shadow: 0 0 14px #ff7a1a28;
+}
+.nixie-meter b {
+  font-size: 16px;
+  color: #ff9c42;
+  text-shadow: 0 0 8px #ff7a1a, 0 0 16px #ff5500aa;
+}
+.sg-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: #12161e;
+  border: 1.5px solid #ff7a1a;
+  color: #ffb166;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  box-shadow: 0 0 24px #ff7a1a44, 0 10px 30px #00000080;
+  max-width: calc(100vw - 24px);
+  text-align: center;
+}

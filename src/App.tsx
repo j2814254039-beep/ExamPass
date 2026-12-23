@@ -121,6 +121,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [resetTarget, setResetTarget] = useState('')
   const [search, setSearch] = useState('')
   const [bankFilter, setBankFilter] = useState('all')
+  const [sgToast, setSgToast] = useState('')
+  const logoClicks = useRef<number[]>([])
   const card = useRef<HTMLDivElement>(null)
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
@@ -586,6 +588,19 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank?.id)) || bank
   const managedBank = data.banks.find((b) => b.id === managingId) || bank
 
+  function onLogoClick() {
+    const now = Date.now()
+    logoClicks.current = [...logoClicks.current.filter((t) => now - t < 2500), now]
+    if (logoClicks.current.length >= 5) {
+      logoClicks.current = []
+      update({ steinsGateUnlocked: true, theme: 'steins-gate', decorations: true })
+      setSgToast('WORLD LINE 1.048596 · 隐藏主题「命运石之门」已激活！El Psy Kongroo.')
+      setTimeout(() => setSgToast(''), 4500)
+      return
+    }
+    navigate('首页')
+  }
+
   const minimalTheme = currentTheme === 'minimal-light' || currentTheme === 'minimal-dark'
   const focused = ledger === null && !!bank && focus && view === '练习'
   return (
@@ -605,11 +620,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     >
       <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : minimalTheme || data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
-        <button className="brand" onClick={() => navigate('首页')}>
+        <button className="brand" onClick={onLogoClick}>
           <Logo src={icon.logo} />
           <span className="brand-text">
             <b>ExamPass</b>
-            <small>漫画复习台</small>
+            <small>{currentTheme === 'steins-gate' ? 'LAB MEM 004 · 1.048596' : '漫画复习台'}</small>
           </span>
         </button>
         <nav className="rail-nav">
@@ -651,7 +666,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
       <div className="stage">
         <header className="mobile-bar">
-          <button className="brand" onClick={() => navigate('首页')}>
+          <button className="brand" onClick={onLogoClick}>
             <Logo src={icon.logo} />
             ExamPass
           </button>
@@ -720,10 +735,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             </div>
           </section>
         )}
+        {sgToast && (
+          <div className="sg-toast" role="status">
+            {sgToast}
+          </div>
+        )}
         {view === '首页' && bank && (
           <HomeView
             banks={data.banks}
             activeBank={bank}
+            theme={currentTheme}
             onReplay={guiding ? undefined : replayIntro}
             onContinuePractice={() => navigate('练习')}
             onOpenSetup={(b) => openBankSetup(b)}
