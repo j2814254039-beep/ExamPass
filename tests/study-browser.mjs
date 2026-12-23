@@ -205,6 +205,8 @@ try {
   await click('添加')
   await click('保存标注')
   await raw.locator('[data-highlight=custom]').waitFor()
+  await page.getByLabel('存入资料文件',{exact:true}).setInputFiles({name:'课件.jpg',mimeType:'image/jpeg',buffer:Buffer.from('skipped')})
+  await page.getByText(/已跳过 1 张图片。资料库只提取文档文字/).waitFor()
   await page.getByLabel('存入资料文件',{exact:true}).setInputFiles({name:'独立资料.txt',mimeType:'text/plain',buffer:Buffer.from('本页只有测试材料。')})
   await page.getByText('独立资料.txt').first().waitFor()
   await raw.getByText('本页只有测试材料。').or(page.getByText('本页只有测试材料。')).first().waitFor()

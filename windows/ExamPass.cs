@@ -120,7 +120,8 @@ internal sealed class ExamPass : Form {
     }
     async void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
         if (args.Source != Home) return;
-        var json = new JavaScriptSerializer { MaxJsonLength = 4500000 };
+        // A 15 MiB image needs 20 MiB of base64 plus the nested JSON message.
+        var json = new JavaScriptSerializer { MaxJsonLength = 22 * 1024 * 1024 };
         int id=0, status=200;
         string body="";
         try {

@@ -212,7 +212,7 @@ export function MaterialsView({
     setReading('正在读取资料文件…')
     try {
       const existing = materials.map((m) => ({ path: m.name, pages: m.pages }))
-      const { docs: added, ignored } = await readDocuments(
+      const { docs: added, ignored, skippedImages } = await readDocuments(
         picked,
         existing,
         (s) => setReading(s),
@@ -231,8 +231,12 @@ export function MaterialsView({
           })),
         )
         setMode('files')
-        setInfo(`已存入 ${valid.length} 份资料文件。${ignored ? `（忽略 ${ignored} 个重复或不支持的文件）` : ''}`)
       }
+      const notices = []
+      if (valid.length) notices.push(`已存入 ${valid.length} 份资料文件。`)
+      if (skippedImages) notices.push(`已跳过 ${skippedImages} 张图片。资料库只提取文档文字。请到「导入」开启图片识别后重新选择图片。`)
+      if (ignored) notices.push(`已忽略 ${ignored} 个重复或不支持的文件。`)
+      setInfo(notices.join(''))
       if (failed.length) {
         setError(`以下 ${failed.length} 份文件未读取到文字：${failed.map((f) => f.path.split('/').pop()).join('、')}`)
       }
@@ -387,7 +391,7 @@ export function MaterialsView({
           <span>{reading}</span>
         </div>
       )}
-      {info && <p className="info-banner">{info}</p>}
+      {info && <p role="status" className="info-banner">{info}</p>}
       {error && (
         <div className="soft-note between">
           <span>{error}</span>

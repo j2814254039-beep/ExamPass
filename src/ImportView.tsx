@@ -547,7 +547,7 @@ export function ImportView({
             >
               <FileUp />
               <strong>拖拽文件或整个文件夹到这里</strong>
-              <small>支持 PPTX、文字版 PDF、DOCX、TXT、MD（开启下方选项后支持 PNG/JPG/WebP 图片）· 单文件最大 40 MB</small>
+              <small>PPTX、文字版 PDF、DOCX、TXT、MD 每份最多 40 MB。开启图片识别后可添加 PNG、JPG、WebP、BMP，每张最多 15 MB。</small>
               <div className="row upload-btns">
                 <label className="solid picker-btn">
                   选择文件
@@ -602,9 +602,10 @@ export function ImportView({
               </label>
               <small className="muted">
                 {enableImageOcr
-                  ? '费用提醒：识别图片会消耗较多视觉 Token，费用可能比纯文本更贵（以 DeepSeek / 当前所选渠道实际消费为准，需模型支持识图）。'
-                  : '默认关闭：未激活时会自动跳过图片文件，不产生额外识图费用。'}
+                  ? '选入的每张图片都会发给当前 AI 服务识别并按量计费。请确认模型支持识图。'
+                  : '默认跳过图片，不会产生识图费用。'}
               </small>
+              <small className="muted">文档只提取文字。课件里的插图和扫描页请先另存为图片，再与文档一起导入。</small>
             </div>
 
             {failedDocs.length > 0 && (

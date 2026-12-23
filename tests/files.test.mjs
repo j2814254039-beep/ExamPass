@@ -29,3 +29,19 @@ test('image files are skipped by default and converted to text pages when OCR is
   assert.equal(recognized.docs.length, 1)
   assert.match(recognized.docs[0].pages[0].text, /后进先出/)
 })
+
+test('folder images without MIME metadata and text can be imported together', async () => {
+  const picked = ['page.JPG', 'note.txt', 'figure.WeBp', 'scan.png', 'drawing.bmp'].map((path) => ({
+    path, file: async () => new File(['原文'], path),
+  }))
+  const types = []
+  const { docs } = await readDocuments(picked, [], () => {}, () => false, {
+    ocrImage: async (file) => {
+      types.push(file.type)
+      return file.text()
+    },
+  })
+  assert.deepEqual(types, ['image/jpeg', 'image/webp', 'image/png', 'image/bmp'])
+  assert.equal(docs.length, picked.length)
+  assert.ok(docs.every((doc) => doc.pages[0].text === '原文'))
+})

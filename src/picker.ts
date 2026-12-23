@@ -3,8 +3,12 @@ import type { Page } from './quiz.ts'
 
 export type Picked = { path: string; file: () => Promise<File> }
 export type SourceDoc = { path: string; pages: Page[]; error?: string }
-export const accept = '.pptx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp'
-export const isImageFile = (path: string) => /\.(png|jpe?g|webp|bmp)$/i.test(path)
+export const accept = '.pptx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.bmp'
+function imageType(path: string) {
+  const ext = path.match(/\.(png|jpe?g|webp|bmp)$/i)?.[1]?.toLowerCase()
+  return ext ? 'image/' + (ext === 'jpg' ? 'jpeg' : ext) : ''
+}
+export const isImageFile = (path: string) => !!imageType(path)
 export const supported = (path: string) =>
   /\.(pptx|pdf|docx|txt|md|png|jpe?g|webp|bmp)$/i.test(path) &&
   !path.split('/').some((p) => p.startsWith('.') || p.startsWith('~$'))
@@ -70,7 +74,10 @@ export async function readDocuments(
       let pages: Page[]
       if (isImageFile(pick.path)) {
         if (file.size > 15 * 1024 * 1024) throw Error('单张图片请控制在 15 MB 以内。')
-        const recognized = await options!.ocrImage!(file, name)
+        // Android folder selections do not carry MIME types. Data URLs need the image type.
+        const type = imageType(pick.path)
+        const image = file.type === type ? file : new File([file], file.name, { type })
+        const recognized = await options!.ocrImage!(image, name)
         pages = textPages(recognized)
         if (!pages.some((p) => p.text)) throw Error('AI 未能从该图片识别出文字。')
       } else {
