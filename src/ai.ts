@@ -460,6 +460,7 @@ export async function generateChapterNotes(
   pages: Page[],
   bankName: string,
   bankId?: string,
+  existing?: Job['existing'],
 ): Promise<ChapterNote[]> {
   if (!questions.length) return []
   const bySection = new Map<string, Question[]>()
@@ -499,7 +500,7 @@ export async function generateChapterNotes(
           prompt,
           [
             user(
-              JSON.stringify({ 题库: bankName, 章节: section, 资料片段: excerpt, 本章题目要点: qSummary }),
+              JSON.stringify({ 题库: bankName, 已有题库结构: existing, 章节: section, 资料片段: excerpt, 本章题目要点: qSummary }),
             ),
           ],
           true,

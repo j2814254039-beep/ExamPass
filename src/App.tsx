@@ -48,6 +48,7 @@ import { types, correctAnswer, sectionOf, sortSections, citations, originSummary
 import { example, initialData } from './example.ts'
 import { RequestCost, UsageView } from './UsageView.tsx'
 import { accountOf, charge, money, onUsage, updateUsage } from './usage.ts'
+import { mergeBank } from './merge.ts'
 import { restore } from './storage.ts'
 
 type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
@@ -100,6 +101,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [tasks, setTasks] = useState<BackgroundTask[]>([])
   const [reviewData, setReviewData] = useState<{
     taskId: string
+    destination?: string
+    chooseTarget?: boolean
     bank: Bank
     notice: string
     missedFiles: string[]
@@ -277,19 +280,31 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     update({ banks: [...data.banks, sample], active: bank?.id ?? sample.id })
     navigate(bank ? '题库' : '首页')
   }
-  function saveBank(b: Bank, taskId?: string) {
-    update({ banks: [b, ...data.banks], active: b.id })
+  function saveBank(b: Bank, taskId?: string, destination?: string) {
+    // Resolve against the latest bank, even if other jobs finished or answers changed during generation.
+    setData(d => {
+      const target = d.banks.find(item => accountOf(item) === destination)
+      if (!target) return { ...d, banks: [b, ...d.banks], active: b.id }
+      return {
+        ...d,
+        active: target.id,
+        banks: d.banks.map(item => item === target ? mergeBank(item, b) : item),
+        usage: d.usage?.map(row => row.bankId === b.id ? { ...row, bankId: accountOf(target) } : row),
+      }
+    })
     if (taskId) taskManager.current!.remove(taskId)
     setScope(null)
     setReviewData(null)
     setView('练习')
     window.scrollTo(0, 0)
   }
-  function openTaskReview(task: BackgroundTask) {
+  function openTaskReview(task: BackgroundTask, chooseTarget = false) {
     try {
       const { bank: built, notice } = buildBankFromTask(task)
       setReviewData({
         taskId: task.id,
+        destination: task.plan.merge?.account,
+        chooseTarget,
         bank: built,
         notice,
         missedFiles: task.missedFiles,
@@ -305,7 +320,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function saveTaskDirect(task: BackgroundTask) {
     try {
       const { bank: built } = buildBankFromTask(task)
-      saveBank(built, task.id)
+      saveBank(built, task.id, task.plan.merge?.account)
     } catch (e) {
       setError(message(e))
     }
@@ -703,23 +718,29 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
         {view === '导入资料' && (
           <ImportView
+            banks={data.banks}
             keys={keys}
             backLabel={backLabel}
             close={returnToStudy}
-            add={(b) => saveBank(b)}
+            add={(b, destination) => saveBank(b, undefined, destination)}
             onEnqueue={(task) => taskManager.current!.enqueue(task)}
           />
         )}
 
         {view === '核对题目' && reviewData && (
           <ReviewView
+            key={reviewData.taskId}
             initial={reviewData.bank}
-            notice={reviewData.notice}
+            banks={data.banks}
+            initialTarget={reviewData.destination}
+            chooseTarget={reviewData.chooseTarget}
+            notice={reviewData.destination && !data.banks.some(b => accountOf(b) === reviewData.destination)
+              ? '原题库已删除，保存时将新建题库。' + reviewData.notice : reviewData.notice}
             missedFiles={reviewData.missedFiles}
             retriedFiles={reviewData.retriedFiles}
             backLabel={backLabel}
             onBack={returnToStudy}
-            onSave={(b) => saveBank(b, reviewData.taskId)}
+            onSave={(b, destination) => saveBank(b, reviewData.taskId, destination)}
           />
         )}
 
@@ -1434,8 +1455,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       </div>
 
       <TaskDock
+        accounts={data.banks.map(accountOf)}
         usage={usage}
-        tasks={ledger === null ? tasks : []}
+        tasks={ledger !== null ? [] : view === '核对题目' ? tasks.filter(t => t.id !== reviewData?.taskId) : tasks}
         onStop={(id) => taskManager.current!.stop(id)}
         onRetry={(id) => taskManager.current!.retry(id)}
         onRemove={(id) => taskManager.current!.remove(id)}

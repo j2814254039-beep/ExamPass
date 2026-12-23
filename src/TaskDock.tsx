@@ -15,6 +15,7 @@ import { money, type Usage } from './usage.ts'
 import type { BackgroundTask } from './tasks.ts'
 
 export function TaskDock({
+  accounts,
   usage,
   tasks,
   onStop,
@@ -23,12 +24,13 @@ export function TaskDock({
   onReview,
   onSave,
 }: {
+  accounts: string[]
   usage: Usage[]
   tasks: BackgroundTask[]
   onStop: (id: string) => void
   onRetry: (id: string) => void
   onRemove: (id: string) => void
-  onReview: (task: BackgroundTask) => void
+  onReview: (task: BackgroundTask, merge?: boolean) => void
   onSave: (task: BackgroundTask) => void
 }) {
   const [expanded, setExpanded] = useState(true)
@@ -104,12 +106,13 @@ export function TaskDock({
               task.status === 'running' ||
               task.status === 'retrying' ||
               task.status === 'organizing'
+            const missing = task.plan.merge && !accounts.includes(task.plan.merge.account)
             const canSave = !working && task.questionCount > 0
             return (
               <div key={task.id} className="dock-task stack">
                 <div className="between">
                   <div className="dock-task-name">
-                    <strong>{task.name}</strong>
+                    <strong>{missing ? '原库已删除，将新建题库' : task.plan.merge ? '合并到「' + task.name + '」' : task.name}</strong>
                     <small>任务消费 · {money(usage.filter(r => r.bankId === task.id))}</small>
                     <small>
                       {task.status === 'planning'
@@ -201,8 +204,11 @@ export function TaskDock({
                         <Eye size={15} />
                         核对题目
                       </button>
+                      {accounts.length > 0 && (!task.plan.merge || missing) && (
+                        <button type="button" className="outline" onClick={() => onReview(task, true)}>合并到已有题库</button>
+                      )}
                       <button data-pose="go" type="button" className="solid" onClick={() => onSave(task)}>
-                        保存并练习
+                        {task.plan.merge && !missing ? '合并并练习' : '保存并练习'}
                         <ChevronRight size={16} />
                       </button>
                     </>

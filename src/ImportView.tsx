@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   BookMarked,
@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import { KeyForm, Sources, message, type KeyProps } from './Panels.tsx'
 import { prepare, type Job, type Mode, type Plan, type Strategy } from './batch.ts'
+import { mergeBank, mergeTarget } from './merge.ts'
+import { accountOf } from './usage.ts'
 import { textPages } from './files.ts'
 import {
   accept,
@@ -57,6 +59,9 @@ function docChars(doc: SourceDoc) {
 
 export function ReviewView({
   initial,
+  banks,
+  initialTarget,
+  chooseTarget,
   notice,
   missedFiles = [],
   retriedFiles = [],
@@ -65,14 +70,32 @@ export function ReviewView({
   onSave,
 }: {
   initial: Bank
+  banks: Bank[]
+  initialTarget?: string
+  chooseTarget?: boolean
   notice: string
   missedFiles?: string[]
   retriedFiles?: string[]
   backLabel?: string
   onBack: () => void
-  onSave: (b: Bank) => void
+  onSave: (b: Bank, destination?: string) => void
 }) {
   const [preview, setPreview] = useState(initial)
+  const [targetId, setTargetId] = useState(initialTarget ?? '')
+  const [merging, setMerging] = useState(!!chooseTarget || banks.some(b => accountOf(b) === initialTarget))
+  const target = merging ? banks.find(b => accountOf(b) === targetId) : undefined
+  const [assign, setAssign] = useState(new Map<string, string>())
+  const sections = (bank: Bank) => [...new Set(bank.questions.map(q => sectionOf(q, bank.pages)))]
+  const prepared = useMemo(() => {
+    if (!target || !assign.size) return preview
+    return {
+      ...preview,
+      questions: preview.questions.map(q => ({ ...q, section: assign.get(sectionOf(q, preview.pages)) || q.section })),
+      notes: preview.notes?.map(n => ({ ...n, section: assign.get(n.section) || n.section })),
+    }
+  }, [preview, target, assign])
+  const added = useMemo(() => target ? mergeBank(target, prepared).questions.length - target.questions.length : 0, [target, prepared])
+  const save = () => onSave(prepared, target && accountOf(target))
   const originals = preview.questions.filter((q) => q.source.kind === 'original').length
   const derived = preview.questions.length - originals
   return (
@@ -88,8 +111,8 @@ export function ReviewView({
             <p className="muted">保存前检查题目、答案、解析与原文出处</p>
           </div>
         </div>
-        <button data-pose="go" className="solid" onClick={() => onSave(preview)}>
-          保存并练习
+        <button data-pose="go" className="solid" disabled={merging && !target} onClick={save}>
+          {merging ? '合并并练习' : '保存并练习'}
           <ChevronRight />
         </button>
       </div>
@@ -114,14 +137,37 @@ export function ReviewView({
       </div>
 
       <div className="card stack">
-        <label className="field">
+        {banks.length > 0 && <div className="row">
+          <button type="button" className={merging ? 'outline' : 'solid'} aria-pressed={!merging} onClick={() => setMerging(false)}>新建题库</button>
+          <button type="button" className={merging ? 'solid' : 'outline'} aria-pressed={merging} onClick={() => setMerging(true)}>合并到已有题库</button>
+        </div>}
+        {merging ? <>
+          <label className="field">目标题库
+            <select autoFocus={chooseTarget} value={target?.id ? targetId : ''} onChange={e => {setTargetId(e.target.value); setAssign(new Map())}}>
+              <option value="">请选择已有题库</option>
+              {banks.map(b => <option key={b.id} value={accountOf(b)}>{b.name} · {b.questions.length} 题</option>)}
+            </select>
+          </label>
+          <small>只在本机合并，不会重复请求 AI。原题库的进度和个人笔记都会保留。</small>
+          {target && <>
+            <p className="info-banner">合并到「{target.name}」，新增 {added} 题，跳过 {preview.questions.length - added} 道重复题。</p>
+            <details><summary>调整章节归属</summary>
+              {sections(preview).map(name => <label key={name} className="field">{name}
+                <select value={assign.get(name) || ''} onChange={e=>setAssign(new Map(assign).set(name,e.target.value))}>
+                  <option value="">沿用「{name}」</option>
+                  {sections(target).filter(s=>s!==name).map(s=><option key={s}>{s}</option>)}
+                </select>
+              </label>)}
+            </details>
+          </>}
+        </> : <label className="field">
           题库名称
           <input
             value={preview.name}
             maxLength={80}
             onChange={(e) => setPreview({ ...preview, name: e.target.value })}
           />
-        </label>
+        </label>}
         {retriedFiles.length > 0 && (
           <p className="info-banner">
             已对首轮未出题的 {retriedFiles.length} 份文件补充了一轮 AI 处理：{retriedFiles.join('、')}
@@ -190,8 +236,8 @@ export function ReviewView({
         <button className="outline" onClick={onBack}>
           {backLabel}
         </button>
-        <button data-pose="go" className="solid" onClick={() => onSave(preview)}>
-          保存并练习
+        <button data-pose="go" className="solid" disabled={merging && !target} onClick={save}>
+          {merging ? '合并并练习' : '保存并练习'}
           <ChevronRight />
         </button>
       </div>
@@ -200,6 +246,7 @@ export function ReviewView({
 }
 
 export function ImportView({
+  banks,
   keys,
   backLabel,
   close,
@@ -209,9 +256,12 @@ export function ImportView({
   keys: KeyProps
   backLabel: string
   close: () => void
-  add: (b: Bank) => void
+  banks: Bank[]
+  add: (b: Bank, target?: string) => void
   onEnqueue: (task: { name: string; file: string; plan: Plan; jobs: Job[] }) => void
 }) {
+  const [destination, setDestination] = useState('')
+  const target = banks.find(b => accountOf(b) === destination)
   const [name, setName] = useState('')
   const [docs, setDocs] = useState<SourceDoc[]>([])
   const [pasted, setPasted] = useState('')
@@ -356,6 +406,7 @@ export function ImportView({
     }
     setError('')
     const plan: Plan = {
+      merge: target && mergeTarget(target),
       mode,
       strategy,
       split,
@@ -368,7 +419,7 @@ export function ImportView({
       setError(isStyle ? '请先提供至少一份风格模板。' : '请先导入文件或粘贴学习资料。')
       return
     }
-    const bankName = defaultBankName()
+    const bankName = target?.name ?? defaultBankName()
     onEnqueue({
       name: bankName,
       file: defaultFileLabel(),
@@ -418,6 +469,8 @@ export function ImportView({
     return (
       <ReviewView
         initial={preview}
+        banks={banks}
+        initialTarget={target && accountOf(target)}
         notice={notice}
         onBack={() => setPreview(null)}
         onSave={add}
@@ -714,6 +767,19 @@ export function ImportView({
             </h3>
 
             <label className="field">
+              保存到题库
+              <select value={destination} onChange={e => setDestination(e.target.value)}>
+                <option value="">新建题库</option>
+                {banks.map(b => <option key={b.id} value={accountOf(b)}>合并到「{b.name}」 · {b.questions.length} 题</option>)}
+              </select>
+            </label>
+            {target ? <div className="soft-note">
+              <strong>追加到「{target.name}」</strong>
+              <p>保留原有进度、错题、收藏和笔记。调用 AI 时会附上题库名、章节名及每章题型数量，优先沿用原章节。</p>
+              <details><summary>查看已有结构</summary>
+                {mergeTarget(target).outline.章节.map(ch => <p key={ch.名称}>{ch.名称}　{Object.entries(ch.题型与题数).map(([type,n]) => type+' × '+n).join('、')}</p>)}
+              </details>
+            </div> : <label className="field">
               题库名称
               <input
                 value={name}
@@ -721,7 +787,7 @@ export function ImportView({
                 placeholder="例如，数据结构期末复习"
                 onChange={(e) => setName(e.target.value)}
               />
-            </label>
+            </label>}
 
             <div className="field">
               <span className="label-text">出题模式</span>

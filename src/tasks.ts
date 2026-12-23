@@ -54,6 +54,7 @@ export type NoteSynthesizer = (
   pages: Page[],
   bankName: string,
   bankId?: string,
+  existing?: Job['existing'],
 ) => Promise<ChapterNote[]>
 
 /**
@@ -145,7 +146,7 @@ export function createTaskManager(
     let syllabus = current.syllabus || []
 
     // Step 0: Before fanning out multiple concurrent jobs, infer one canonical chapter syllabus.
-    if (separate && planner && !syllabus.length && jobs.length > 1 && !stops.get(id)) {
+    if (separate && !plan.merge && planner && !syllabus.length && jobs.length > 1 && !stops.get(id)) {
       updateTask(id, (t) => ({ ...t, status: 'planning' }))
       try {
         const allPages = jobs.flatMap((j) => j.pages)
@@ -297,7 +298,7 @@ export function createTaskManager(
       !stops.get(id) &&
       (latest.status === 'done' || latest.status === 'partial') &&
       latest.questionCount > 0 &&
-      ((organizer && latest.jobs.length > 1 && latest.questionCount >= 2) || synthesizer)
+      ((!plan.merge && organizer && latest.jobs.length > 1 && latest.questionCount >= 2) || synthesizer)
     ) {
       const finalStatus = latest.status
       updateTask(id, (t) => ({ ...t, status: 'organizing' }))
@@ -305,7 +306,7 @@ export function createTaskManager(
       let notes = latest.notes
       try {
         const combined = combineTaskResults(latest)
-        if (organizer && latest.jobs.length > 1 && latest.questionCount >= 2) {
+        if (!plan.merge && organizer && latest.jobs.length > 1 && latest.questionCount >= 2) {
           try {
             sections = await organizer(
               combined.questions,
@@ -325,7 +326,7 @@ export function createTaskManager(
               sections && sections.length === combined.questions.length
                 ? combined.questions.map((q, i) => ({ ...q, section: sections![i] }))
                 : combined.questions
-            notes = await synthesizer(finalQuestions, combined.pages, latest.name, id)
+            notes = await synthesizer(finalQuestions, combined.pages, latest.name, id, plan.merge?.outline)
           } catch {
             // Optional structured notes failure never blocks saving extracted questions
           }
