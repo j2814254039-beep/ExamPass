@@ -3327,8 +3327,13 @@ dialog,
   padding: 0 12px;
   font-size: 13px;
 }
+.settings-grid small {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
 .ai-param-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }

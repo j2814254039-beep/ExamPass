@@ -167,8 +167,8 @@ export function RateSettings({ rate, update }: { rate?: Rate; update: (patch: Pa
       </summary>
       <div className="stack">
         <small>
-          人民币元 / 百万 tokens。使用 DeepSeek
-          官方服务可留空。自定义仅影响之后的估算，切换接口或模型时清除。缓存价格留空时按输入价格计算。
+          Token 是 AI 计量文字的单位。按服务商公布的每百万 token 人民币价格填写，使用默认 DeepSeek 模型可留空。
+          自定义单价只影响之后的费用估算，不改变实际扣费。切换接口或模型时会清除。
         </small>
         <div className="ai-param-grid">
           <label className="field">
@@ -180,6 +180,7 @@ export function RateSettings({ rate, update }: { rate?: Rate; update: (patch: Pa
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />
+            <small>AI 阅读资料、提问和指令的价格。</small>
           </label>
           <label className="field">
             输出单价
@@ -190,6 +191,7 @@ export function RateSettings({ rate, update }: { rate?: Rate; update: (patch: Pa
               value={output}
               onChange={(e) => setOutput(e.target.value)}
             />
+            <small>AI 生成题目和回答的价格。</small>
           </label>
           <label className="field">
             缓存命中单价
@@ -200,6 +202,7 @@ export function RateSettings({ rate, update }: { rate?: Rate; update: (patch: Pa
               value={cached}
               onChange={(e) => setCached(e.target.value)}
             />
+            <small>服务商复用已有输入时的价格。留空按输入单价计算。</small>
           </label>
         </div>
         <div className="row manage-head-actions">

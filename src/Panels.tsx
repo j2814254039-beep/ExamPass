@@ -139,6 +139,7 @@ export function KeyForm({ keys, guide = false }: { keys: KeyProps; guide?: boole
         <KeyRound size={17} />
         API Key {keys.ready && <small className="good">已设置</small>}
       </label>
+      <small>粘贴服务商生成的完整密钥。请勿填写登录密码，也不要把密钥发给别人。</small>
       <form
         className="row"
         onSubmit={(e) => {
@@ -287,6 +288,7 @@ export function Settings({
           />
           显示角色贴纸和主题背景
         </label>
+        <small>关闭后保留主题配色，隐藏插画。主题和下方偏好会自动保存在本机。</small>
       </section>
       <div className="settings-grid">
         <section className="card stack">
@@ -315,6 +317,11 @@ export function Settings({
             resetCheck()
             keys.onKey(value)
           } }} />
+          <small>
+            {native
+              ? '点服务商名称可切换接口和模型。切换前请删除旧密钥，再填写新服务商的密钥。'
+              : '网页版使用 DeepSeek 官方服务，首次使用保留默认设置即可。'}
+          </small>
           <div className="preset-pills" aria-label="快捷渠道预设">
             {CHANNEL_PRESETS.filter((p) => native || p.label === 'DeepSeek').map((p) => (
               <button
@@ -336,6 +343,7 @@ export function Settings({
               placeholder="https://api.deepseek.com/chat/completions 或 /v1"
               onChange={(e) => updateAi({ apiUrl: e.target.value })}
             />
+            <small>这是接收密钥和 AI 请求的地址。{native ? '只填写你信任的服务商提供的地址。' : '网页版已固定，无需填写。'}</small>
           </label>
           <label className="field">
             模型名称（Model）
@@ -356,6 +364,7 @@ export function Settings({
                 {testing ? '校验中…' : '校验并获取模型'}
               </button>
             </div>
+            <small>决定由哪个 AI 回答，速度和价格可能不同。「校验并获取模型」只查询可用模型，不会发送课件。</small>
           </label>
           {checkMsg && <p className="good" role="status">{checkMsg}。实际出题还需可用余额。</p>}
           {checkErr && <p role="alert">{checkErr}</p>}
@@ -375,9 +384,11 @@ export function Settings({
                   </option>
                 ))}
               </select>
+              <small>选中后会替换上方模型名称，下一次 AI 请求就会使用它。</small>
             </label>
           )}
           <RateSettings key={JSON.stringify([ai.apiUrl, ai.model])} rate={ai.rate} update={updateAi} />
+          <small>以下三项影响 AI 的表达方式。留空使用模型默认值，部分模型可能忽略这些设置。</small>
           <div className="ai-param-grid">
             <label className="field">
               温度 (0~2)
@@ -390,6 +401,7 @@ export function Settings({
                 value={ai.temperature ?? ''}
                 onChange={(e) => updateAi({ temperature: parseNum(e.target.value) })}
               />
+              <small>越低越稳定，越高越灵活。提取原题时建议留空或调低。</small>
             </label>
             <label className="field">
               重复惩罚 (-2~2)
@@ -402,6 +414,7 @@ export function Settings({
                 value={ai.frequencyPenalty ?? ''}
                 onChange={(e) => updateAi({ frequencyPenalty: parseNum(e.target.value) })}
               />
+              <small>正值减少用词重复，负值鼓励重复。专业术语较多时建议留空。</small>
             </label>
             <label className="field">
               话题惩罚 (-2~2)
@@ -414,10 +427,11 @@ export function Settings({
                 value={ai.presencePenalty ?? ''}
                 onChange={(e) => updateAi({ presencePenalty: parseNum(e.target.value) })}
               />
+              <small>正值鼓励引入新话题，负值让回答更贴近已有话题。复习时建议留空。</small>
             </label>
           </div>
           <p className="muted">
-            <ShieldCheck size={17} /> 练习记录保存在本机，不做云同步。留空参数将使用所选模型的默认值。
+            <ShieldCheck size={17} /> 「恢复默认」重置接口、模型、单价和上面三项参数，保留密钥与学习记录。
           </p>
         </section>
         <section className="card stack">
@@ -425,6 +439,7 @@ export function Settings({
             <Sparkles />
             AI 人设提示词与备忘
           </h3>
+          <small>以下内容只用于题目旁的「问 AI」。选择模板会替换下方的人设，你可以继续编辑。</small>
           <div className="preset-pills" aria-label="人设快捷模板">
             {PERSONA_PRESETS.map((p) => (
               <button
@@ -447,6 +462,7 @@ export function Settings({
               value={ai.systemPrompt || ''}
               onChange={(e) => updateAi({ systemPrompt: e.target.value })}
             />
+            <small>设定 AI 的角色和语气，例如让它像耐心的助教一样讲题。</small>
           </label>
           <label className="field">
             讲解偏好
@@ -456,6 +472,7 @@ export function Settings({
               value={data.persona}
               onChange={(e) => update({ persona: e.target.value })}
             />
+            <small>告诉 AI 你想怎么学，例如先举例，再分步骤解释。</small>
           </label>
           <label className="row check-row">
             <input
@@ -465,6 +482,7 @@ export function Settings({
             />
             问 AI 时附上我的学习备忘
           </label>
+          <small>开启后，每次追问都会发送备忘。关闭后仍保留在本机，点「清空备忘」可删除。</small>
           {data.remember && (
             <label className="field">
               学习备忘
@@ -474,6 +492,7 @@ export function Settings({
                 placeholder="例如，我常把栈和队列的操作顺序弄混。"
                 onChange={(e) => update({ memory: e.target.value })}
               />
+              <small>写下容易弄混的知识点，让 AI 重点解释。不要填写密码或隐私信息。</small>
             </label>
           )}
           {data.memory && (
