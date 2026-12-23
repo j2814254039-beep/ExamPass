@@ -1,13 +1,51 @@
-import { createCanvas, loadImage } from '@napi-rs/canvas'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-const brand = readFileSync('src/Artwork.tsx', 'utf8').split('</svg>')[0].split('aria-hidden="true">')[1]
-// App launcher assets use the same checkmark and book as the navigation bar.
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-7 -7 54 54"><rect x="-7" y="-7" width="54" height="54" rx="12" fill="white"/>${brand}</svg>`
-const canvas = createCanvas(256, 256)
-canvas.getContext('2d').drawImage(await loadImage(Buffer.from(svg)), 0, 0)
-const png = canvas.toBuffer('image/png')
-mkdirSync('build', { recursive: true })
-writeFileSync('build/logo.png', png)
-const header = Buffer.from([0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0])
-header.writeUInt32LE(png.length, 14)
-writeFileSync('build/logo.ico', Buffer.concat([header, png]))
+import { createCanvas, Image } from '@napi-rs/canvas'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+
+const mark = readFileSync('src/art/mark.svg')
+
+// Rasterize the vector at the target size so even a 16 px taskbar icon stays sharp.
+export function iconPng(size, adaptive = false) {
+  const canvas = createCanvas(size, size)
+  const ctx = canvas.getContext('2d')
+  if (!adaptive) {
+    const background = ctx.createLinearGradient(0, 0, size * .55, size)
+    background.addColorStop(0, '#342da3')
+    background.addColorStop(1, '#100d36')
+    ctx.fillStyle = background
+    ctx.beginPath()
+    ctx.roundRect(0, 0, size, size, size * .235)
+    ctx.fill()
+  }
+  // Android supplies its own background and mask. Keep the design inside the central 66 dp of a 108 dp layer.
+  const inset = adaptive ? size * (21 / 108) : 0
+  const image = new Image(size - 2 * inset, size - 2 * inset)
+  image.src = mark
+  ctx.drawImage(image, inset, inset)
+  return canvas.toBuffer('image/png')
+}
+
+function windowsIcon() {
+  const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+  const images = sizes.map((size) => iconPng(size))
+  const header = Buffer.alloc(6 + images.length * 16)
+  header.writeUInt16LE(1, 2)
+  header.writeUInt16LE(images.length, 4)
+  let offset = header.length
+  images.forEach((png, i) => {
+    const entry = 6 + i * 16
+    header[entry] = header[entry + 1] = sizes[i] % 256 // ICO encodes 256 px as zero.
+    header.writeUInt16LE(1, entry + 4)
+    header.writeUInt16LE(32, entry + 6)
+    header.writeUInt32LE(png.length, entry + 8)
+    header.writeUInt32LE(offset, entry + 12)
+    offset += png.length
+  })
+  return Buffer.concat([header, ...images])
+}
+
+if (import.meta.main) {
+  mkdirSync('build', { recursive: true })
+  writeFileSync('build/logo.png', iconPng(256))
+  writeFileSync('build/logo.ico', windowsIcon())
+  writeFileSync('build/logo_foreground.png', iconPng(432, true))
+}

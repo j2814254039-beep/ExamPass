@@ -7,9 +7,11 @@ work=build/android
 version=$(node -p "require('./package.json').version")
 grep -Fq "android:versionName=\"$version\"" android/AndroidManifest.xml || { echo "Android version mismatch" >&2; exit 1; }
 apk="release/ExamPass-$version-android.apk"
-mkdir -p "$work"/{classes,res/drawable,res/xml,assets,dex} release
+mkdir -p "$work"/{classes,res/drawable,res/drawable-anydpi-v26,res/drawable-xxxhdpi,res/xml,assets,dex} release
 node scripts/icon.mjs
 cp build/logo.png "$work/res/drawable"
+cp build/logo_foreground.png "$work/res/drawable-xxxhdpi"
+cp android/logo.xml "$work/res/drawable-anydpi-v26"
 cp android/backup.xml "$work/res/xml"
 cp dist/index.html "$work/assets/"
 "$tools/aapt2" compile --dir "$work/res" -o "$work/resources.zip"

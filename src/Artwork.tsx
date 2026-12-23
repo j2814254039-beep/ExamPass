@@ -1,11 +1,7 @@
-export function Logo(){
-  return <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
-    <path className="logo-pages" fill="#98d6ed" d="M2 8Q2 5 5 5H15L23 9V37L13 33H6Q2 33 2 29Z"/>
-    <path className="logo-cover" fill="#0087bc" d="M5 4Q5 1 8 2L18 5Q20 5 20 8Q21 5 24 5L34 2Q38 1 38 5V28Q38 31 35 32L24 35Q21 36 20 38L17 35L8 32Q5 31 5 28Z"/>
-    <path className="logo-spine" fill="#006b9e" d="M20 8Q21 5 24 5L34 2Q38 1 38 5V28Q38 31 35 32L24 35Q21 36 20 38Z"/>
-    <path d="m12 18 6 6 12-13" fill="none" className="logo-mark" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>
+export function Logo() {
+  return <img className="app-logo" width="38" height="38" alt="" src={__APP_ICON__} />
 }
+
 export function Books(){
   return <svg className="books" viewBox="0 0 204 163" aria-hidden="true">
     <defs>

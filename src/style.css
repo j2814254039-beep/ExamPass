@@ -933,7 +933,7 @@ summary {
     font-size: 21px;
     gap: 6px;
   }
-  .brand svg {
+  .brand .app-logo {
     width: 31px;
   }
   .actions .solid {
@@ -2342,12 +2342,10 @@ summary {
   --accent-soft: var(--wash);
   --track: color-mix(in srgb, var(--accent) 15%, var(--paper));
   --brand: var(--accent);
-  --brand-mark: var(--on-accent);
   --on-action: var(--on-accent);
   --hero-focus: white;
 }
 :root[data-theme='manga'] {
-  --brand-mark: var(--manga-yellow);
   --action: var(--manga-yellow);
   --on-action: var(--ink);
   --launch: var(--ink);
@@ -2387,17 +2385,11 @@ body {
   padding: 6px 8px;
   border-radius: 12px;
 }
-.logo-pages {
-  fill: color-mix(in srgb, var(--brand) 44%, var(--paper));
-}
-.logo-cover {
-  fill: var(--brand);
-}
-.logo-spine {
-  fill: color-mix(in srgb, var(--brand) 85%, black);
-}
-.logo-mark {
-  stroke: var(--brand-mark);
+.brand .app-logo {
+  flex: none;
+  height: auto;
+  border-radius: 22.5%;
+  box-shadow: 0 0 0 1px var(--brand);
 }
 .brand-text {
   display: grid;

@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { iconPng } from './icon.mjs'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { THEMES } from '../src/quiz.ts'
@@ -13,6 +14,7 @@ const guide = Object.fromEntries(
     ),
   ]),
 )
+const iconUrl = (size) => 'data:image/png;base64,' + iconPng(size).toString('base64')
 const result = await build({
   entryPoints: ['src/App.tsx'],
   format: 'iife',
@@ -22,7 +24,12 @@ const result = await build({
   charset: 'utf8',
   target: 'chrome110',
   legalComments: 'inline',
-  define: { __API_GUIDE__: JSON.stringify(guide), __EXTRACTION_RULES__: JSON.stringify(rules), 'import.meta.url': '"file:///index.html"' },
+  define: {
+    __APP_ICON__: JSON.stringify(iconUrl(128)),
+    __API_GUIDE__: JSON.stringify(guide),
+    __EXTRACTION_RULES__: JSON.stringify(rules),
+    'import.meta.url': '"file:///index.html"',
+  },
   plugins: [
     {
       name: 'offline-maps',
@@ -69,6 +76,6 @@ const licenses = [
 mkdirSync('dist', { recursive: true })
 for (const native of [false, true]) {
   const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src ${native ? "'none'" : 'https://api.deepseek.com'}; base-uri 'none'; form-action 'none'`
-  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ExamPass · 期末复习</title><link rel="icon" href="data:,"><style>${style}</style></head><body><div id="root"></div><script>${js}</script></body></html>\n<!--${licenses.replaceAll('--', '- -')}-->`
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ExamPass · 期末复习</title><link rel="icon" type="image/png" href="${iconUrl(48)}"><style>${style}</style></head><body><div id="root"></div><script>${js}</script></body></html>\n<!--${licenses.replaceAll('--', '- -')}-->`
   writeFileSync(native ? 'dist/index.html' : 'dist/ExamPass.html', html)
 }

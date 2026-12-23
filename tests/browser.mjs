@@ -154,6 +154,16 @@ try {
   })
   assert.equal(imageCount, 44)
   const palettes = new Set()
+  const logo = page.locator('.rail .app-logo')
+  const logoUrl = await logo.getAttribute('src')
+  assert.ok(logoUrl.startsWith('data:image/png;base64,'))
+  assert.equal(await page.locator('.mobile-bar .app-logo').getAttribute('src'), logoUrl)
+  assert.ok(await page.locator('link[rel="icon"]').evaluate(async (link) => {
+    const image = new Image()
+    image.src = link.href
+    await image.decode()
+    return image.naturalWidth === 48 && image.naturalHeight === 48
+  }))
   for (const theme of ['sakura', 'night', 'manga', 'anime']) {
     await page.locator(`[data-art="${theme}"]`).click()
     await page.locator(`html[data-theme="${theme}"]`).waitFor()
@@ -161,7 +171,9 @@ try {
     await click('首页')
     assert.ok(await hasArt('.home-hero', null, 'scene'))
     assert.ok(await hasArt('.home-hero', '::after', 'main'))
-    palettes.add(await page.locator('.rail .logo-cover').evaluate((el) => getComputedStyle(el).fill))
+    await logo.evaluate((el) => el.decode())
+    assert.equal(await logo.getAttribute('src'), logoUrl)
+    palettes.add(await logo.evaluate((el) => getComputedStyle(el).boxShadow))
     assert.notEqual(await buttonFill(btn('配置并开始刷题')), await buttonFill(btn('继续当前题目')))
     await btn('考点资料').hover()
     await buttonFill(btn('考点资料'))

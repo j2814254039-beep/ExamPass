@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="feather" x1="0" y1="0" x2=".55" y2="1">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".5" stop-color="#ecfffd"/>
+      <stop offset="1" stop-color="#91e8fd"/>
+    </linearGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2=".55" y2="1">
+      <stop stop-color="#85fff4"/>
+      <stop offset=".5" stop-color="#15bff4"/>
+      <stop offset="1" stop-color="#355beb"/>
+    </linearGradient>
+    <linearGradient id="nib" x1="0" y1="0" x2=".55" y2="1">
+      <stop stop-color="#fffa95"/>
+      <stop offset="1" stop-color="#ffad33"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#feather)" d="M37 87C47 56 63 22 109 20Q101 46 80 52L95 50Q85 68 62 70L73 72Q57 85 37 87Z"/>
+  <path fill="url(#shaft)" d="M37 87Q60 54 98 29Q74 49 59 71L73 72Q57 85 37 87Z"/>
+  <path fill="url(#nib)" d="M23 106L31 81L45 73L55 83L46 97Z"/>
+  <path fill="#182568" d="M23 106L38 88L40 90Z"/>
+  <circle fill="#182568" cx="39" cy="89" r="3.5"/>
+  <path fill="#ffde65" transform="translate(34 43) scale(1.2)" d="M-10 0Q-1.8 -1.5 0 -10Q1.8 -1.5 10 0Q1.8 1.5 0 10Q-1.8 1.5 -10 0Z"/>
+  <path fill="#fff8ca" transform="translate(88 87) scale(.8)" d="M-10 0Q-1.8 -1.5 0 -10Q1.8 -1.5 10 0Q1.8 1.5 0 10Q-1.8 1.5 -10 0Z"/>
+</svg>
