@@ -1,6 +1,6 @@
 import { HighlightPaletteContext, StudyScope, useStudySelection } from './Annotations.tsx'
 import { StudyText, readingStyle, registerCustomFont } from './Reading.tsx'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
@@ -30,9 +30,11 @@ import {
   NotebookPen,
   SlidersHorizontal,
   Wallet,
+  MessageCircle,
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
+import { AssistantView } from './AssistantView.tsx'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
@@ -53,15 +55,16 @@ import { accountOf, charge, money, onUsage, updateUsage } from './usage.ts'
 import { mergeBank } from './merge.ts'
 import { loadAllFontBinaries, restore } from './storage.ts'
 
-type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
+type Tab = '首页' | '练习' | '题库' | '资料库' | '助手' | '收藏'
 const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['首页', Home, 'main'],
   ['练习', BookOpen, 'write'],
   ['题库', Layers, 'books'],
   ['资料库', FolderOpen, 'read'],
+  ['助手', MessageCircle, 'chat'],
   ['收藏', Bookmark, 'love'],
 ]
-type PageView = IntroPage | '核对题目' | '题库管理' | '刷题设置'
+type PageView = IntroPage | '助手' | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
 const icons = __APP_ICONS__
@@ -140,7 +143,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       .then(setReady)
       .catch(() => setReady(false))
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
   const currentTheme: ThemeId = data.theme || 'anime'
@@ -1009,6 +1012,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               })}
             </div>
           </div>
+        )}
+
+        {view === '助手' && (
+          <AssistantView
+            data={data}
+            keys={keys}
+            updateAssistant={(patch) =>
+              update({ assistant: { ...(data.assistant || {}), ...patch } })
+            }
+            onOpenSettings={() => navigate('设置')}
+          />
         )}
 
         {view === '收藏' && (

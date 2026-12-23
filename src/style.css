@@ -3868,3 +3868,61 @@ dialog,
     0 0 0 2.5px var(--accent, var(--blue)),
     0 18px 48px rgba(10, 15, 28, 0.36);
 }
+
+/* Multi-session AI Assistant & Profile Bar */
+.profile-bar {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.profile-bar select,
+.profile-bar input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.assistant-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.session-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+.session-item.active {
+  background: var(--accent-soft, var(--wash));
+  border-color: var(--accent, var(--blue));
+}
+.session-select {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 6px;
+  text-align: left;
+}
+.session-select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistant-messages {
+  min-height: 340px;
+  max-height: 540px;
+  overflow-y: auto;
+}
+@media (max-width: 860px) {
+  .assistant-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail-nav button {
+    padding: 6px 2px;
+    font-size: 11px;
+  }
+}
