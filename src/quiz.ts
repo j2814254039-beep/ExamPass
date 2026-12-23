@@ -67,7 +67,15 @@ export type MaterialDoc = {
   pages: Page[]
   addedAt: number
 }
-export type ThemeId = 'anime' | 'sakura' | 'night' | 'manga' | 'minimal-light' | 'minimal-dark' | 'steins-gate'
+export type ThemeId =
+  | 'anime'
+  | 'sakura'
+  | 'night'
+  | 'manga'
+  | 'minimal-light'
+  | 'minimal-dark'
+  | 'steins-gate'
+  | 'steins-gate-light'
 export const THEMES: {
   id: ThemeId
   name: string
@@ -75,6 +83,7 @@ export const THEMES: {
   swatches: [string, string, string]
   minimal?: boolean
   hidden?: boolean
+  artFrom?: ThemeId
 }[] = [
   { id: 'anime', name: '晴空物语', desc: '海蓝、云白与晴空下的纸飞机', swatches: ['#f0faff', '#006b9e', '#ffabbf'] },
   { id: 'sakura', name: '樱花手账', desc: '莓粉花影，搭配奶油色纸页', swatches: ['#fff6f2', '#ae385b', '#ffe3e7'] },
@@ -84,10 +93,18 @@ export const THEMES: {
   { id: 'minimal-dark', name: '极简暗黑', desc: '无二次元插画，纯粹深黑护眼', swatches: ['#0f1115', '#f4f4f5', '#27272a'], minimal: true },
   {
     id: 'steins-gate',
-    name: '命运石之门',
-    desc: '世界线 1.048596 · 未来道具研究所与牧濑红莉栖',
+    name: '命运石之门 · 暗',
+    desc: '世界线 1.048596 · 未来道具研究所暗夜辉光',
     swatches: ['#0b0f14', '#ff7a1a', '#38d996'],
     hidden: true,
+  },
+  {
+    id: 'steins-gate-light',
+    name: '命运石之门 · 明',
+    desc: '世界线 1.048596 · 秋叶原白昼实验日志',
+    swatches: ['#f7f3ec', '#d95d0a', '#0f8a5f'],
+    hidden: true,
+    artFrom: 'steins-gate',
   },
 ]
 export type AiConfig = {

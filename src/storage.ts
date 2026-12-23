@@ -2,6 +2,100 @@ import type { Bank, Data } from './quiz.ts'
 import { initialData } from './example.ts'
 
 export const SCHEMA_VERSION = 2
+const CONFIG_STORAGE_KEY = 'exampass_config_v1'
+
+export type UserConfigSnapshot = Pick<
+  Data,
+  | 'theme'
+  | 'steinsGateUnlocked'
+  | 'decorations'
+  | 'reading'
+  | 'ai'
+  | 'persona'
+  | 'memory'
+  | 'remember'
+  | 'introDismissed'
+  | 'introPage'
+> & {
+  assistantConfig?: {
+    profiles?: NonNullable<Data['assistant']>['profiles']
+    activeProfileId?: string
+    assistantProfileId?: string
+    separatePersona?: boolean
+    assistantPersona?: string
+    vectorEnabled?: boolean
+    embeddingModel?: string
+  }
+}
+
+export function extractConfig(data: Data): UserConfigSnapshot {
+  const st = data.assistant
+  return {
+    theme: data.theme,
+    steinsGateUnlocked: data.steinsGateUnlocked,
+    decorations: data.decorations,
+    reading: data.reading,
+    ai: data.ai,
+    persona: data.persona,
+    memory: data.memory,
+    remember: data.remember,
+    introDismissed: data.introDismissed,
+    introPage: data.introPage,
+    assistantConfig: st
+      ? {
+          profiles: st.profiles,
+          activeProfileId: st.activeProfileId,
+          assistantProfileId: st.assistantProfileId,
+          separatePersona: st.separatePersona,
+          assistantPersona: st.assistantPersona,
+          vectorEnabled: st.vectorEnabled,
+          embeddingModel: st.embeddingModel,
+        }
+      : undefined,
+  }
+}
+
+export function saveConfigSync(data: Data) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(extractConfig(data)))
+    }
+  } catch {
+    // Ignore restricted storage contexts
+  }
+}
+
+export function loadConfigSync(): Partial<UserConfigSnapshot> | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(CONFIG_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<UserConfigSnapshot>) : null
+  } catch {
+    return null
+  }
+}
+
+export function applyConfigSnapshot(data: Data, cfg: Partial<UserConfigSnapshot> | null): Data {
+  if (!cfg) return data
+  return {
+    ...data,
+    ...(cfg.theme !== undefined ? { theme: cfg.theme } : {}),
+    ...(cfg.steinsGateUnlocked !== undefined ? { steinsGateUnlocked: cfg.steinsGateUnlocked } : {}),
+    ...(cfg.decorations !== undefined ? { decorations: cfg.decorations } : {}),
+    ...(cfg.reading !== undefined ? { reading: cfg.reading } : {}),
+    ...(cfg.ai !== undefined ? { ai: cfg.ai } : {}),
+    ...(typeof cfg.persona === 'string' ? { persona: cfg.persona } : {}),
+    ...(typeof cfg.memory === 'string' ? { memory: cfg.memory } : {}),
+    ...(typeof cfg.remember === 'boolean' ? { remember: cfg.remember } : {}),
+    ...(typeof cfg.introDismissed === 'boolean' ? { introDismissed: cfg.introDismissed } : {}),
+    ...(cfg.introPage !== undefined ? { introPage: cfg.introPage } : {}),
+    ...(cfg.assistantConfig
+      ? { assistant: { ...(data.assistant || {}), ...cfg.assistantConfig } }
+      : {}),
+  }
+}
 
 export type StoredFont = { id: string; name: string; data: ArrayBuffer }
 
@@ -151,14 +245,17 @@ export async function restore() {
     get.onsuccess = () => resolve(get.result)
     get.onerror = () => reject(get.error)
   })
-  const data = raw ? migrateData(raw) : { ...initialData(), schemaVersion: SCHEMA_VERSION }
-  const save = (next: Data) =>
-    new Promise<void>((resolve, reject) => {
+  const base = raw ? migrateData(raw) : { ...initialData(), schemaVersion: SCHEMA_VERSION }
+  const data = applyConfigSnapshot(base, loadConfigSync())
+  const save = (next: Data) => {
+    saveConfigSync(next)
+    return new Promise<void>((resolve, reject) => {
       const tx = db.transaction('study', 'readwrite')
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error)
       tx.objectStore('study').put({ ...next, schemaVersion: SCHEMA_VERSION }, 'state')
     })
+  }
   // Persist migrated schema silently if upgraded from an older version
   if (raw && (raw as Partial<Data>).schemaVersion !== SCHEMA_VERSION) {
     save(data).catch(() => {})

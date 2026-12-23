@@ -49,6 +49,7 @@ export function highlightColors(theme: ThemeId, prefs?: ReadingPrefs): Record<Pr
     'minimal-light': { gold: '#fef08a', mint: '#bbf7d0', rose: '#fecdd3' },
     'minimal-dark': { gold: '#5c4b14', mint: '#14493a', rose: '#5e2337' },
     'steins-gate': { gold: '#6e3b0d', mint: '#124f3c', rose: '#6a1f36' },
+    'steins-gate-light': { gold: '#ffe0a3', mint: '#bcebd8', rose: '#ffc9d4' },
   }
   return { ...defaults[theme], ...prefs?.highlights?.[theme] }
 }

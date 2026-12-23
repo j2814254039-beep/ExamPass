@@ -624,7 +624,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <Logo src={icon.logo} />
           <span className="brand-text">
             <b>ExamPass</b>
-            <small>{currentTheme === 'steins-gate' ? 'LAB MEM 004 · 1.048596' : '漫画复习台'}</small>
+            <small>
+              {currentTheme === 'steins-gate' || currentTheme === 'steins-gate-light'
+                ? 'LAB MEM 004 · 1.048596'
+                : '漫画复习台'}
+            </small>
           </span>
         </button>
         <nav className="rail-nav">

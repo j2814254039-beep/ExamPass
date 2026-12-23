@@ -4035,3 +4035,36 @@ dialog,
   max-width: calc(100vw - 24px);
   text-align: center;
 }
+
+/* Steins;Gate Light Variant (Akihabara Daytime Lab Log) */
+:root[data-theme='steins-gate-light'] {
+  --bg: #f6f2eb;
+  --ink: #221c16;
+  --muted: #6c6054;
+  --blue: #d95d0a;
+  --accent: #d95d0a;
+  --wash: #fdf0e2;
+  --line: #e4d8c8;
+  --green: #0f8a5f;
+  --mint: #e5f7f0;
+  --red: #c93b4b;
+  --rose: #fdecee;
+  --paper: #fffdf9;
+  --border-color: #d9c8b4;
+  --accent-soft: #fdecd9;
+  --accent-pop: #e6f6ef;
+  --accent-pop-ink: #0b6e4b;
+  --panel-shadow: 0 2px 10px #2a1d1012;
+  --panel-shadow-lg: 0 6px 20px #2a1d101c;
+  --hero-bg: linear-gradient(125deg, #3c2415 0%, #6b3410 56%, #1c473a 100%);
+  --rail-bg: #fffcf7;
+  --surface-tint: #faf5ed;
+}
+:root[data-theme='steins-gate-light'] body {
+  background-image: radial-gradient(#a68a6424 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+:root[data-theme='steins-gate-light'] .brand-text small {
+  color: #0f8a5f;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

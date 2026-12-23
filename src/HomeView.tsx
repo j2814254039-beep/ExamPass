@@ -38,7 +38,7 @@ export function HomeView({
     <div className="page-view home-view">
       <section className="home-hero">
         <div className="hero-copy stack">
-          {theme === 'steins-gate' && (
+          {(theme === 'steins-gate' || theme === 'steins-gate-light') && (
             <div className="nixie-meter" aria-label="世界线变动率 1.048596">
               <span>DIVERGENCE</span>
               <b>1.048596</b>

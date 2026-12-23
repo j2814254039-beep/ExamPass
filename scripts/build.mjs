@@ -55,12 +55,13 @@ const hash = createHash('sha256').update(js).digest('base64')
 const poses = ['main', 'go', 'write', 'books', 'read', 'chat', 'love', 'hint', 'cheer', 'oops']
 const style = [
   text('src/style.css'),
-  ...THEMES.filter((t) => !t.minimal).map(({ id }) => {
+  ...THEMES.filter((t) => !t.minimal).map((t) => {
+    const dir = t.artFrom || t.id
     const images = [...poses, 'scene'].map((name) => {
-      const bytes = readFileSync(`src/art/${id}/${name}.webp`, 'base64')
+      const bytes = readFileSync(`src/art/${dir}/${name}.webp`, 'base64')
       return `--art-${name}:url("data:image/webp;base64,${bytes}")`
     })
-    return `:root[data-theme="${id}"],[data-art="${id}"]{${images.join(';')}}`
+    return `:root[data-theme="${t.id}"],[data-art="${t.id}"]{${images.join(';')}}`
   }),
   ...poses.map((name) => `[data-pose="${name}"]{--pose:var(--art-${name})}`),
   text('src/companions.css'),
