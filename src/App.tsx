@@ -27,6 +27,7 @@ import {
   FileText,
   NotebookPen,
   SlidersHorizontal,
+  Wallet,
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
@@ -43,6 +44,8 @@ import { grade, hasKey, setAiConfig } from './ai.ts'
 import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
 import { types, correctAnswer, sectionOf, sortSections, citations, originSummary } from './quiz.ts'
 import { example, initialData } from './example.ts'
+import { RequestCost, UsageView } from './UsageView.tsx'
+import { accountOf, charge, money, onUsage, updateUsage } from './usage.ts'
 import { restore } from './storage.ts'
 
 type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
@@ -62,6 +65,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<PageView>('首页')
+  const [ledger, setLedger] = useState<string | null>(null)
+  const ledgerScroll = useRef(0)
+  const usage = data.usage ?? []
+  function openLedger(filter = '') {
+    if (ledger === null) ledgerScroll.current = window.scrollY
+    setLedger(filter)
+    window.scrollTo(0, 0)
+  }
+  function closeLedger() {
+    setLedger(null)
+    requestAnimationFrame(() => window.scrollTo(0, ledgerScroll.current))
+  }
   const [modal, setModal] = useState<Modal>(null)
   const [managingId, setManagingId] = useState('')
   const [manageTab, setManageTab] = useState<ManageTab>('chapters')
@@ -90,6 +105,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
 
+  useEffect(() => onUsage((item) => {
+    setData((d) => ({ ...d, usage: updateUsage(d.usage ?? [], item) }))
+  }), [])
   useEffect(() => {
     setAiConfig(data.ai)
   }, [data.ai])
@@ -178,6 +196,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   }
   function navigate(target: PageView) {
     if (busy) return
+    setLedger(null)
     if (target !== '资料库') setMatFocus(null)
     setModal(null)
     setView(target)
@@ -235,7 +254,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   }
   function restoreExample() {
     if (data.banks.some((b) => b.id === 'sample')) return
-    const sample = example()
+    const sample = { ...example(), usageId: crypto.randomUUID() }
     update({ banks: [...data.banks, sample], active: bank?.id ?? sample.id })
     navigate(bank ? '题库' : '首页')
   }
@@ -275,6 +294,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useEffect(() => {
     const win = window as Window & { examBack?: () => boolean }
     win.examBack = () => {
+      if (ledger !== null) {
+        closeLedger()
+        return true
+      }
       if (modal) {
         if (!busy) setModal(null)
         return true
@@ -292,7 +315,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     return () => {
       delete win.examBack
     }
-  }, [view, modal, busy])
+  }, [view, modal, busy, ledger])
 
   function go(i: number) {
     if (busy) return
@@ -356,7 +379,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     if (!ready) return openModal('评分设置')
     setBusy(true)
     try {
-      finish({ values: draft, ...(await grade(q, bank.pages, draft)) })
+      finish({ values: draft, ...(await grade(q, bank.pages, draft, accountOf(bank), index)) })
     } catch (e) {
       setError('待判定 · ' + message(e))
     } finally {
@@ -381,6 +404,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
+        ledger !== null ||
         view !== '练习' ||
         !q ||
         modal ||
@@ -522,7 +546,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank?.id)) || bank
   const managedBank = data.banks.find((b) => b.id === managingId) || bank
 
-  const focused = !!bank && focus && view === '练习'
+  const focused = ledger === null && !!bank && focus && view === '练习'
   return (
     <div className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
@@ -538,7 +562,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             <button
               key={label}
               data-pose={pose}
-              aria-current={topTab === label ? 'page' : undefined}
+              aria-current={ledger === null && topTab === label ? 'page' : undefined}
               onClick={() => navigate(label)}
             >
               <Icon />
@@ -547,6 +571,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           ))}
         </nav>
         <div className="rail-foot">
+          <button className="meter" aria-label="AI 消费明细" onClick={() => ledger === null ? openLedger() : closeLedger()}>
+            <span><Wallet />累计消费</span>
+            <b>{money(usage)}</b>
+            {usage[0] && <small>本次 · {usage[0].purpose} {charge(usage[0])}</small>}
+          </button>
           <button data-pose="books" className="solid rail-import" onClick={() => navigate('导入资料')}>
             <Plus size={19} />
             导入资料
@@ -572,6 +601,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             ExamPass
           </button>
           <div className="row actions">
+            <button className="icon" aria-label="AI 消费明细" onClick={() => ledger === null ? openLedger() : closeLedger()}>
+              <Wallet />
+            </button>
             <button
               data-pose="hint"
               className="icon"
@@ -589,14 +621,19 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </div>
         </header>
 
-        <main className="wrap">
+        {ledger !== null && (
+          <main className="wrap">
+            <UsageView rows={usage} tasks={tasks} banks={data.banks} initial={ledger} close={closeLedger} />
+          </main>
+        )}
+        <main className="wrap" hidden={ledger !== null}>
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
         {!bank && (view === '首页' || view === '练习' || view === '题库') && (
           <section className="page-view">
             <div className="card empty-state empty-banks stack" data-pose="books">
               <h1>还没有题库</h1>
-              <p>导入课件或粘贴题目，创建自己的第一份题库。</p>
+              <p>导入课件或粘贴题目，创建第一份题库。</p>
               <div className="row">
                 <button className="solid" onClick={() => navigate('导入资料')}>
                   <Plus />导入复习资料
@@ -662,6 +699,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 </div>
               </div>
             </div>
+            <button className="outline billing-shortcut" onClick={() => openLedger()}>
+              <Wallet />AI 消费明细 · {money(usage)}
+            </button>
             <Settings keys={keys} data={data} update={update} />
           </div>
         )}
@@ -846,6 +886,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <span>错题 {bWrong}</span>
                       <span>收藏 {bSaved}</span>
                     </div>
+                    <button className="bank-cost link" onClick={() => openLedger(accountOf(b))}>
+                      <Wallet />本库消费 · {money(usage.filter((r) => r.bankId === accountOf(b)))}<ChevronRight />
+                    </button>
                     <div className="between bank-actions">
                       <div className="row">
                         <button data-pose="hint" className="outline" onClick={() => openBankManage(b.id, 'chapters')}>
@@ -1230,6 +1273,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       )}
                     </div>
                   )}
+                  {short && <RequestCost row={usage.find((r) => r.purpose === 'AI 判题' && r.bankId === accountOf(bank) && r.question === index)} />}
                   <div className="foot between">
                     <button className="outline" disabled={pos === 0 || busy} onClick={() => go(allowed[pos - 1])}>
                       <ChevronLeft />
@@ -1343,7 +1387,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       </div>
 
       <TaskDock
-        tasks={tasks}
+        usage={usage}
+        tasks={ledger === null ? tasks : []}
         onStop={(id) => taskManager.current!.stop(id)}
         onRetry={(id) => taskManager.current!.retry(id)}
         onRemove={(id) => taskManager.current!.remove(id)}
@@ -1372,6 +1417,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 」及其资料片段、作答、对话、错题和收藏？
               </p>
               {removing === 'sample' && <small>以后可以恢复示例题目，已删除的练习记录无法恢复。</small>}
+              <small>本机累计仍保留匿名消费记录。</small>
               <button className="danger" onClick={removeBank}>
                 确认删除
               </button>

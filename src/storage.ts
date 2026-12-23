@@ -16,6 +16,8 @@ export async function restore() {
     get.onsuccess = () => resolve(get.result || initialData())
     get.onerror = () => reject(get.error)
   })
+  // Requests do not resume after a restart. Preserve their existence without claiming a price.
+  for (const row of data.usage ?? []) if (row.status === '请求中') row.status = '已中断'
   return {
     data,
     save: (next: Data) =>

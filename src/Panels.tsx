@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw } from 'lucide-react'
+import { RateSettings, RequestCost } from './UsageView.tsx'
+import { accountOf } from './usage.ts'
 import { citations, DEFAULT_AI_CONFIG, THEMES, type AiConfig, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
 import { saveKey, ask, native, setAiConfig, testAndFetchModels } from './ai.ts'
@@ -195,6 +197,7 @@ export function Settings({
   }
   const updateAi = (patch: Partial<AiConfig>) => {
     if ('apiUrl' in patch) resetCheck()
+    if ('apiUrl' in patch || 'model' in patch) patch.rate = undefined
     const next = { ...ai, ...patch }
     setAiConfig(next)
     update({ ai: next })
@@ -350,6 +353,7 @@ export function Settings({
               </select>
             </label>
           )}
+          <RateSettings key={JSON.stringify([ai.apiUrl, ai.model])} rate={ai.rate} update={updateAi} />
           <div className="ai-param-grid">
             <label className="field">
               温度 (0~2)
@@ -543,6 +547,8 @@ export function Tutor({
   const log = useRef<HTMLDivElement>(null)
   const messages = entry.messages || []
   const expanded = open || messages.length > 0 || busy
+  const question = bank.questions.indexOf(q)
+  const lastAsk = data.usage?.find(r => r.purpose === '题目追问' && r.bankId === accountOf(bank) && r.question === question)
   useEffect(() => {
     setError('')
   }, [bank.id, q.stem])
@@ -556,7 +562,7 @@ export function Tutor({
     setBusy(true)
     setError('')
     try {
-      const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [])
+      const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), bank.questions.indexOf(q))
       change({ messages: [...pending, { role: 'assistant', content }] })
       if (!override) setInput('')
     } catch (e) {
@@ -636,6 +642,7 @@ export function Tutor({
 
           {error && <p role="alert">{error}</p>}
 
+          <RequestCost row={lastAsk} />
           <form
             className="row tutor-form"
             onSubmit={(e) => {

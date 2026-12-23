@@ -1,3 +1,5 @@
+import type { Rate, Usage } from './usage.ts'
+
 export const types = {
   single_choice: '单选题',
   multiple_choice: '多选题',
@@ -40,6 +42,7 @@ export type ChapterNote = {
   refs: string[]
 }
 export type Bank = {
+  usageId?: string
   id: string
   name: string
   file: string
@@ -65,6 +68,7 @@ export const THEMES: { id: ThemeId; name: string; desc: string; swatches: [strin
   { id: 'manga', name: '学园漫画', desc: '明黄与墨黑，搭配漫画网点', swatches: ['#fffaeb', '#241e28', '#ffcf29'] },
 ]
 export type AiConfig = {
+  rate?: Rate
   apiUrl: string
   model: string
   temperature?: number
@@ -77,6 +81,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   model: 'deepseek-flash',
 }
 export type Data = {
+  usage?: Usage[]
   banks: Bank[]
   active: string
   persona: string

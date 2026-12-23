@@ -32,18 +32,28 @@ export type BackgroundTask = {
   createdAt: number
 }
 
-export type JobRunner = (job: Job, mode: Mode, count: number, notes: string) => Promise<Result>
+export type JobRunner = (
+  job: Job,
+  mode: Mode,
+  count: number,
+  notes: string,
+  bankId?: string,
+  retry?: boolean,
+) => Promise<Result>
 export type SectionOrganizer = (
   questions: Question[],
   pages: Page[],
   bankName: string,
   presetSyllabus?: string[],
+  instruction?: string,
+  bankId?: string,
 ) => Promise<string[]>
-export type SyllabusPlanner = (pages: Page[], bankName: string) => Promise<string[]>
+export type SyllabusPlanner = (pages: Page[], bankName: string, bankId?: string) => Promise<string[]>
 export type NoteSynthesizer = (
   questions: Question[],
   pages: Page[],
   bankName: string,
+  bankId?: string,
 ) => Promise<ChapterNote[]>
 
 /**
@@ -92,7 +102,7 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
       : combined.questions
   return {
     bank: {
-      id: crypto.randomUUID(),
+      id: task.id,
       name: task.name,
       file: task.file,
       entries: {},
@@ -139,7 +149,7 @@ export function createTaskManager(
       updateTask(id, (t) => ({ ...t, status: 'planning' }))
       try {
         const allPages = jobs.flatMap((j) => j.pages)
-        const inferred = await planner(allPages, current.name)
+        const inferred = await planner(allPages, current.name, id)
         if (inferred.length >= 2) {
           syllabus = inferred
           jobs = jobs.map((j) => ({ ...j, syllabus }))
@@ -167,7 +177,14 @@ export function createTaskManager(
             return { ...t, states, status: statusWhileRunning, error: '' }
           })
           try {
-            const result = await runner(jobs[i], plan.mode, perJobCount, notes)
+            const result = await runner(
+              jobs[i],
+              plan.mode,
+              perJobCount,
+              notes,
+              id,
+              statusWhileRunning === 'retrying',
+            )
             updateTask(id, (t) => {
               const states = [...t.states]
               states[i] = { status: 'done', result }
@@ -290,7 +307,14 @@ export function createTaskManager(
         const combined = combineTaskResults(latest)
         if (organizer && latest.jobs.length > 1 && latest.questionCount >= 2) {
           try {
-            sections = await organizer(combined.questions, combined.pages, latest.name, latest.syllabus)
+            sections = await organizer(
+              combined.questions,
+              combined.pages,
+              latest.name,
+              latest.syllabus,
+              '',
+              id,
+            )
           } catch {
             // Keep per-job / snapped sections
           }
@@ -301,7 +325,7 @@ export function createTaskManager(
               sections && sections.length === combined.questions.length
                 ? combined.questions.map((q, i) => ({ ...q, section: sections![i] }))
                 : combined.questions
-            notes = await synthesizer(finalQuestions, combined.pages, latest.name)
+            notes = await synthesizer(finalQuestions, combined.pages, latest.name, id)
           } catch {
             // Optional structured notes failure never blocks saving extracted questions
           }

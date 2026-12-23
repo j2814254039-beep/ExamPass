@@ -99,6 +99,7 @@ export function BankManageView({
         bank.name,
         undefined,
         orgPrompt.trim(),
+        bank.usageId ?? bank.id,
       )
       setOrgBackup(snapshot)
       onUpdateBank((b) => ({

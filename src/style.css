@@ -3381,6 +3381,9 @@ dialog,
   justify-items: center;
   padding-block: clamp(32px, 9vh, 104px);
 }
+.empty-banks .link {
+  justify-self: center;
+}
 .empty-banks .row {
   flex-wrap: wrap;
   justify-content: center;
@@ -3429,4 +3432,134 @@ dialog,
 }
 .keybox .warning {
   overflow-wrap: anywhere;
+}
+
+/* Local usage ledger */
+.meter {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding: 12px 8px;
+  text-align: left;
+  font-size: 14px;
+}
+.meter span,
+.request-cost {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+}
+.meter b {
+  font-size: 18px;
+}
+.meter, .meter *, .billing-shortcut, .bank-cost, .history p, .usage-view details, .usage-figures strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.meter:hover {
+  background: var(--wash);
+}
+.meter small {
+  font-size: 12px;
+}
+.request-cost {
+  margin-block: 6px;
+  font-weight: 600;
+}
+.bank-cost, .billing-shortcut {
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.bank-cost {
+  min-height: 30px;
+  font-size: 14px;
+}
+.usage-view .page-head {
+  flex-wrap: wrap;
+}
+.usage-figures {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 20px;
+}
+.usage-figures strong {
+  display: block;
+  font-size: clamp(19px,2vw,26px);
+  color: var(--accent);
+  margin-block: 4px;
+}
+.usage-view details p {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 6px 0;
+}
+.history h2 {
+  margin-bottom: 12px;
+}
+.history details {
+  border-top: 1px solid var(--line);
+}
+.history summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) auto;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--ink);
+}
+.history summary::-webkit-details-marker {
+  display: none;
+}
+.history details[open] svg {
+  transform: rotate(180deg);
+}
+.history summary span:nth-child(2) {
+  text-align: right;
+  color: var(--accent);
+}
+.history summary small {
+  display: block;
+  font-size: 13px;
+}
+.usage-view .field select {
+  width: 100%;
+  min-width: 0;
+}
+.mobile-bar .actions {
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .usage-figures {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 12px;
+  }
+  .usage-figures > :first-child {
+    grid-column: 1/-1;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .usage-figures > :first-child strong {
+    font-size: 26px;
+  }
+  .history summary {
+    gap: 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .mobile-bar .actions .icon {
+    width: 34px;
+  }
+  .mobile-bar .actions {
+    gap: 3px;
+  }
+  .mobile-bar .brand {
+    font-size: 16px;
+    gap: 5px;
+  }
 }

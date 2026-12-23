@@ -254,7 +254,7 @@ export function MaterialsView({
     setError('')
     setInfo('')
     try {
-      const notes = await generateChapterNotes(activeBank.questions, activeBank.pages, activeBank.name)
+      const notes = await generateChapterNotes(activeBank.questions, activeBank.pages, activeBank.name, activeBank.usageId ?? activeBank.id)
       onSaveNotes(activeBank.id, notes)
       setInfo(`已为「${activeBank.name}」生成 ${notes.length} 章结构化复习资料文档。`)
     } catch (e) {

@@ -11,9 +11,11 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import { money, type Usage } from './usage.ts'
 import type { BackgroundTask } from './tasks.ts'
 
 export function TaskDock({
+  usage,
   tasks,
   onStop,
   onRetry,
@@ -21,6 +23,7 @@ export function TaskDock({
   onReview,
   onSave,
 }: {
+  usage: Usage[]
   tasks: BackgroundTask[]
   onStop: (id: string) => void
   onRetry: (id: string) => void
@@ -107,6 +110,7 @@ export function TaskDock({
                 <div className="between">
                   <div className="dock-task-name">
                     <strong>{task.name}</strong>
+                    <small>任务消费 · {money(usage.filter(r => r.bankId === task.id))}</small>
                     <small>
                       {task.status === 'planning'
                         ? '正在分析所有文件骨架，先锁定标准章节大纲…'
