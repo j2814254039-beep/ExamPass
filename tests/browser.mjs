@@ -92,12 +92,15 @@ try {
 
   // Verify every asset decodes offline, including poses used only after interaction.
   await click('设置')
-  const launch = btn('API是什么，要怎么获得？')
+  const guideName = 'API是什么，要怎么获得？'
+  const help = page.locator('.page-view > .api-guide')
+  const launch = help.getByRole('button', { name: guideName })
+  const keyHelp = page.locator('.keybox .api-guide')
+  const keyLaunch = keyHelp.getByRole('button', { name: guideName })
   await launch.waitFor()
   assert.equal(await launch.getAttribute('aria-expanded'), 'false')
   await launch.click()
   assert.equal(await btn('电脑图解').getAttribute('aria-pressed'), 'true')
-  const help = page.locator('.api-guide')
   assert.match(await help.innerText(), /完整密钥只显示一次.*丢失只能重新生成/)
   for (const device of ['手机图解', '电脑图解']) {
     await click(device)
@@ -124,10 +127,18 @@ try {
   await launch.click()
   assert.ok(await notice.isVisible())
   await launch.click()
-  const keysLink = page.locator('.api-guide a')
+  const keysLink = help.locator('a')
   assert.equal(await keysLink.getAttribute('href'), 'https://platform.deepseek.com/api_keys')
   assert.equal(await keysLink.getAttribute('target'), '_blank')
   await launch.click()
+  await page.locator('#secret').fill('unsaved-preview')
+  await keyLaunch.click()
+  await keyHelp.locator('img').waitFor()
+  await keyHelp.getByRole('button', { name: '下一步' }).click()
+  assert.match(await keyHelp.innerText(), /找到密钥管理/)
+  await keyLaunch.click()
+  assert.equal(await page.locator('#secret').inputValue(), 'unsaved-preview')
+  await page.locator('#secret').clear()
   const imageCount = await page.locator('.theme-card').evaluateAll(async (cards) => {
     const images = new Set()
     for (const card of cards) {
@@ -296,7 +307,7 @@ try {
   await click('问 AI')
   assert.equal(await page.locator('dialog').count(), 0)
   await page.locator('.tutor-card #secret').waitFor()
-  await launch.click()
+  await keyLaunch.click()
   await page.locator('.tutor-card .api-guide a').waitFor()
 
   // Materials library: structured AI notes view + standalone file + full-text search
@@ -604,21 +615,32 @@ try {
   await fresh.getByText('还没有题库').waitFor()
   await fresh.screenshot({ path: 'release/empty-banks.png' })
   await press('打开设置')
-  await press('API是什么，要怎么获得？')
+  const mobileHelp = fresh.locator('.page-view > .api-guide')
+  const mobileLaunch = mobileHelp.getByRole('button', { name: guideName })
+  await mobileLaunch.click()
   assert.equal(await fresh.getByRole('button', { name: '手机图解' }).getAttribute('aria-pressed'), 'true')
-  await fresh.locator('.guide-body').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top))
+  await mobileHelp.locator('.guide-body').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top))
   await press('下一步')
   await fresh.getByText(/三条横线/).waitFor()
   await fresh.waitForFunction(() => document.querySelector('.guide-body img').getBoundingClientRect().top >= 60)
   assert.ok(await fresh.evaluate(() => document.body.scrollWidth <= innerWidth))
   // Capture the whole scrollable guide without repeating the fixed application navigation over it.
-  await fresh.locator('.api-guide').screenshot({
+  await mobileHelp.screenshot({
     path: 'release/guide-mobile.png',
     style: '.mobile-bar, .rail { visibility: hidden !important; }',
   })
-  await press('API是什么，要怎么获得？')
+  await mobileLaunch.click()
+  const mobileKeyHelp = fresh.locator('.keybox .api-guide')
+  const mobileKeyLaunch = mobileKeyHelp.getByRole('button', { name: guideName })
+  await mobileKeyLaunch.click()
+  await mobileKeyHelp.locator('img.phone-step').waitFor()
+  assert.ok(await fresh.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await mobileKeyLaunch.click()
   await fresh.locator('.api-notice').screenshot({ path: 'release/web-api-notice.png' })
-  await fresh.locator('.keybox').screenshot({ path: 'release/new-user-help.png' })
+  await fresh.locator('.keybox').screenshot({
+    path: 'release/new-user-help.png',
+    style: '.mobile-bar, .rail { visibility: hidden !important; }',
+  })
   await press('返回首页')
   await press('练习')
   await fresh.keyboard.press('Enter')

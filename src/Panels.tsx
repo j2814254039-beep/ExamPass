@@ -74,7 +74,7 @@ function WebApiNotice() {
   )
 }
 
-export function KeyForm({ keys, inSettings = false }: { keys: KeyProps; inSettings?: boolean }) {
+export function KeyForm({ keys }: { keys: KeyProps }) {
   const origin = serviceOrigin(keys.apiUrl)
   const [raw, setRaw] = useState('')
   const [error, setError] = useState('')
@@ -91,12 +91,12 @@ export function KeyForm({ keys, inSettings = false }: { keys: KeyProps; inSettin
   return (
     <div className="keybox">
       {!native && <WebApiNotice />}
-      {!inSettings && <ApiGuide apiUrl={keys.apiUrl} />}
       {origin !== 'https://api.deepseek.com' && (
         <p className="warning">
           当前接口为 {origin || '未识别地址'}。请使用该服务自己的密钥。使用 DeepSeek 官方密钥前，请在设置中点「恢复默认」。
         </p>
       )}
+      <ApiGuide apiUrl={keys.apiUrl} />
       <label htmlFor="secret">
         <KeyRound size={17} />
         API Key {keys.ready && <small className="good">已设置</small>}
@@ -275,7 +275,7 @@ export function Settings({
               恢复默认
             </button>
           </div>
-          <KeyForm inSettings keys={{ ...keys, onKey: (value) => {
+          <KeyForm keys={{ ...keys, onKey: (value) => {
             resetCheck()
             keys.onKey(value)
           } }} />
