@@ -720,6 +720,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         {view === '导入资料' && (
           <ImportView
             banks={data.banks}
+            usage={usage}
             keys={keys}
             backLabel={backLabel}
             close={returnToStudy}
@@ -733,6 +734,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             key={reviewData.taskId}
             initial={reviewData.bank}
             banks={data.banks}
+            usage={usage}
             initialTarget={reviewData.destination}
             chooseTarget={reviewData.chooseTarget}
             notice={reviewData.destination && !data.banks.some(b => accountOf(b) === reviewData.destination)

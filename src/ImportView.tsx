@@ -15,8 +15,9 @@ import {
 } from 'lucide-react'
 import { KeyForm, Sources, message, type KeyProps } from './Panels.tsx'
 import { prepare, type Job, type Mode, type Plan, type Strategy } from './batch.ts'
-import { mergeBank, mergeTarget } from './merge.ts'
-import { accountOf } from './usage.ts'
+import { useDuplicateReview } from './DuplicateReview.tsx'
+import { mergeTarget } from './merge.ts'
+import { accountOf, type Usage } from './usage.ts'
 import { textPages } from './files.ts'
 import {
   accept,
@@ -60,6 +61,7 @@ function docChars(doc: SourceDoc) {
 export function ReviewView({
   initial,
   banks,
+  usage,
   initialTarget,
   chooseTarget,
   notice,
@@ -71,6 +73,7 @@ export function ReviewView({
 }: {
   initial: Bank
   banks: Bank[]
+  usage: Usage[]
   initialTarget?: string
   chooseTarget?: boolean
   notice: string
@@ -94,8 +97,9 @@ export function ReviewView({
       notes: preview.notes?.map(n => ({ ...n, section: assign.get(n.section) || n.section })),
     }
   }, [preview, target, assign])
-  const added = useMemo(() => target ? mergeBank(target, prepared).questions.length - target.questions.length : 0, [target, prepared])
-  const save = () => onSave(prepared, target && accountOf(target))
+  const check = useDuplicateReview(target, prepared, usage)
+  const added = check.added
+  const save = () => onSave(check.result, target && accountOf(target))
   const originals = preview.questions.filter((q) => q.source.kind === 'original').length
   const derived = preview.questions.length - originals
   return (
@@ -111,7 +115,7 @@ export function ReviewView({
             <p className="muted">保存前检查题目、答案、解析与原文出处</p>
           </div>
         </div>
-        <button data-pose="go" className="solid" disabled={merging && !target} onClick={save}>
+        <button data-pose="go" className="solid" disabled={check.busy || (merging && !target)} onClick={save}>
           {merging ? '合并并练习' : '保存并练习'}
           <ChevronRight />
         </button>
@@ -138,19 +142,20 @@ export function ReviewView({
 
       <div className="card stack">
         {banks.length > 0 && <div className="row">
-          <button type="button" className={merging ? 'outline' : 'solid'} aria-pressed={!merging} onClick={() => setMerging(false)}>新建题库</button>
+          <button type="button" className={merging ? 'outline' : 'solid'} aria-pressed={!merging} disabled={check.busy} onClick={() => { check.reset(); setMerging(false) }}>新建题库</button>
           <button type="button" className={merging ? 'solid' : 'outline'} aria-pressed={merging} onClick={() => setMerging(true)}>合并到已有题库</button>
         </div>}
         {merging ? <>
           <label className="field">目标题库
-            <select autoFocus={chooseTarget} value={target?.id ? targetId : ''} onChange={e => {setTargetId(e.target.value); setAssign(new Map())}}>
+            <select disabled={check.busy} autoFocus={chooseTarget} value={target?.id ? targetId : ''} onChange={e => {check.reset(); setTargetId(e.target.value); setAssign(new Map())}}>
               <option value="">请选择已有题库</option>
               {banks.map(b => <option key={b.id} value={accountOf(b)}>{b.name} · {b.questions.length} 题</option>)}
             </select>
           </label>
-          <small>只在本机合并，不会重复请求 AI。原题库的进度和个人笔记都会保留。</small>
+          <small>默认在本机免费跳过完全重复的题。原题库的进度和个人笔记都会保留。</small>
           {target && <>
             <p className="info-banner">合并到「{target.name}」，新增 {added} 题，跳过 {preview.questions.length - added} 道重复题。</p>
+            {check.controls}
             <details><summary>调整章节归属</summary>
               {sections(preview).map(name => <label key={name} className="field">{name}
                 <select value={assign.get(name) || ''} onChange={e=>setAssign(new Map(assign).set(name,e.target.value))}>
@@ -236,7 +241,7 @@ export function ReviewView({
         <button className="outline" onClick={onBack}>
           {backLabel}
         </button>
-        <button data-pose="go" className="solid" disabled={merging && !target} onClick={save}>
+        <button data-pose="go" className="solid" disabled={check.busy || (merging && !target)} onClick={save}>
           {merging ? '合并并练习' : '保存并练习'}
           <ChevronRight />
         </button>
@@ -247,6 +252,7 @@ export function ReviewView({
 
 export function ImportView({
   banks,
+  usage,
   keys,
   backLabel,
   close,
@@ -257,6 +263,7 @@ export function ImportView({
   backLabel: string
   close: () => void
   banks: Bank[]
+  usage: Usage[]
   add: (b: Bank, target?: string) => void
   onEnqueue: (task: { name: string; file: string; plan: Plan; jobs: Job[] }) => void
 }) {
@@ -469,6 +476,7 @@ export function ImportView({
     return (
       <ReviewView
         initial={preview}
+        usage={usage}
         banks={banks}
         initialTarget={target && accountOf(target)}
         notice={notice}

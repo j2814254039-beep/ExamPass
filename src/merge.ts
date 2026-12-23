@@ -1,3 +1,4 @@
+import { additions } from './dedupe.ts'
 import { accountOf } from './usage.ts'
 import { sectionOf, types, type Bank, type Question } from './quiz.ts'
 
@@ -19,10 +20,6 @@ export function mergeTarget(bank: Bank) {
   }
 }
 export type MergeTarget = ReturnType<typeof mergeTarget>
-
-function signature(q: Question) {
-  return JSON.stringify([q.type, q.stem.trim(), q.left, q.options, q.answer.values, q.source.kind])
-}
 
 export function mergeBank(bank: Bank, incoming: Bank): Bank {
   const pages = [...bank.pages]
@@ -59,12 +56,9 @@ export function mergeBank(bank: Bank, incoming: Bank): Bank {
     }),
   )
   const match = (name: string) => known.get(name.replace(/\s/g, '').toLowerCase()) ?? name
-  const seen = new Set(bank.questions.map(signature))
   const questions = [...bank.questions]
-  for (const q of incoming.questions) {
-    const key = signature(q)
-    if (seen.has(key)) continue
-    seen.add(key)
+  for (const index of additions(bank.questions, incoming.questions)) {
+    const q = incoming.questions[index]
     questions.push({
       ...q,
       section: match(sectionOf(q, incoming.pages)),

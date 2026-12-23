@@ -3,6 +3,7 @@ import type { Bank } from './quiz.ts'
 export type Purpose =
   | '出题'
   | '复查出题'
+  | 'AI 去重'
   | '题目追问'
   | 'AI 判题'
   | '生成大纲'

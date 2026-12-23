@@ -80,3 +80,12 @@
   border-radius: 10px;
   background: var(--surface-tint);
 }
+.duplicate-check, .duplicate-pair {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.duplicate-pair { background: var(--paper); line-height: 1.75; }
+.duplicate-check button { justify-self:start; }
