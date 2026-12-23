@@ -59,10 +59,10 @@ export type MaterialDoc = {
 }
 export type ThemeId = 'anime' | 'sakura' | 'night' | 'manga'
 export const THEMES: { id: ThemeId; name: string; desc: string; swatches: [string, string, string] }[] = [
-  { id: 'anime', name: '晴空物语', desc: '清透日系学园蓝粉，柔和耐看', swatches: ['#f4f7fb', '#3b82f6', '#ff8fb1'] },
-  { id: 'sakura', name: '樱花手账', desc: '淡樱奶油与柔梅线条，轻小说质感', swatches: ['#fdf7f9', '#e05780', '#ffdce7'] },
-  { id: 'night', name: '星夜护眼', desc: '深蓝动漫夜色，适合夜间刷题', swatches: ['#121826', '#4ea1ff', '#f5c451'] },
-  { id: 'manga', name: '学园漫画', desc: '原稿纸粗墨线与高光黄（备用）', swatches: ['#fbf8f1', '#2e7cf6', '#ffd84d'] },
+  { id: 'anime', name: '晴空物语', desc: '海蓝、云白与晴空下的纸飞机', swatches: ['#f0faff', '#006b9e', '#ffabbf'] },
+  { id: 'sakura', name: '樱花手账', desc: '莓粉花影，搭配奶油色纸页', swatches: ['#fff6f2', '#ae385b', '#ffe3e7'] },
+  { id: 'night', name: '星夜护眼', desc: '紫蓝夜空与月光金，适合夜间练习', swatches: ['#251f3e', '#c8b9ff', '#ffdc88'] },
+  { id: 'manga', name: '学园漫画', desc: '明黄与墨黑，搭配漫画网点', swatches: ['#fffaeb', '#241e28', '#ffcf29'] },
 ]
 export type AiConfig = {
   apiUrl: string
@@ -84,6 +84,7 @@ export type Data = {
   remember: boolean
   materials?: MaterialDoc[]
   theme?: ThemeId
+  decorations?: boolean
   ai?: Partial<AiConfig>
 }
 

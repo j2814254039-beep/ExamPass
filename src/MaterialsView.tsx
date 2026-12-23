@@ -283,14 +283,14 @@ export function MaterialsView({
             </button>
           )}
           <div>
-            <h1>资料库</h1>
+            <h1 data-pose="read">资料库</h1>
             <p className="muted">
               按章节查看复习笔记，随时回到原文和相关题目
             </p>
           </div>
         </div>
         <div className="row manage-head-actions">
-          <label className="solid picker-btn">
+          <label data-pose="books" className="solid picker-btn">
             <FileUp size={17} />
             存入资料文件
             <input
@@ -305,12 +305,12 @@ export function MaterialsView({
             />
           </label>
           {androidFolder ? (
-            <button type="button" className="outline" onClick={pickFolder}>
+            <button data-pose="books" type="button" className="outline" onClick={pickFolder}>
               <FolderOpen size={17} />
               存入文件夹
             </button>
           ) : (
-            <label className="outline picker-btn">
+            <label data-pose="books" className="outline picker-btn">
               <FolderOpen size={17} />
               存入文件夹
               <input
@@ -351,6 +351,7 @@ export function MaterialsView({
       <div className="mode manage-tabs" role="tablist" aria-label="资料库视图">
         <button
           role="tab"
+          data-pose="chat"
           aria-selected={mode === 'notes'}
           aria-pressed={mode === 'notes'}
           onClick={() => setMode('notes')}
@@ -360,6 +361,7 @@ export function MaterialsView({
         </button>
         <button
           role="tab"
+          data-pose="books"
           aria-selected={mode === 'files'}
           aria-pressed={mode === 'files'}
           onClick={() => setMode('files')}
@@ -477,6 +479,7 @@ export function MaterialsView({
                   className={b.id === activeBank?.id ? 'mat-item active' : 'mat-item'}
                 >
                   <button
+                    data-pose="read"
                     type="button"
                     className="mat-item-btn"
                     onClick={() => setSelectedBankId(b.id)}
@@ -620,6 +623,7 @@ export function MaterialsView({
                     return (
                       <div key={doc.key} className={isSelected ? 'mat-item active' : 'mat-item'}>
                         <button
+                          data-pose="read"
                           type="button"
                           className="mat-item-btn"
                           onClick={() => {

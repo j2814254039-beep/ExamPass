@@ -107,17 +107,20 @@ const CHANNEL_PRESETS: { label: string; apiUrl: string; model: string }[] = [
   { label: '硅基流动', apiUrl: 'https://api.siliconflow.cn/v1/chat/completions', model: 'Qwen/Qwen2.5-7B-Instruct' },
 ]
 
-const PERSONA_PRESETS: { label: string; prompt: string }[] = [
+const PERSONA_PRESETS: { label: string; pose: string; prompt: string }[] = [
   {
     label: '严谨导师',
+    pose: 'read',
     prompt: '你是一位逻辑严谨的计算机专业导师，善于一针见血指出概念漏洞，步骤清晰，不讲空话。',
   },
   {
     label: '傲娇学姐',
+    pose: 'oops',
     prompt: '你是一位聪明又有点傲娇的实验室学姐，嘴上嫌弃对方粗心，但会非常认真地把易错点拆解清楚。',
   },
   {
     label: '考前速通',
+    pose: 'go',
     prompt: '你是考前急救教练，直接给核心结论、口诀和常见坑点，尽量控制在 3 句话以内。',
   },
 ]
@@ -174,21 +177,31 @@ export function Settings({
           {THEMES.map((t) => (
             <button
               key={t.id}
+              data-art={t.id}
               type="button"
               className={currentTheme === t.id ? 'theme-card active' : 'theme-card'}
               aria-pressed={currentTheme === t.id}
               onClick={() => update({ theme: t.id })}
             >
-              <div className="swatches" aria-hidden="true">
+              <span className="theme-scene" aria-hidden="true" />
+              <span className="swatches" aria-hidden="true">
                 {t.swatches.map((c, i) => (
                   <span key={i} style={{ background: c }} />
                 ))}
-              </div>
+              </span>
               <strong>{t.name}</strong>
               <small>{t.desc}</small>
             </button>
           ))}
         </div>
+        <label className="row check-row">
+          <input
+            type="checkbox"
+            checked={data.decorations !== false}
+            onChange={(e) => update({ decorations: e.target.checked })}
+          />
+          显示角色贴纸和主题背景
+        </label>
       </section>
       <div className="settings-grid">
         <section className="card stack">
@@ -326,6 +339,7 @@ export function Settings({
             {PERSONA_PRESETS.map((p) => (
               <button
                 key={p.label}
+                data-pose={p.pose}
                 type="button"
                 className="outline"
                 onClick={() => updateAi({ systemPrompt: p.prompt })}
@@ -492,7 +506,7 @@ export function Tutor({
   return (
     <section className={expanded ? 'paper tutor-card' : 'paper tutor-card collapsed'} aria-label="本题 AI 追问">
       <div className="between tutor-head">
-        <button type="button" className="tutor-toggle" onClick={onToggle}>
+        <button data-pose="chat" type="button" className="tutor-toggle" onClick={onToggle}>
           <Sparkles size={18} />
           <strong>本题 AI 追问</strong>
           {messages.length > 0 ? (
@@ -570,7 +584,7 @@ export function Tutor({
               disabled={busy}
               onChange={(e) => setInput(e.target.value)}
             />
-            <button className="solid" aria-label="发送问题" disabled={!input.trim() || !keys.ready || busy}>
+            <button data-pose="chat" className="solid" aria-label="发送问题" disabled={!input.trim() || !keys.ready || busy}>
               <Send size={18} />
               发送
             </button>

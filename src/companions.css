@@ -1,0 +1,421 @@
+/* The scene sits behind every view. Keep text and study surfaces opaque. */
+.illustrated {
+  isolation: isolate;
+  --scene-opacity: 0.19;
+}
+[data-theme='night'] .illustrated {
+  --scene-opacity: 0.3;
+}
+[data-theme='manga'] .illustrated {
+  --shade: 255 249 218;
+  --scene-opacity: 0.11;
+}
+.illustrated::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 0 232px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--bg), transparent 86%),
+    var(--art-scene) center bottom / cover;
+  opacity: var(--scene-opacity);
+}
+:root .illustrated .home-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  min-height: 224px;
+  background:
+    linear-gradient(95deg, rgb(var(--shade) / 0.97), rgb(var(--shade) / 0.75) 38%, transparent 76%),
+    var(--art-scene) center 58% / cover;
+}
+.illustrated .hero-copy {
+  width: 72%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.illustrated :is(.page-head, .hero-copy) h1 {
+  overflow-wrap: anywhere;
+}
+.illustrated .hero-meta {
+  color: #fff;
+  opacity: 1;
+}
+.illustrated .home-hero::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: auto 4% -2px auto;
+  width: 24%;
+  height: 93%;
+  max-height: 248px;
+  background: var(--portrait, var(--art-main)) center bottom / contain no-repeat;
+  filter: drop-shadow(0 3px 5px rgb(var(--shade) / 0.28));
+}
+.illustrated .home-hero:has(.hero-light:is(:focus-visible, :active)) {
+  --portrait: var(--art-go);
+}
+.illustrated .home-hero:has(.hero-ghost:is(:focus-visible, :active)) {
+  --portrait: var(--art-write);
+}
+.illustrated .home-hero:has(.hero-wrong:is(:focus-visible, :active)) {
+  --portrait: var(--art-oops);
+}
+@media (hover: hover) {
+  .illustrated .home-hero:has(.hero-light:hover) {
+    --portrait: var(--art-go);
+  }
+  .illustrated .home-hero:has(.hero-ghost:hover) {
+    --portrait: var(--art-write);
+  }
+  .illustrated .home-hero:has(.hero-wrong:hover) {
+    --portrait: var(--art-oops);
+  }
+}
+
+/* The preview is always available, even when decorations are turned off. */
+.theme-grid .theme-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  align-items: center;
+  padding: 0 0 12px;
+  overflow: hidden;
+  gap: 5px;
+}
+.theme-scene {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  height: clamp(90px, 9vw, 124px);
+  margin-bottom: 5px;
+  background: var(--art-scene) center / cover;
+}
+.theme-scene::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--art-main) center bottom / auto 94% no-repeat;
+}
+.theme-card:is(:hover, :focus-visible) .theme-scene::after {
+  background-image: var(--art-cheer);
+}
+.theme-card .swatches {
+  grid-column: 2;
+  grid-row: 2;
+  margin: 0 12px 0 0;
+  gap: 3px;
+}
+.theme-card .swatches span {
+  width: 11px;
+  height: 11px;
+}
+.theme-card strong {
+  margin-left: 12px;
+}
+.theme-card small {
+  margin: 0 12px;
+  grid-column: 1 / -1;
+  align-self: start;
+}
+
+/* Navigation, including keyboard and touch states. */
+.illustrated .rail-nav button {
+  position: relative;
+}
+.illustrated .rail-nav button::after {
+  content: '';
+  display: block;
+  pointer-events: none;
+  position: absolute;
+  inset: 1px 8px 0 auto;
+  width: 48px;
+  height: auto;
+  background: var(--pose) center bottom / contain no-repeat;
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity 120ms,
+    transform 150ms ease-out;
+}
+.illustrated .rail-nav button[aria-current]::after {
+  transition: none;
+}
+.illustrated .rail-nav button:is([aria-current], :focus-visible, :active)::after {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) {
+  .illustrated .rail-nav button:hover::after {
+    opacity: 1;
+    transform: none;
+  }
+}
+.illustrated .chapter-card {
+  position: relative;
+  overflow: hidden;
+  padding-right: 100px;
+}
+.illustrated .chapter-card::after {
+  content: '';
+  position: absolute;
+  width: 82px;
+  height: 90%;
+  right: 9px;
+  bottom: -3px;
+  pointer-events: none;
+  background: var(--pose) center bottom / contain no-repeat;
+}
+.illustrated .chapter-card:is(:hover, :active, :focus-visible)::after {
+  background-image: var(--art-go);
+}
+.illustrated .chapter-progress small {
+  max-width: 80%;
+}
+.illustrated .chapter-progress progress {
+  margin-block: 12px;
+}
+@media (max-width: 480px), (min-width: 901px) and (max-width: 1100px) {
+  .illustrated .chapter-card {
+    gap: 10px;
+    padding-right: 77px;
+  }
+  .illustrated .chapter-card::after {
+    width: 64px;
+  }
+  .illustrated .chapter-card .ch-no {
+    width: 34px;
+    height: 34px;
+  }
+  .home-view .between {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .home-view h2 {
+    font-size: 20px;
+  }
+  .home-view .between .link {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+
+/* Header portraits and empty states don't change the accessible name. */
+.illustrated :is(h1, h3)[data-pose]::before,
+.illustrated .task-dock-head .row::before,
+.illustrated .empty-state::before {
+  content: '';
+  display: inline-block;
+  width: 46px;
+  height: 44px;
+  flex: none;
+  vertical-align: middle;
+  background: var(--pose, var(--art-hint)) center / contain no-repeat;
+}
+.illustrated h1[data-pose]::before {
+  margin-right: 9px;
+}
+.illustrated h3[data-pose]::before {
+  width: 54px;
+  height: 52px;
+}
+.illustrated .feedback h3[data-pose]::before {
+  order: 1;
+}
+.illustrated .empty-state::before {
+  width: 128px;
+  height: 112px;
+  margin-bottom: 12px;
+}
+.illustrated .task-dock-head .row {
+  min-width: 0;
+}
+.illustrated .task-dock-head .row::before {
+  width: 38px;
+  height: 38px;
+}
+.illustrated .upload > svg {
+  display: none;
+}
+.illustrated .upload::before {
+  display: block;
+  content: '';
+  height: 84px;
+  width: 100%;
+  background: var(--pose) center / contain no-repeat;
+  margin-bottom: 8px;
+}
+.illustrated .upload > small {
+  display: block;
+  margin: 4px auto 12px;
+}
+.illustrated .upload.compact::before {
+  height: 58px;
+}
+.illustrated .source > .books {
+  display: none;
+}
+.illustrated .source > span {
+  width: 70%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.illustrated .source .file {
+  white-space: nowrap;
+}
+.illustrated .source::after {
+  content: '';
+  position: absolute;
+  inset: auto 2% 0 auto;
+  height: 92%;
+  width: 29%;
+  background: var(--art-read) center bottom / contain no-repeat;
+}
+.illustrated .source:is(:hover, :focus-visible, :active)::after {
+  background-image: var(--art-books);
+}
+
+/* Only marked actions swap their icon. The original hit areas and labels stay in place. */
+.illustrated :is(.ask, .tutor-toggle, .setup-foot .solid) > svg,
+.illustrated :is(.tools .icon, .manage-tabs button)[aria-pressed='true'] > svg,
+.illustrated
+  :is(.solid, .outline, .link, .icon, .manage-tabs button, .mat-item-btn)[data-pose]:enabled:is(
+    :active,
+    :focus-visible,
+    :hover
+  )
+  > svg:not(.spin),
+.illustrated .picker-btn[data-pose]:is(:focus-within, :hover) > svg {
+  color: transparent;
+  stroke: transparent;
+  fill: none;
+  background: var(--pose) center / contain no-repeat;
+  transform: scale(1.46);
+}
+.illustrated .tools .icon {
+  position: relative;
+}
+.illustrated .tools .icon[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 14px;
+  background: var(--red);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 73%, 0 100%);
+  pointer-events: none;
+}
+.illustrated .tutor-toggle > svg {
+  width: 29px;
+  height: 29px;
+  transform: scale(1.18);
+}
+.illustrated .msg.assistant small::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  width: 28px;
+  height: 28px;
+  background: var(--art-chat) center / contain no-repeat;
+}
+
+@media (max-width: 1010px) {
+  .theme-card .swatches {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .illustrated::before {
+    left: 0;
+  }
+  .illustrated .rail-nav button::after {
+    inset: 1px 0 auto;
+    height: 27px;
+    width: auto;
+  }
+  .illustrated .rail-nav button:is([aria-current], :focus-visible, :active) > svg {
+    visibility: hidden;
+  }
+  @media (hover: hover) {
+    .illustrated .rail-nav button:hover > svg {
+      visibility: hidden;
+    }
+  }
+}
+@media (max-width: 620px) {
+  :root .illustrated .home-hero {
+    padding: 18px 14px;
+    background:
+      linear-gradient(110deg, rgb(var(--shade) / 0.97), rgb(var(--shade) / 0.7) 49%, transparent 88%),
+      var(--art-scene) center / cover;
+  }
+  .illustrated .hero-copy {
+    width: 100%;
+  }
+  .illustrated .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: max-content;
+    max-width: 63%;
+  }
+  .illustrated .hero-actions button {
+    font-size: 14px;
+    padding-inline: 9px;
+  }
+  .illustrated .home-hero::after {
+    right: 2%;
+    width: min(43%, calc(100% - 180px));
+    height: 58%;
+    max-height: 126px;
+  }
+  .illustrated .home-hero:has(.hero-wrong)::after {
+    max-height: 176px;
+  }
+  .illustrated :is(h1, h3)[data-pose]::before {
+    width: 35px;
+    height: 35px;
+  }
+  .illustrated .page-head h1 {
+    font-size: 20px;
+  }
+  .illustrated .page-head > .row {
+    flex-wrap: wrap;
+  }
+  .illustrated .source > span {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  }
+}
+.illustrated .preset-card strong::before,
+.illustrated .preset-pills [data-pose]::before,
+.illustrated .submit::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  background: var(--pose) center / contain no-repeat;
+  width: 26px;
+  height: 26px;
+}
+.illustrated .preset-card strong::before {
+  width: 42px;
+  height: 42px;
+  margin-right: 8px;
+}
+.illustrated .preset-card:is(:hover, :focus-visible, :active):enabled strong::before,
+.illustrated .preset-pills [data-pose]:is(:hover, :focus-visible, :active)::before {
+  background-image: var(--art-cheer);
+}
+.illustrated .submit:is(:hover, :active, :focus-visible):enabled::before {
+  background-image: var(--art-go);
+}
+@media (max-width: 480px) {
+  .illustrated .submit::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .illustrated .rail-nav button::after {
+    transition: none;
+  }
+}

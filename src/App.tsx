@@ -45,14 +45,14 @@ import { types, correctAnswer, sectionOf, sortSections, citations, originSummary
 import { initialData } from './example.ts'
 import { restore } from './storage.ts'
 
-const tabs: readonly [string, typeof BookOpen][] = [
-  ['首页', Home],
-  ['练习', BookOpen],
-  ['题库', Layers],
-  ['资料库', FolderOpen],
-  ['收藏', Bookmark],
-] as const
 type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
+const tabs: readonly [Tab, typeof BookOpen, string][] = [
+  ['首页', Home, 'main'],
+  ['练习', BookOpen, 'write'],
+  ['题库', Layers, 'books'],
+  ['资料库', FolderOpen, 'read'],
+  ['收藏', Bookmark, 'love'],
+]
 type PageView = Tab | '导入资料' | '设置' | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
@@ -466,7 +466,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         </label>
       )}
       <div className="sheet-actions">
-        <button className="outline" disabled={busy} onClick={() => navigate('刷题设置')}>
+        <button data-pose="hint" className="outline" disabled={busy} onClick={() => navigate('刷题设置')}>
           <SlidersHorizontal size={15} />
           返回设置
         </button>
@@ -500,8 +500,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank.id)) || bank
   const managedBank = data.banks.find((b) => b.id === managingId) || bank
 
+  const focused = focus && view === '练习'
   return (
-    <div className={focus && view === '练习' ? 'app focused' : 'app'}>
+    <div className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
         <button className="brand" onClick={() => navigate('首页')}>
           <Logo />
@@ -511,11 +512,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </span>
         </button>
         <nav className="rail-nav">
-          {tabs.map(([label, Icon]) => (
+          {tabs.map(([label, Icon, pose]) => (
             <button
               key={label}
+              data-pose={pose}
               aria-current={topTab === label ? 'page' : undefined}
-              onClick={() => navigate(label as Tab)}
+              onClick={() => navigate(label)}
             >
               <Icon />
               <span>{label}</span>
@@ -523,11 +525,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           ))}
         </nav>
         <div className="rail-foot">
-          <button className="solid rail-import" onClick={() => navigate('导入资料')}>
+          <button data-pose="books" className="solid rail-import" onClick={() => navigate('导入资料')}>
             <Plus size={19} />
             导入资料
           </button>
           <button
+            data-pose="hint"
             className={view === '设置' ? 'outline rail-setting active-setting' : 'outline rail-setting'}
             aria-label="设置"
             title="设置与主题"
@@ -548,6 +551,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           </button>
           <div className="row actions">
             <button
+              data-pose="hint"
               className="icon"
               aria-label="打开设置"
               title="设置"
@@ -556,7 +560,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             >
               <Gear />
             </button>
-            <button className="solid" onClick={() => navigate('导入资料')}>
+            <button data-pose="books" className="solid" onClick={() => navigate('导入资料')}>
               <Plus size={18} />
               导入
             </button>
@@ -612,7 +616,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   返回练习
                 </button>
                 <div>
-                  <h1>设置与偏好</h1>
+                  <h1 data-pose="hint">设置与偏好</h1>
                   <p className="muted">管理 DeepSeek API Key、AI 讲解风格与本地学习备忘</p>
                 </div>
               </div>
@@ -717,10 +721,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <div className="page-view">
             <div className="page-head between">
               <div>
-                <h1>题库管理</h1>
+                <h1 data-pose="books">题库管理</h1>
                 <p className="muted">按题库独立管理章节、题型与专属错题本，随时切换或导入新资料</p>
               </div>
-              <button className="solid" onClick={() => navigate('导入资料')}>
+              <button data-pose="books" className="solid" onClick={() => navigate('导入资料')}>
                 <Plus size={18} />
                 导入资料
               </button>
@@ -802,16 +806,16 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     </div>
                     <div className="between bank-actions">
                       <div className="row">
-                        <button className="outline" onClick={() => openBankManage(b.id, 'chapters')}>
+                        <button data-pose="hint" className="outline" onClick={() => openBankManage(b.id, 'chapters')}>
                           <SlidersHorizontal size={15} />
                           管理题库
                         </button>
-                        <button className="outline" onClick={() => openBankManage(b.id, 'wrong')}>
+                        <button data-pose="oops" className="outline" onClick={() => openBankManage(b.id, 'wrong')}>
                           <NotebookPen size={15} />
                           错题本{bWrong > 0 ? ` (${bWrong})` : ''}
                         </button>
                       </div>
-                      <button className={isActive ? 'solid' : 'outline'} onClick={() => openBankSetup(b)}>
+                      <button data-pose="go" className={isActive ? 'solid' : 'outline'} onClick={() => openBankSetup(b)}>
                         练习
                         <ChevronRight size={17} />
                       </button>
@@ -827,7 +831,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <div className="page-view">
             <div className="page-head between">
               <div>
-                <h1>我的收藏</h1>
+                <h1 data-pose="love">我的收藏</h1>
                 <p className="muted">共 {totalSaved} 道已收藏题目，方便考前快速回看重点</p>
               </div>
               <button className="outline" onClick={() => navigate('练习')}>
@@ -857,7 +861,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             </div>
 
             {!savedEntries.length ? (
-              <div className="card empty-state">
+              <div className="card empty-state" data-pose={totalSaved ? 'hint' : 'main'}>
                 <p className="muted">
                   {search || bankFilter !== 'all'
                     ? '没有匹配的题目，试试清空筛选条件。'
@@ -917,11 +921,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </details>
 
                       <div className="row record-actions">
-                        <button className="solid" onClick={() => select(b, i)}>
+                        <button data-pose="go" className="solid" onClick={() => select(b, i)}>
                           前往练习
                           <ChevronRight size={17} />
                         </button>
                         <button
+                          data-pose="read"
                           className="outline"
                           onClick={() => openSourceInMaterials(b, item, !!e?.result)}
                         >
@@ -966,7 +971,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   <ArrowLeft size={15} />
                   返回设置
                 </button>
-                <button className="outline compact-btn desktop" onClick={() => openBankManage(bank.id, 'chapters')}>
+                <button data-pose="books" className="outline compact-btn desktop" onClick={() => openBankManage(bank.id, 'chapters')}>
                   <Layers size={15} />
                   管理题库
                 </button>
@@ -1010,6 +1015,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     </div>
                     <div className="row tools">
                       <button
+                        data-pose="love"
                         className="icon"
                         title={entry.saved ? '取消收藏' : '收藏本题'}
                         aria-label={entry.saved ? '取消收藏' : '收藏本题'}
@@ -1018,7 +1024,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       >
                         <Bookmark fill={entry.saved ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="ask" onClick={jumpToTutor}>
+                      <button data-pose="chat" className="ask" onClick={jumpToTutor}>
                         <Sparkles size={18} />问 AI
                       </button>
                     </div>
@@ -1113,7 +1119,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   {showExplanation && (
                     <div className="feedback" aria-live="polite">
                       {result && (
-                        <h3 className={result.correct ? 'good' : 'bad'}>
+                        <h3
+                          className={result.correct ? 'good' : 'bad'}
+                          data-pose={result.correct ? 'cheer' : 'oops'}
+                        >
                           {result.correct ? <CheckCircle2 /> : <XCircle />}
                           {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
                         </h3>
@@ -1142,6 +1151,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       )}
                       <div className="row">
                         <button
+                          data-pose="read"
                           className="link"
                           onClick={() => openSourceInMaterials(bank, q, showExplanation)}
                         >
@@ -1150,6 +1160,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </button>
                         {answered && (
                           <button
+                            data-pose="write"
                             className="link"
                             onClick={() => {
                               change({ draft: [], result: undefined })
@@ -1195,7 +1206,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </button>
                       )}
                       {!answered && !selfCheck ? (
-                        <button className="solid submit" disabled={!canSubmit || busy} onClick={() => submit()}>
+                        <button
+                          className="solid submit"
+                          data-pose={short ? 'chat' : 'write'}
+                          disabled={!canSubmit || busy}
+                          onClick={() => submit()}
+                        >
                           {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
                         </button>
                       ) : !answered ? (
@@ -1203,7 +1219,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           修改作答
                         </button>
                       ) : (
-                        <button className="solid" onClick={advance}>
+                        <button data-pose="go" className="solid" onClick={advance}>
                           {done === allowed.length
                             ? '查看结果'
                             : pos < allowed.length - 1
@@ -1326,7 +1342,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           )}
           {modal === '练习结果' && (
             <>
-              <h3>{bank.name}</h3>
+              <h3 data-pose={done && passed === done ? 'cheer' : 'write'}>{bank.name}</h3>
               <p>
                 本轮共 {allowed.length} 题：已答 {done} 题，答对 {passed} 题（正确率{' '}
                 {done ? Math.round((passed / done) * 100) : 0}%）。

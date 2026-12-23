@@ -1,6 +1,8 @@
 import { BookOpen, ChevronRight, FolderOpen, Play, SlidersHorizontal } from 'lucide-react'
 import { sectionOf, sortSections, type Bank } from './quiz.ts'
 
+const chapterPoses = ['read', 'hint', 'books']
+
 export function HomeView({
   banks,
   activeBank,
@@ -48,7 +50,7 @@ export function HomeView({
               继续当前题目
             </button>
             {activeWrong > 0 && (
-              <button className="outline hero-ghost" onClick={() => onOpenWrong(activeBank.id)}>
+              <button className="outline hero-ghost hero-wrong" onClick={() => onOpenWrong(activeBank.id)}>
                 错题本（{activeWrong}）
               </button>
             )}
@@ -60,11 +62,11 @@ export function HomeView({
         <div className="between">
           <h2>按章节练习</h2>
           <div className="row">
-            <button className="link" onClick={onOpenMaterials}>
+            <button data-pose="books" className="link" onClick={onOpenMaterials}>
               <FolderOpen size={15} />
               考点资料
             </button>
-            <button className="link" onClick={() => onOpenManage(activeBank.id)}>
+            <button data-pose="hint" className="link" onClick={() => onOpenManage(activeBank.id)}>
               <SlidersHorizontal size={15} />
               管理题库
             </button>
@@ -77,11 +79,19 @@ export function HomeView({
               .filter(({ q }) => sectionOf(q, activeBank.pages) === sec)
             const secDone = list.filter(({ i }) => activeBank.entries[i]?.result).length
             const secWrong = list.filter(({ i }) => activeBank.entries[i]?.wrong).length
+            const pose = secWrong
+              ? 'hint'
+              : secDone === list.length
+                ? 'cheer'
+                : secDone
+                  ? 'write'
+                  : chapterPoses[idx % chapterPoses.length]
             return (
               <button
                 key={sec}
                 type="button"
                 className="card chapter-card"
+                data-pose={pose}
                 onClick={() => onPracticeSection(activeBank, sec, list[0]?.i ?? 0)}
               >
                 <span className="ch-no">{String(idx + 1).padStart(2, '0')}</span>
@@ -104,7 +114,7 @@ export function HomeView({
         <section className="stack">
           <div className="between">
             <h2>切换题库</h2>
-            <button className="link" onClick={onOpenBanks}>
+            <button data-pose="go" className="link" onClick={onOpenBanks}>
               全部题库（{banks.length}）
               <ChevronRight size={16} />
             </button>

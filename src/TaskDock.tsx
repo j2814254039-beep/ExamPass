@@ -50,7 +50,7 @@ export function TaskDock({
   return (
     <aside className="task-dock" aria-label="后台出题任务状态">
       <div className="task-dock-head between" onClick={() => setExpanded((v) => !v)}>
-        <div className="row">
+        <div className="row" data-pose={runningCount ? 'write' : primary.questionCount ? 'cheer' : 'oops'}>
           {runningCount > 0 ? (
             <LoaderCircle size={18} className="spin good-blue" />
           ) : primary.status === 'done' || (primary.status === 'partial' && primary.questionCount > 0) ? (
@@ -186,7 +186,7 @@ export function TaskDock({
                     </button>
                   )}
                   {!working && (failed > 0 || task.missedFiles.length > 0 || done < task.jobs.length) && (
-                    <button type="button" className="outline" onClick={() => onRetry(task.id)}>
+                    <button data-pose="write" type="button" className="outline" onClick={() => onRetry(task.id)}>
                       <RotateCcw size={15} />
                       按原设置重试
                     </button>
@@ -197,7 +197,7 @@ export function TaskDock({
                         <Eye size={15} />
                         核对题目
                       </button>
-                      <button type="button" className="solid" onClick={() => onSave(task)}>
+                      <button data-pose="go" type="button" className="solid" onClick={() => onSave(task)}>
                         保存并练习
                         <ChevronRight size={16} />
                       </button>

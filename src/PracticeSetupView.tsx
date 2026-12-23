@@ -71,18 +71,18 @@ export function PracticeSetupView({
             题库列表
           </button>
           <div>
-            <h1>开始练习 · {bank.name}</h1>
+            <h1 data-pose="write">开始练习 · {bank.name}</h1>
             <p className="muted">先设置本轮题量、刷法与是否跳过已做对的题，再开始答题</p>
           </div>
         </div>
         <div className="row manage-head-actions">
           {onResume && (
-            <button className="outline" onClick={onResume}>
+            <button data-pose="go" className="outline" onClick={onResume}>
               <Play size={15} />
               继续当前答题
             </button>
           )}
-          <button className="outline" onClick={onOpenManage}>
+          <button data-pose="hint" className="outline" onClick={onOpenManage}>
             <SlidersHorizontal size={16} />
             管理本题库
           </button>
@@ -128,6 +128,7 @@ export function PracticeSetupView({
           <button
             type="button"
             className="preset-card"
+            data-pose="go"
             disabled={unseenCount === 0}
             onClick={() =>
               launch({
@@ -144,6 +145,7 @@ export function PracticeSetupView({
           <button
             type="button"
             className="preset-card"
+            data-pose="write"
             disabled={bank.questions.length - correctCount === 0}
             onClick={() =>
               launch({
@@ -160,6 +162,7 @@ export function PracticeSetupView({
           <button
             type="button"
             className="preset-card"
+            data-pose="hint"
             disabled={wrongCount === 0}
             onClick={() =>
               launch({
@@ -289,6 +292,7 @@ export function PracticeSetupView({
             </small>
           </div>
           <button
+            data-pose="go"
             type="button"
             className="solid"
             disabled={targetCount === 0}

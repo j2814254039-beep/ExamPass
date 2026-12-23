@@ -240,7 +240,7 @@ export function BankManageView({
               </form>
             ) : (
               <div className="row">
-                <h1>{bank.name}</h1>
+                <h1 data-pose={tab === 'wrong' ? 'write' : 'books'}>{bank.name}</h1>
                 {bank.id !== 'sample' && (
                   <button
                     className="icon"
@@ -273,7 +273,7 @@ export function BankManageView({
               删除题库
             </button>
           )}
-          <button className="solid" onClick={onOpenSetup}>
+          <button data-pose="go" className="solid" onClick={onOpenSetup}>
             <Play size={16} />
             练习
           </button>
@@ -354,6 +354,7 @@ export function BankManageView({
       <div className="mode three manage-tabs" role="tablist" aria-label="题库管理视图">
         <button
           role="tab"
+          data-pose="read"
           aria-selected={tab === 'chapters'}
           aria-pressed={tab === 'chapters'}
           onClick={() => setTab('chapters')}
@@ -363,6 +364,7 @@ export function BankManageView({
         </button>
         <button
           role="tab"
+          data-pose="oops"
           aria-selected={tab === 'wrong'}
           aria-pressed={tab === 'wrong'}
           onClick={() => setTab('wrong')}
@@ -372,6 +374,7 @@ export function BankManageView({
         </button>
         <button
           role="tab"
+          data-pose="hint"
           aria-selected={tab === 'types'}
           aria-pressed={tab === 'types'}
           onClick={() => setTab('types')}
@@ -432,7 +435,7 @@ export function BankManageView({
             </span>
             {filteredItems.length > 0 &&
               (sectionFilter !== 'all' || typeFilter !== 'all' || originFilter !== 'all') && (
-                <button className="solid" onClick={startFilteredPractice}>
+                <button data-pose="go" className="solid" onClick={startFilteredPractice}>
                   <Play size={16} />
                   练习当前筛选（{filteredItems.length} 题）
                 </button>
@@ -498,6 +501,7 @@ export function BankManageView({
                       </div>
                     )}
                     <button
+                      data-pose="go"
                       className="outline"
                       onClick={() =>
                         onPractice({ bankId: bank.id, section: sec, label: sec }, list[0].i)
@@ -579,6 +583,7 @@ export function BankManageView({
             </span>
             {filteredWrong.length > 0 && (
               <button
+                data-pose="go"
                 className="solid"
                 onClick={() =>
                   onPractice(
@@ -601,7 +606,7 @@ export function BankManageView({
           </div>
 
           {!filteredWrong.length ? (
-            <div className="card empty-state">
+            <div className="card empty-state" data-pose={wrongItems.length ? 'hint' : 'cheer'}>
               <p className="muted">
                 {wrongItems.length
                   ? '没有匹配当前筛选条件的错题。'
@@ -675,7 +680,7 @@ export function BankManageView({
                       >
                         重新练习
                       </button>
-                      <button className="outline" onClick={() => onViewSource(i)}>
+                      <button data-pose="read" className="outline" onClick={() => onViewSource(i)}>
                         <FileText size={16} />
                         查看原文
                       </button>
@@ -715,6 +720,7 @@ export function BankManageView({
                       <span className="badge">{s.count} 题（{pct}%）</span>
                     </div>
                     <button
+                      data-pose="go"
                       className="outline"
                       onClick={() => {
                         const firstIdx = items.find((x) => x.q.type === s.key)?.i ?? 0
@@ -751,6 +757,7 @@ export function BankManageView({
                       <span className="badge">{list.length} 题</span>
                     </div>
                     <button
+                      data-pose="go"
                       className="outline"
                       onClick={() =>
                         onPractice({ bankId: bank.id, section: sec, label: sec }, list[0].i)

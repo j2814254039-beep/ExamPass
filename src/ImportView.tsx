@@ -84,11 +84,11 @@ export function ReviewView({
             {backLabel}
           </button>
           <div>
-            <h1>核对题目</h1>
+            <h1 data-pose="read">核对题目</h1>
             <p className="muted">保存前检查题目、答案、解析与原文出处</p>
           </div>
         </div>
-        <button className="solid" onClick={() => onSave(preview)}>
+        <button data-pose="go" className="solid" onClick={() => onSave(preview)}>
           保存并练习
           <ChevronRight />
         </button>
@@ -190,7 +190,7 @@ export function ReviewView({
         <button className="outline" onClick={onBack}>
           {backLabel}
         </button>
-        <button className="solid" onClick={() => onSave(preview)}>
+        <button data-pose="go" className="solid" onClick={() => onSave(preview)}>
           保存并练习
           <ChevronRight />
         </button>
@@ -432,7 +432,7 @@ export function ImportView({
             返回练习
           </button>
           <div>
-            <h1>导入资料与出题</h1>
+            <h1 data-pose="write">导入资料与出题</h1>
             <p className="muted">支持多文件并发后台处理与按模板风格出题，提交后可继续刷题不卡顿</p>
           </div>
         </div>
@@ -453,6 +453,7 @@ export function ImportView({
 
             <div
               className="upload"
+              data-pose={validDocs.length ? 'cheer' : 'books'}
               onDragOver={(e) => e.preventDefault()}
               onDrop={async (e) => {
                 e.preventDefault()
@@ -478,6 +479,7 @@ export function ImportView({
                 </label>
                 {androidFolder ? (
                   <button
+                    data-pose="books"
                     type="button"
                     className="outline"
                     onClick={() => pickFolder('content')}
@@ -486,7 +488,7 @@ export function ImportView({
                     选择文件夹
                   </button>
                 ) : (
-                  <label className="outline picker-btn">
+                  <label data-pose="books" className="outline picker-btn">
                     <FolderOpen size={17} />
                     选择文件夹
                     <input
@@ -626,6 +628,7 @@ export function ImportView({
 
               <div
                 className="upload compact"
+                data-pose={templates.length ? 'cheer' : 'read'}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={async (e) => {
                   e.preventDefault()
@@ -650,6 +653,7 @@ export function ImportView({
                   </label>
                   {androidFolder && (
                     <button
+                      data-pose="books"
                       type="button"
                       className="outline"
                       onClick={() => pickFolder('template')}
@@ -819,6 +823,7 @@ export function ImportView({
             )}
 
             <button
+              data-pose="chat"
               type="button"
               className={blockReason ? 'solid muted-action' : 'solid'}
               disabled={!!reading}

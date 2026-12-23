@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { THEMES } from '../src/quiz.ts'
 
 const text = (path) => readFileSync(path, 'utf8')
 const rules = text('docs/deepseek.md').split('```text\n')[1].split('```')[0]
@@ -32,7 +33,20 @@ const result = await build({
 })
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const hash = createHash('sha256').update(js).digest('base64')
-const style = text('src/style.css')
+// Embed each image once. Theme previews reuse the same variables as the active theme.
+const poses = ['main', 'go', 'write', 'books', 'read', 'chat', 'love', 'hint', 'cheer', 'oops']
+const style = [
+  text('src/style.css'),
+  ...THEMES.map(({ id }) => {
+    const images = [...poses, 'scene'].map((name) => {
+      const bytes = readFileSync(`src/art/${id}/${name}.webp`, 'base64')
+      return `--art-${name}:url("data:image/webp;base64,${bytes}")`
+    })
+    return `:root[data-theme="${id}"],[data-art="${id}"]{${images.join(';')}}`
+  }),
+  ...poses.map((name) => `[data-pose="${name}"]{--pose:var(--art-${name})}`),
+  text('src/companions.css'),
+].join('\n')
 const licenses = [
   'react/LICENSE',
   'react-dom/LICENSE',
