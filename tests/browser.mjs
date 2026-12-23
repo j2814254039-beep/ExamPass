@@ -606,8 +606,10 @@ try {
   await press('打开设置')
   await press('API是什么，要怎么获得？')
   assert.equal(await fresh.getByRole('button', { name: '手机图解' }).getAttribute('aria-pressed'), 'true')
+  await fresh.locator('.guide-body').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top))
   await press('下一步')
   await fresh.getByText(/三条横线/).waitFor()
+  await fresh.waitForFunction(() => document.querySelector('.guide-body img').getBoundingClientRect().top >= 60)
   assert.ok(await fresh.evaluate(() => document.body.scrollWidth <= innerWidth))
   // Capture the whole scrollable guide without repeating the fixed application navigation over it.
   await fresh.locator('.api-guide').screenshot({

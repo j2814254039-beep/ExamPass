@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, ChevronDown, ChevronUp, Monitor, Smartphone } from 'lucide-react'
 import { native } from './ai.ts'
 import { DEFAULT_AI_CONFIG } from './quiz.ts'
@@ -13,6 +13,7 @@ export function serviceOrigin(apiUrl?: string) {
 
 export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: ReactNode }) {
   const panel = useId()
+  const step = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [index, setIndex] = useState(0)
@@ -33,6 +34,13 @@ export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: Rea
   ]
   const last = index === steps.length - 1
   const source = __API_GUIDE__[phone ? 'mobile' : 'desktop'][index]
+  function showStep(next: number) {
+    setIndex(next)
+    requestAnimationFrame(() => {
+      const body = step.current
+      if (body && body.getBoundingClientRect().top < 70) body.scrollIntoView({ block: 'start' })
+    })
+  }
   function fillKey() {
     const input = document.getElementById('secret')
     input?.focus({ preventScroll: true })
@@ -56,7 +64,7 @@ export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: Rea
       <section id={panel} hidden={!open} className="guide-panel" aria-label="DeepSeek 密钥图解">
         <p>
           API 让 ExamPass 直接请 DeepSeek 出题、讲题和判题。API Key 是你的专用密钥，DeepSeek
-          用它确认身份并按用量计费。 离线刷题、看文字解析和本地提取无需密钥。
+          用它确认身份并按用量计费。离线刷题、看文字解析和本地提取无需密钥。
         </p>
         <p className="key-reminder">
           <b>完整密钥只显示一次，请立即复制。</b>关闭后无法再查看，丢失只能重新生成。不要把密钥或截图发给别人。
@@ -95,7 +103,7 @@ export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: Rea
             直接打开 DeepSeek 密钥页 ↗
           </a>
         </div>
-        <div className="guide-body">
+        <div className="guide-body" ref={step}>
           {open && <img className={phone ? 'phone-step' : ''} src={source} alt={steps[index][1]} />}
           <div className="guide-copy">
             <div aria-live="polite" aria-atomic="true">
@@ -105,15 +113,15 @@ export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: Rea
               <p>{steps[index][1]}</p>
             </div>
             <div className="guide-switch">
-              <button type="button" className="outline" disabled={!index} onClick={() => setIndex(index - 1)}>
+              <button type="button" className="outline" disabled={!index} onClick={() => showStep(index - 1)}>
                 上一步
               </button>
               {last ? (
-                <button type="button" className="solid" onClick={official ? fillKey : () => setIndex(0)}>
+                <button type="button" className="solid" onClick={official ? fillKey : () => showStep(0)}>
                   {official ? '去填密钥' : '从头查看'}
                 </button>
               ) : (
-                <button type="button" className="solid" onClick={() => setIndex(index + 1)}>
+                <button type="button" className="solid" onClick={() => showStep(index + 1)}>
                   下一步
                 </button>
               )}

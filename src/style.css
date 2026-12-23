@@ -3528,6 +3528,7 @@ dialog,
   margin-bottom: 12px;
 }
 .guide-body {
+  scroll-margin-block-start: 70px;
   display: grid;
   gap: 18px;
   grid-template-columns: 1.55fr 1fr;
