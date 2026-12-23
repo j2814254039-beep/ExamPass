@@ -1,4 +1,4 @@
-# ExamPass 0.3.0 试用与构建
+# ExamPass 0.3.1 试用与构建
 
 [项目首页](../README.md) · [产品需求](requirements.md) · [验收场景](acceptance.md)
 
@@ -6,13 +6,13 @@
 
 | 设备 | 本机构建产物 | 使用方式 |
 | --- | --- | --- |
-| Android | `release/ExamPass-0.3.0-android.apk` | Android 8 及以上，需要较新的系统 WebView。使用本地预览签名，覆盖安装需保留同一签名。 |
-| Windows x64 | `release/ExamPass-0.3.0-windows-x64.exe` | 当前用户安装，依赖 .NET Framework 4.8 和 Edge WebView2 运行时。安装包未做商业代码签名。 |
+| Android | `release/ExamPass-0.3.1-android.apk` | Android 8 及以上，需要较新的系统 WebView。使用本地预览签名，覆盖安装需保留同一签名。 |
+| Windows x64 | `release/ExamPass-0.3.1-windows-x64.exe` | 当前用户安装，依赖 .NET Framework 4.8 和 Edge WebView2 运行时。安装包未做商业代码签名。 |
 | 免安装 | `release/ExamPass.html` | 用较新的 Chrome 或 Edge 打开。与 `dist/ExamPass.html` 内容相同。 |
 
 本版继续使用原应用标识与本地数据库。更新前请保留旧版数据和签名。浏览器移动文件、换浏览器或清除站点数据可能导致原进度不可见。本机三个版本不互相同步。浏览器预览仅在当前页面会话保留密钥，网络策略只允许访问 `https://api.deepseek.com`，跨域请求仍可能受浏览器限制。安装版通过 Android Keystore 或 Windows DPAPI 保护密钥。Windows 卸载会清除密钥，保留本地题库和练习数据。
 
-完整发布由 `npm run release` 一次生成，`release/SHA256SUMS.txt` 列出本版两个安装包和一份 HTML 的 SHA-256。Linux 下可进入 `release` 执行 `sha256sum -c SHA256SUMS.txt`。Windows 下用 PowerShell 执行 `Get-FileHash .\ExamPass-0.3.0-windows-x64.exe -Algorithm SHA256` 并与清单对应项比较。
+完整发布由 `npm run release` 一次生成，`release/SHA256SUMS.txt` 列出本版两个安装包和一份 HTML 的 SHA-256。Linux 下可进入 `release` 执行 `sha256sum -c SHA256SUMS.txt`。Windows 下用 PowerShell 执行 `Get-FileHash .\ExamPass-0.3.1-windows-x64.exe -Algorithm SHA256` 并与清单对应项比较。
 
 ## 导入与调用范围
 
@@ -25,11 +25,11 @@
 
 ## 验证范围
 
-| 范围 | 0.3.0 的检查 |
+| 范围 | 0.3.1 的检查 |
 | --- | --- |
 | 核心逻辑 | 题目来源、题型、去重、评分、抽题、模板隔离、并发和重试。模拟 HTTP 请求，分别核对合并模式成功、空结果、越界返回、网络失败和手动重试的请求数。 |
-| 浏览器 | 以桌面和手机宽度验证四套主题、44 张本地图片、显示开关、专注模式、首页、题内追问、资料库、题库管理、导入、模板、保存与重载。超长合并资料不会自动切换或发送。 |
-| Android | Android 17 模拟器断网从 0.2.0 覆盖安装。首页显示此前选中的樱花主题和进度，原有收藏、作答及答对反馈保留。首次加载有短暂空白，未在实体设备上测试。 |
+| 浏览器 | 在 320 至 1366 像素宽度检查布局。抽查四套主题的操作按钮文字，默认和悬停时与底色的对比度均达到 4.5∶1。验证 44 张本地图片、显示开关、专注模式、首页、题内追问、资料库、题库管理、导入、模板、保存与重载。超长合并资料不会自动切换或发送。 |
+| Android | Android 17 模拟器断网从 0.3.0 覆盖安装。首题的收藏和未提交选项保留，升级后可直接提交，显示「回答正确」及「下一题」。未在实体设备上测试。 |
 | Windows x64 | 校验安装包完整性、内含程序和嵌入的页面。尚未在 Windows 上实际运行。 |
 | AI | 使用模拟回复，未用真实密钥测试模型质量。真实课件漏题、引用语义准确性与安装版网络行为仍需专项验证。 |
 
