@@ -96,11 +96,11 @@ internal sealed class ExamPass : Form {
         if (string.IsNullOrWhiteSpace(slot) || slot == "default") return KeyFile;
         var clean = new StringBuilder();
         foreach (char c in slot) if (char.IsLetterOrDigit(c) || c == '_' || c == '-') clean.Append(c);
-        return clean.Length == 0 ? KeyFile : Path.Combine(DataDir, "credential-" + clean + ".bin");
+        if (clean.Length != slot.Length) throw new ArgumentException("Invalid profile");
+        return Path.Combine(DataDir, "credential-" + clean + ".bin");
     }
     static string ReadKey(string slot = "") {
         var path = KeyPath(slot);
-        if (!File.Exists(path)) path = KeyFile;
         if (!File.Exists(path)) return "";
         var bytes = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
         return Encoding.UTF8.GetString(bytes);

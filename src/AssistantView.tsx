@@ -57,7 +57,7 @@ export function AssistantView({
       }
     : undefined
 
-  const [slotReady, setSlotReady] = useState(keys.ready)
+  const [slotReady, setSlotReady] = useState(!customProfile && keys.ready)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [reflecting, setReflecting] = useState(false)
@@ -66,9 +66,10 @@ export function AssistantView({
   const logRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    hasKey(activeSlot)
-      .then((ok) => setSlotReady(ok || (!customProfile && keys.ready)))
-      .catch(() => setSlotReady(keys.ready))
+    let current = true
+    setSlotReady(!customProfile && keys.ready)
+    hasKey(activeSlot).then(ok => { if (current) setSlotReady(ok) }).catch(() => {})
+    return () => { current = false }
   }, [activeSlot, keys.ready, customProfile])
 
   useEffect(() => {

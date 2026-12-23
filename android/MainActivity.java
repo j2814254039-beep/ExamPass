@@ -161,10 +161,7 @@ public final class MainActivity extends Activity {
                     .putString(dataKey,Base64.encodeToString(encrypted,Base64.NO_WRAP)).commit()) throw new IOException();
             return "";
         }
-        if (!prefs.contains(dataKey)) {
-            if (!prefix.isEmpty() && prefs.contains("data")) return credential(null, "default");
-            return "";
-        }
+        if (!prefs.contains(dataKey)) return "";
         byte[] iv = Base64.decode(prefs.getString(ivKey,""),Base64.NO_WRAP);
         aes.init(Cipher.DECRYPT_MODE,vaultKey(),new GCMParameterSpec(128,iv));
         return new String(aes.doFinal(Base64.decode(prefs.getString(dataKey,""),Base64.NO_WRAP)),StandardCharsets.UTF_8);

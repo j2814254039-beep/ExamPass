@@ -74,7 +74,7 @@ let activeConfig: AiConfig = { ...DEFAULT_AI_CONFIG }
 
 function keyFor(slot?: string) {
   const s = slot || activeProfileSlot || 'default'
-  return sessionKeys.get(s) || (s !== 'default' ? sessionKeys.get('default') || '' : '')
+  return sessionKeys.get(s) || ''
 }
 export function setActiveKeySlot(slot = 'default') {
   activeProfileSlot = slot || 'default'
@@ -319,7 +319,7 @@ export async function recognizeImageToText(
   let usage: unknown
   let ok = false
   try {
-    const body = await sendCompletion(endpoint, payload)
+    const body = await sendCompletion(endpoint, payload, activeProfileSlot)
     try {
       const result = JSON.parse(body)
       usage = result.usage

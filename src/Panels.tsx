@@ -197,16 +197,15 @@ export function Settings({
   const st: AssistantState = data.assistant || {}
   const profiles: AiProfile[] = st.profiles?.length
     ? st.profiles
-    : [defaultProfileFromConfig(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl, ai.model ?? DEFAULT_AI_CONFIG.model)]
+    : [{ ...ai, ...defaultProfileFromConfig(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl, ai.model ?? DEFAULT_AI_CONFIG.model) }]
   const activeProfileId = st.activeProfileId || profiles[0].id
 
   const updateAssistant = (patch: Partial<AssistantState>) => {
     update({ assistant: { ...st, ...patch } })
   }
 
-  async function switchProfile(id: string) {
-    const target = profiles.find((p) => p.id === id)
-    if (!target) return
+  function activate(target: AiProfile, nextAssistant: AssistantState) {
+    keys.onKey(false)
     setActiveKeySlot(target.id)
     const nextAi: Partial<AiConfig> = {
       ...ai,
@@ -218,10 +217,13 @@ export function Settings({
       rate: target.rate,
     }
     setAiConfig(nextAi)
-    update({ ai: nextAi, assistant: { ...st, profiles, activeProfileId: target.id } })
+    update({ ai: nextAi, assistant: { ...nextAssistant, activeProfileId: target.id } })
     resetCheck()
-    const ready = await hasKey(target.id).catch(() => false)
-    keys.onKey(ready)
+  }
+
+  function switchProfile(id: string) {
+    const target = profiles.find(p=>p.id===id)
+    if (target && id !== activeProfileId) activate(target, { ...st, profiles })
   }
 
   async function addProfile() {
@@ -239,28 +241,24 @@ export function Settings({
     }
     const nextProfiles = [...profiles, item]
     setNewProfileName('')
-    setActiveKeySlot(item.id)
-    update({ assistant: { ...st, profiles: nextProfiles, activeProfileId: item.id } })
-    resetCheck()
-    keys.onKey(await hasKey(item.id).catch(() => false))
+    activate(item, { ...st, profiles: nextProfiles })
   }
 
   async function removeProfile(id: string) {
     if (profiles.length <= 1 || id === 'default') return
-    await saveKey('', id).catch(() => {})
-    const nextProfiles = profiles.filter((p) => p.id !== id)
-    const nextActive = activeProfileId === id ? nextProfiles[0].id : activeProfileId
-    const nextAssistantId = st.assistantProfileId === id ? '' : st.assistantProfileId
-    update({
-      assistant: { ...st, profiles: nextProfiles, activeProfileId: nextActive, assistantProfileId: nextAssistantId },
-    })
-    if (activeProfileId === id) {
-      const fallback = nextProfiles[0]
-      setActiveKeySlot(fallback.id)
-      const nextAi = { ...ai, apiUrl: fallback.apiUrl, model: fallback.model }
-      setAiConfig(nextAi)
-      keys.onKey(await hasKey(fallback.id).catch(() => false))
+    try {
+      await saveKey('', id)
+    } catch {
+      setCheckErr('密钥未能清除，已保留配置。请重试。')
+      return
     }
+    const remaining = profiles.filter(p => p.id !== id)
+    const next = {
+      ...st, profiles: remaining,
+      assistantProfileId: st.assistantProfileId === id ? undefined : st.assistantProfileId,
+      embeddingProfileId: st.embeddingProfileId === id ? undefined : st.embeddingProfileId,
+    }
+    activate(remaining[0], next)
   }
 
   async function addMemoryManual() {
@@ -489,6 +487,7 @@ export function Settings({
             </div>
           </div>
           <KeyForm
+            key={activeProfileId}
             slot={activeProfileId}
             keys={{
               ...keys,

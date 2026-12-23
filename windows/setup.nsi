@@ -43,4 +43,5 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${UninstKey}"
   Delete "$LOCALAPPDATA\ExamPass\LocalData\credential.bin"
+  Delete "$LOCALAPPDATA\ExamPass\LocalData\credential-*.bin"
 SectionEnd

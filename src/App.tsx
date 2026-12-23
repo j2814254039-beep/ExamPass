@@ -136,15 +136,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       .then((fonts) => Promise.all(fonts.map((f) => registerCustomFont(f.id, f.data).catch(() => {}))))
       .catch(() => {})
   }, [])
-  useEffect(() => {
-    setActiveKeySlot(data.assistant?.activeProfileId || 'default')
+  const activeSlot = data.assistant?.activeProfileId || 'default'
+  useLayoutEffect(() => {
+    setActiveKeySlot(activeSlot)
     setAiConfig(data.ai)
-  }, [data.ai, data.assistant?.activeProfileId])
+  }, [data.ai, activeSlot])
   useEffect(() => {
-    hasKey()
-      .then(setReady)
-      .catch(() => setReady(false))
-  }, [])
+    let current = true
+    setReady(false)
+    hasKey(activeSlot).then(ok => { if (current) setReady(ok) }).catch(() => {})
+    return () => { current = false }
+  }, [activeSlot])
   useLayoutEffect(() => {
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
