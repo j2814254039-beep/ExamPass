@@ -408,7 +408,7 @@ export function ImportView({
     if (reading) return
     if (blockReason) {
       setError(blockReason)
-      if (!keys.ready) (document.getElementById('secret') as HTMLInputElement | null)?.focus()
+      if (!keys.ready) (document.getElementById('secret') as HTMLInputElement | null)?.focus({ preventScroll: true })
       return
     }
     setError('')

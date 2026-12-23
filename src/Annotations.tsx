@@ -156,10 +156,7 @@ export function StudyScope({
     setColor(original?.color ?? 'gold')
     setDraft({ anchor, original, rect })
     if (rect) setPos(initialPopoverPos(rect, 332, 310))
-    else {
-      setPos(undefined)
-      requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'center' }))
-    }
+    else setPos(undefined)
   }
 
   function commit() {

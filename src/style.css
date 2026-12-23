@@ -10,6 +10,13 @@
   background: var(--bg);
   font-variant-numeric: tabular-nums;
   caret-color: var(--accent);
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+}
+body,
+.app,
+main {
+  overflow-anchor: none;
 }
 * {
   box-sizing: border-box;

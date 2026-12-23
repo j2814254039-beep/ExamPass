@@ -386,9 +386,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function jumpToTutor() {
     setTutorOpen(true)
     setTimeout(() => {
-      tutorWrap.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      if (ready) tutorInput.current?.focus()
-      else (tutorWrap.current?.querySelector('#secret') as HTMLInputElement | null)?.focus()
+      if (ready) tutorInput.current?.focus({ preventScroll: true })
+      else (tutorWrap.current?.querySelector('#secret') as HTMLInputElement | null)?.focus({ preventScroll: true })
     }, 80)
   }
   function choose(value: string) {
@@ -407,11 +406,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       wrong: entry.wrong || !attempt.correct,
       history: [...(entry.history || []), attempt],
     })
-    setTimeout(() => {
-      const el = card.current?.querySelector('.feedback')
-      if (el && el.getBoundingClientRect().bottom > window.innerHeight - 100)
-        el.scrollIntoView({ block: 'center' })
-    }, 80)
   }
   async function submit(self?: boolean) {
     if (!bank || !q || !canSubmit || answered || busy) return
@@ -695,9 +689,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               else navigate(target)
             }}
             openSetup={() => {
-              if (ready) document.getElementById('guide-check')?.focus()
+              if (ready) document.getElementById('guide-check')?.focus({ preventScroll: true })
               else if (serviceOrigin(keys.apiUrl) === 'https://api.deepseek.com') showGuide.current?.()
-              else document.getElementById('secret')?.focus()
+              else document.getElementById('secret')?.focus({ preventScroll: true })
             }}
             dismiss={() => update({ introDismissed: true, introPage: undefined })}
           />
@@ -786,7 +780,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               <button className="outline billing-shortcut" onClick={() => openLedger()}>
                 <Wallet />AI 消费明细 · {money(usage)}
               </button>
-              <button className="link" onClick={() => document.getElementById('secret')?.focus()}>填写 API Key</button>
+              <button className="link" onClick={() => document.getElementById('secret')?.focus({ preventScroll: true })}>填写 API Key</button>
               <button className="link" onClick={replayIntro}>重看新手引导</button>
             </ApiGuide>
             <Settings
