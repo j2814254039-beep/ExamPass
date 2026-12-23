@@ -101,10 +101,9 @@ export const THEMES: {
   {
     id: 'steins-gate-light',
     name: '命运石之门 · 明',
-    desc: '世界线 1.048596 · 秋叶原白昼实验日志',
+    desc: '世界线 1.048596 · 秋叶原白昼便服与实验日志',
     swatches: ['#f7f3ec', '#d95d0a', '#0f8a5f'],
     hidden: true,
-    artFrom: 'steins-gate',
   },
 ]
 export type AiConfig = {
