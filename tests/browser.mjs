@@ -29,17 +29,106 @@ try {
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => btn(name).click()
   const main = page.locator('main')
+  const fits = async () => assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  const hasArt = (selector, pseudo, name) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate(
+        (el, [part, key]) => {
+          const art = getComputedStyle(el)
+            .getPropertyValue('--art-' + key)
+            .trim()
+          const style = getComputedStyle(el, part)
+          return (
+            art.includes('data:image/webp') && style.backgroundImage.includes(art) && style.display !== 'none'
+          )
+        },
+        [pseudo, name],
+      )
   const shot = async (name) => page.screenshot({ path: `release/${name}.png`, fullPage: true })
   mkdirSync('release', { recursive: true })
 
   await page.goto(pathToFileURL(resolve('dist/ExamPass.html')).href)
   // Default landing page is Home index dashboard, not directly the practice quiz
   await page.locator('.home-hero').waitFor()
+  await page.locator('html[data-theme="anime"]').waitFor()
   await shot('desktop')
 
-  for (const width of [768, 320, 390]) {
+  // Verify every asset decodes offline, including poses used only after interaction.
+  await click('设置')
+  const imageCount = await page.locator('.theme-card').evaluateAll(async (cards) => {
+    const images = new Set()
+    for (const card of cards) {
+      const style = getComputedStyle(card)
+      for (const key of Array.from(style).filter((key) => key.startsWith('--art-'))) {
+        const image = new Image()
+        image.src = style.getPropertyValue(key).trim().slice(5, -2)
+        await image.decode()
+        images.add(image.src)
+      }
+    }
+    return images.size
+  })
+  assert.equal(imageCount, 44)
+  const palettes = new Set()
+  for (const theme of ['sakura', 'night', 'manga', 'anime']) {
+    await page.locator(`[data-art="${theme}"]`).click()
+    await page.locator(`html[data-theme="${theme}"]`).waitFor()
+    await click('首页')
+    assert.ok(await hasArt('.home-hero', null, 'scene'))
+    assert.ok(await hasArt('.home-hero', '::after', 'main'))
+    palettes.add(await page.locator('.rail .logo-cover').evaluate((el) => getComputedStyle(el).fill))
+    await page.locator('.hero-light').hover()
+    assert.ok(await hasArt('.home-hero', '::after', 'go'))
+    await page.locator('.rail-nav button[data-pose="read"]').hover()
+    assert.ok(await hasArt('.rail-nav button[data-pose="read"]', '::after', 'read'))
+    await page.locator('.rail-import').hover()
+    assert.ok(await hasArt('.rail-import svg', null, 'books'))
+    await click('设置')
+  }
+  assert.equal(palettes.size, 4)
+  const decorations = page.getByLabel('显示角色贴纸和主题背景')
+  await decorations.uncheck()
+  await page.reload()
+  await page.locator('.home-hero').waitFor()
+  await page.locator('html[data-theme="anime"]').waitFor()
+  assert.equal(await hasArt('.home-hero', '::after', 'main'), false)
+  await click('设置')
+  await decorations.check()
+  await click('首页')
+  await click('继续当前题目')
+  await click('专注模式')
+  assert.equal(await hasArt('.ask svg', null, 'chat'), false)
+  await click('退出专注')
+  assert.ok(await hasArt('.ask svg', null, 'chat'))
+  await click('首页')
+  await page.mouse.move(0, 0)
+  for (const width of [901, 768, 320, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await fits()
+    // A long imported filename must wrap above the actions, clear of the portrait.
+    assert.ok(
+      await page.locator('.home-hero').evaluate((hero) => {
+        const title = hero.querySelector('h1')
+        const original = title.textContent
+        title.textContent = 'VeryLongBankName'.repeat(5)
+        const portrait = getComputedStyle(hero, '::after')
+        const bounds = hero.getBoundingClientRect()
+        const left = bounds.right - parseFloat(portrait.right) - parseFloat(portrait.width)
+        const top = bounds.bottom - parseFloat(portrait.height)
+        const fits = [...hero.querySelectorAll('h1, p, button')].every((element) => {
+          const rect = element.getBoundingClientRect()
+          return rect.right <= left || rect.bottom <= top
+        })
+        title.textContent = original
+        return fits && hero.scrollWidth <= hero.clientWidth
+      }),
+    )
+    const height = await page
+      .locator('.rail-nav [aria-current]')
+      .evaluate((el) => parseFloat(getComputedStyle(el, '::after').height))
+    assert.ok(height >= 24)
   }
   await shot('mobile')
 
@@ -60,12 +149,15 @@ try {
   // Submit wrong answer -> check full-page source with answer page
   await click('提交答案')
   await page.getByText('回答错误').waitFor()
+  assert.ok(await hasArt('.feedback h3', '::before', 'oops'))
+  await fits()
   await click('查看题目出处')
   assert.match(await main.innerText(), /第 32 页/)
   await click('返回当前题')
 
   // Bookmark -> full-page Saved view -> reload persistence -> Per-bank Wrong book in Bank Management
   await click('收藏本题')
+  assert.ok(await hasArt('.tools .icon svg', null, 'love'))
   await click('收藏')
   assert.equal(await page.locator('dialog').count(), 0)
   await main.getByText(/栈顶元素是多少/).waitFor()
@@ -82,6 +174,7 @@ try {
   await page.locator('.options button').nth(1).click()
   await click('提交答案')
   await page.getByText('回答正确').waitFor()
+  assert.ok(await hasArt('.feedback h3', '::before', 'cheer'))
   await click('退出专项，查看全部')
   await click('下一题')
   await click('答题卡')
@@ -125,6 +218,7 @@ try {
   await click('资料库')
   assert.equal(await page.locator('dialog').count(), 0)
   await main.getByText('易错提醒').first().waitFor()
+  await fits()
   await page.getByLabel('存入资料文件', { exact: true }).setInputFiles({
     name: '独立讲义.txt',
     mimeType: 'text/plain',
@@ -138,6 +232,7 @@ try {
   // Full-page Import workspace: offline local extract + multi-file docx/pptx/pdf
   await page.setViewportSize({ width: 1280, height: 860 })
   await click('导入资料')
+  assert.ok(await hasArt('.upload', '::before', 'books'))
   assert.equal(await page.locator('dialog').count(), 0)
   await main.locator('summary').last().click()
   await click('填入示例')
@@ -169,6 +264,7 @@ try {
     },
   ])
   await main.getByText('文档.docx').waitFor()
+  assert.ok(await hasArt('.upload', '::before', 'cheer'))
   await main.getByText('测试.pptx').waitFor()
   await main.getByText('测试.pdf').waitFor()
   await click('返回练习')
@@ -205,7 +301,9 @@ try {
           if (action === 'save') saved = !!value
           if (action === 'has') body = String(saved)
           if (action === 'models') {
-            body = JSON.stringify({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-flash' }, { id: 'gpt-4o-mini' }] })
+            body = JSON.stringify({
+              data: [{ id: 'deepseek-chat' }, { id: 'deepseek-flash' }, { id: 'gpt-4o-mini' }],
+            })
           }
           if (action === 'request') {
             const data = JSON.parse(value)
@@ -296,7 +394,10 @@ try {
   await click('问 AI')
   await click('给我一点提示')
   await page.getByRole('button', { name: '发送问题' }).click()
-  await page.locator('.tutor-card').getByText(/哪一个最晚入栈/).waitFor()
+  await page
+    .locator('.tutor-card')
+    .getByText(/哪一个最晚入栈/)
+    .waitFor()
   assert.equal(await page.locator('dialog').count(), 0)
 
   // Test 2: style template generation mode via background dock -> full-page review -> save
@@ -315,7 +416,10 @@ try {
   await click('使用 DeepSeek 按模板出题')
   await dock.getByRole('button', { name: '核对题目' }).click()
   await page.getByRole('button', { name: '保存并练习' }).first().click()
-  await page.locator('.stem').getByText(/仿照模板生成的新题/).waitFor()
+  await page
+    .locator('.stem')
+    .getByText(/仿照模板生成的新题/)
+    .waitFor()
   assert.equal(await page.evaluate(() => window.__aiCalls), beforeCombined + 1)
 
   // Test 3: experimental prompt-driven AI section organization + undo inside Bank Management
