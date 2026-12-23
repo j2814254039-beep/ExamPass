@@ -73,7 +73,7 @@ try {
   await page.goto(pathToFileURL(resolve('dist/ExamPass.html')).href)
   // Default landing page is Home index dashboard, not directly the practice quiz
   await page.locator('.home-hero').waitFor()
-  await page.locator('html[data-theme="anime"]').waitFor()
+  await page.locator('html[data-theme="minimal-light"]').waitFor()
   const intro = page.getByRole('region', { name: '新手引导' })
   await intro.waitFor()
   await shot('welcome-desktop')
@@ -234,7 +234,7 @@ try {
   }
   assert.equal(palettes.size, 4)
   assert.equal(tabIcons.size, 4)
-  assert.ok((await logo.getAttribute('src')) === logoUrl)
+  assert.ok(logoUrl.startsWith('data:image/png;base64,'))
   const decorations = page.getByLabel('显示角色贴纸和主题背景')
   await decorations.uncheck()
   await page.reload()

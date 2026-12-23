@@ -13,6 +13,7 @@ import {
   type Annotation,
   type Color,
   type CustomHighlightColor,
+  type MarkStyle,
   type PresetColor,
 } from './annotations.ts'
 
@@ -22,7 +23,7 @@ export const HighlightPaletteContext = createContext<{
   theme: ThemeId
   customColors: CustomHighlightColor[]
   onAddCustomColor?: (item: CustomHighlightColor) => void
-}>({ theme: 'anime', customColors: [] })
+}>({ theme: 'minimal-light', customColors: [] })
 
 type Rect = { left: number; top: number; right: number; bottom: number }
 type Picked = { anchor: Anchor; rect: Rect }
@@ -67,12 +68,15 @@ function Time({ at }: { at: number }) {
 export function highlightAttrs(
   color: Color,
   customColors: CustomHighlightColor[] = [],
-): { 'data-highlight': string; style?: CSSProperties } {
-  if (isPresetColor(color)) return { 'data-highlight': color }
+  markStyle: MarkStyle = 'fill',
+): { 'data-highlight': string; 'data-mark-style'?: MarkStyle; style?: CSSProperties } {
+  const extra = markStyle === 'underline' ? { 'data-mark-style': 'underline' as const } : {}
+  if (isPresetColor(color)) return { 'data-highlight': color, ...extra }
   const found = resolveCustomColor(color, customColors)
   const hex = found?.hex || (isHexColor(color) ? color : undefined)
   return {
     'data-highlight': 'custom',
+    ...extra,
     style: hex ? ({ '--highlight': hex } as CSSProperties) : undefined,
   }
 }
@@ -122,6 +126,7 @@ export function StudyScope({
   const [pos, setPos] = useState<{ left: number; top: number; width: number }>()
   const [text, setText] = useState('')
   const [color, setColor] = useState<Color>('gold')
+  const [markStyle, setMarkStyle] = useState<MarkStyle>('fill')
   const [addingColor, setAddingColor] = useState(false)
   const [newName, setNewName] = useState('')
   const [newHex, setNewHex] = useState('#7dd3fc')
@@ -154,6 +159,7 @@ export function StudyScope({
     setAddingColor(false)
     setText(original?.text ?? '')
     setColor(original?.color ?? 'gold')
+    setMarkStyle(original?.style ?? 'fill')
     setDraft({ anchor, original, rect })
     if (rect) setPos(initialPopoverPos(rect, 332, 310))
     else setPos(undefined)
@@ -161,7 +167,7 @@ export function StudyScope({
 
   function commit() {
     if (!draft || (!text.trim() && !draft.anchor)) return
-    onSave(saveAnnotation(items, text, color, draft.anchor, draft.original))
+    onSave(saveAnnotation(items, text, color, draft.anchor, draft.original, markStyle))
     setExpanded(true)
     setDraft(undefined)
   }
@@ -226,8 +232,26 @@ export function StudyScope({
       )}
       {draft.anchor && (
         <>
-          <div className="excerpt" {...highlightAttrs(color, customColors)}>
+          <div className="excerpt" {...highlightAttrs(color, customColors, markStyle)}>
             {draft.anchor.quote}
+          </div>
+          <div className="row mark-style-toggle" role="group" aria-label="标注样式">
+            <button
+              type="button"
+              className={markStyle === 'fill' ? 'solid' : 'outline'}
+              aria-pressed={markStyle === 'fill'}
+              onClick={() => setMarkStyle('fill')}
+            >
+              荧光底色
+            </button>
+            <button
+              type="button"
+              className={markStyle === 'underline' ? 'solid' : 'outline'}
+              aria-pressed={markStyle === 'underline'}
+              onClick={() => setMarkStyle('underline')}
+            >
+              文字+下划线
+            </button>
           </div>
           <div className="row mark-colors">
             {(Object.keys(swatches) as PresetColor[]).map((c) => (
@@ -371,7 +395,7 @@ export function StudyScope({
           items.map((item) => (
             <div className="personal-note" key={item.id}>
               {item.anchor && (
-                <div className="excerpt" {...highlightAttrs(item.color, customColors)}>
+                <div className="excerpt" {...highlightAttrs(item.color, customColors, item.style)}>
                   {item.anchor.quote}
                 </div>
               )}

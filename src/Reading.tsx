@@ -73,7 +73,7 @@ export function StudyText({ text, field, keywords }: { text: string; field: stri
     <span className="study-text" data-study-owner={owner} data-study-field={field}>
       {parts
         ? parts.map((p) => {
-            const hl = p.color ? highlightAttrs(p.color, customColors) : undefined
+            const hl = p.color ? highlightAttrs(p.color, customColors, p.style) : undefined
             return p.kind ? (
               <mark key={p.start} data-kind={p.kind} {...hl}>
                 {p.text}

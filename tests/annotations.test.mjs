@@ -67,9 +67,16 @@ test('fragments splits overlapping AI keywords and user highlights, re-anchors s
   assert.equal(colorLabel('mint', palette), '薄荷')
   assert.equal(colorLabel('custom:c1', palette), '核心公式')
   assert.equal(colorLabel('#7dd3fc', palette), '自定义 #7dd3fc')
-  const customItems = saveAnnotation([], '自选色', 'custom:c1', { field: 'summary', start: 4, quote: '后进先出' })
+  const customItems = saveAnnotation(
+    [],
+    '自选色',
+    'custom:c1',
+    { field: 'summary', start: 4, quote: '后进先出' },
+    undefined,
+    'underline',
+  )
   const customParts = fragments(baseText, 'summary', customItems)
-  assert.ok(customParts?.some((p) => p.text === '后进先出' && p.color === 'custom:c1'))
+  assert.ok(customParts?.some((p) => p.text === '后进先出' && p.color === 'custom:c1' && p.style === 'underline'))
 
   // Ambiguous repeated quote does not mis-highlight
   const ambiguous = '后进先出和后进先出重复出现'

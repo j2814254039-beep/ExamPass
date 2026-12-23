@@ -146,8 +146,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useLayoutEffect(() => {
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
-  const currentTheme: ThemeId = data.theme || 'anime'
-  const icon = icons[currentTheme] ?? icons.anime
+  const currentTheme: ThemeId = data.theme || 'minimal-light'
+  const icon = icons[currentTheme] ?? icons['minimal-light']
   useEffect(() => {
     document.documentElement.dataset.theme = currentTheme
     const tabIcon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')

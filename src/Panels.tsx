@@ -173,7 +173,7 @@ export function Settings({
   data: Data
   update: (patch: Partial<Data>) => void
 }) {
-  const currentTheme: ThemeId = data.theme || 'anime'
+  const currentTheme: ThemeId = data.theme || 'minimal-light'
   const ai: Partial<AiConfig> = data.ai || {}
   const [testing, setTesting] = useState(false)
   const [models, setModels] = useState<string[]>([])

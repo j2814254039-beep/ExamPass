@@ -313,6 +313,33 @@
 :root[data-theme='minimal-dark'] .study-tools [data-highlight='rose'] {
   color: #f5f8ff;
 }
+.mark-style-toggle button {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.study-text [data-highlight][data-mark-style='underline'],
+.study-tools [data-highlight][data-mark-style='underline'] {
+  background: transparent;
+  color: color-mix(in srgb, var(--highlight) 58%, #1e1e24);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--highlight) 78%, #1e1e24);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.study-text [data-highlight='custom'][data-mark-style='underline'],
+.study-tools [data-highlight='custom'][data-mark-style='underline'] {
+  color: var(--highlight);
+  text-decoration-color: var(--highlight);
+}
+:root[data-theme='night'] .study-text [data-highlight][data-mark-style='underline'],
+:root[data-theme='night'] .study-tools [data-highlight][data-mark-style='underline'],
+:root[data-theme='minimal-dark'] .study-text [data-highlight][data-mark-style='underline'],
+:root[data-theme='minimal-dark'] .study-tools [data-highlight][data-mark-style='underline'] {
+  color: color-mix(in srgb, var(--highlight) 72%, #ffffff);
+  text-decoration-color: color-mix(in srgb, var(--highlight) 85%, #ffffff);
+}
 .study-text::selection,
 .study-text *::selection {
   background: #9fceff;
