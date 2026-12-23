@@ -2341,7 +2341,6 @@ summary {
   --border-color: var(--ink);
   --accent-soft: var(--wash);
   --track: color-mix(in srgb, var(--accent) 15%, var(--paper));
-  --brand: var(--accent);
   --on-action: var(--on-accent);
   --hero-focus: white;
 }
@@ -2389,7 +2388,6 @@ body {
   flex: none;
   height: auto;
   border-radius: 22.5%;
-  box-shadow: 0 0 0 1px var(--brand);
 }
 .brand-text {
   display: grid;
@@ -2971,7 +2969,6 @@ dialog,
   --rail-bg: #fafdff;
   --surface-tint: #f4fbff;
   --shade: 5 65 115;
-  --brand: #0087bc;
   --action: #0067bd;
   --launch: #65efff;
   --on-launch: #063557;
@@ -2999,7 +2996,6 @@ dialog,
   --rail-bg: #fffaf7;
   --surface-tint: #fff5f1;
   --shade: 121 42 69;
-  --brand: #c64a6c;
   --action: #c12c5b;
   --launch: #ffdf94;
   --on-launch: #662339;
@@ -3029,7 +3025,6 @@ dialog,
   --rail-bg: #1d1932;
   --surface-tint: #2e2848;
   --shade: 24 16 54;
-  --brand: #ffda7c;
   --action: #bba6ff;
   --launch: #ffda7c;
   --on-launch: var(--on-accent);

@@ -61,6 +61,7 @@ const tabs: readonly [Tab, typeof BookOpen, string][] = [
 type PageView = IntroPage | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
+const icons = __APP_ICONS__
 
 function App({ data: initial, save }: { data: Data; save?: (value: Data) => Promise<void> }) {
   const [data, setData] = useState(initial)
@@ -131,9 +132,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     if (data !== initial) save?.(data).catch(() => setStorageError(true))
   }, [data])
   const currentTheme: ThemeId = data.theme || 'anime'
+  const icon = icons[currentTheme] ?? icons.anime
   useEffect(() => {
     document.documentElement.dataset.theme = currentTheme
-  }, [currentTheme])
+    const tabIcon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (tabIcon) tabIcon.href = icon.tab
+  }, [currentTheme, icon])
   useEffect(() => {
     setSearch('')
     setBankFilter('all')
@@ -566,7 +570,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     <div className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
         <button className="brand" onClick={() => navigate('首页')}>
-          <Logo />
+          <Logo src={icon.logo} />
           <span className="brand-text">
             <b>ExamPass</b>
             <small>漫画复习台</small>
@@ -612,7 +616,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       <div className="stage">
         <header className="mobile-bar">
           <button className="brand" onClick={() => navigate('首页')}>
-            <Logo />
+            <Logo src={icon.logo} />
             ExamPass
           </button>
           <div className="row actions">

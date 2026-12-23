@@ -1,5 +1,5 @@
-export function Logo() {
-  return <img className="app-logo" width="38" height="38" alt="" src={__APP_ICON__} />
+export function Logo({ src }: { src: string }) {
+  return <img className="app-logo" width="38" height="38" alt="" src={src} />
 }
 
 export function Books(){

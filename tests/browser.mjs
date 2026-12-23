@@ -184,6 +184,7 @@ try {
   })
   assert.equal(imageCount, 44)
   const palettes = new Set()
+  const tabIcons = new Set()
   const logo = page.locator('.rail .app-logo')
   const logoUrl = await logo.getAttribute('src')
   assert.ok(logoUrl.startsWith('data:image/png;base64,'))
@@ -202,8 +203,16 @@ try {
     assert.ok(await hasArt('.home-hero', null, 'scene'))
     assert.ok(await hasArt('.home-hero', '::after', 'main'))
     await logo.evaluate((el) => el.decode())
-    assert.equal(await logo.getAttribute('src'), logoUrl)
-    palettes.add(await logo.evaluate((el) => getComputedStyle(el).boxShadow))
+    const currentLogo = await logo.getAttribute('src')
+    assert.ok(currentLogo.startsWith('data:image/png;base64,'))
+    assert.ok((await page.locator('.mobile-bar .app-logo').getAttribute('src')) === currentLogo)
+    palettes.add(currentLogo)
+    tabIcons.add(await page.locator('link[rel="icon"]').evaluate(async (link) => {
+      const image = new Image()
+      image.src = link.href
+      await image.decode()
+      return image.src
+    }))
     assert.notEqual(await buttonFill(btn('配置并开始刷题')), await buttonFill(btn('继续当前题目')))
     await btn('考点资料').hover()
     await buttonFill(btn('考点资料'))
@@ -222,6 +231,8 @@ try {
     await click('设置')
   }
   assert.equal(palettes.size, 4)
+  assert.equal(tabIcons.size, 4)
+  assert.ok((await logo.getAttribute('src')) === logoUrl)
   const decorations = page.getByLabel('显示角色贴纸和主题背景')
   await decorations.uncheck()
   await page.reload()
