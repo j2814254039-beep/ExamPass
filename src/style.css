@@ -3392,6 +3392,33 @@ dialog,
   flex: none;
 }
 
+.api-notice {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.api-notice > div {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+}
+.api-notice svg {
+  margin-top: 3px;
+  color: var(--accent);
+}
+.api-notice p {
+  margin: 0;
+}
+.api-notice strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 15px;
+}
+
 .api-guide {
   background: var(--surface-tint);
   color: var(--ink);

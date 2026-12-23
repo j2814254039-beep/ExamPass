@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw } from 'lucide-react'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet } from 'lucide-react'
 import { RateSettings, RequestCost } from './UsageView.tsx'
 import { accountOf } from './usage.ts'
 import { citations, DEFAULT_AI_CONFIG, THEMES, type AiConfig, type ThemeId } from './quiz.ts'
@@ -50,6 +50,29 @@ export const message = (e: unknown) =>
     ? e.message
     : '无法读取内容，请检查文件格式或重试。'
 export type KeyProps = { ready: boolean; onKey: (value: boolean) => void; apiUrl?: string }
+function WebApiNotice() {
+  return (
+    <aside className="api-notice" aria-label="联网与费用说明">
+      <div>
+        <ShieldCheck size={18} aria-hidden="true" />
+        <p>
+          <strong>网页版只连接 DeepSeek 官方接口</strong>
+          题库和进度留在本机。只有校验密钥或使用 AI 时才联网，没有后台同步或广告追踪。
+          AI 所需的资料、问题和作答会直接发给 DeepSeek。
+        </p>
+      </div>
+      <div>
+        <Wallet size={18} aria-hidden="true" />
+        <p>
+          <strong>想知道花多少？先用小文件试试</strong>
+          默认 Flash 模型处理几万字可能只花几毛钱，出题量和重复请求都会影响费用。
+          先用小文件出题，对比「AI 消费明细」和 DeepSeek 的「用量信息」。实际扣费以官方账单为准。
+        </p>
+      </div>
+    </aside>
+  )
+}
+
 function ApiGuide({ apiUrl, expanded }: { apiUrl?: string; expanded: boolean }) {
   const [open, setOpen] = useState(expanded)
   let origin = ''
@@ -110,6 +133,7 @@ export function KeyForm({ keys, guide = false }: { keys: KeyProps; guide?: boole
   }
   return (
     <div className="keybox">
+      {!native && <WebApiNotice />}
       <ApiGuide apiUrl={keys.apiUrl} expanded={guide && !keys.ready} />
       <label htmlFor="secret">
         <KeyRound size={17} />
@@ -140,7 +164,7 @@ export function KeyForm({ keys, guide = false }: { keys: KeyProps; guide?: boole
         )}
       </form>
       <small>
-        {native ? '密钥由本机系统加密保存，切换服务时请更换密钥。' : '网页版仅支持 DeepSeek 官方接口，密钥在关闭或刷新后失效。'}
+        {native ? '密钥由本机系统加密保存，切换服务时请更换密钥。' : '密钥仅在当前页面使用，关闭或刷新后需要重新填写。'}
       </small>
       {error && <p role="alert">{error}</p>}
     </div>

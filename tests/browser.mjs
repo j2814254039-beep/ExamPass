@@ -79,6 +79,14 @@ try {
   // Verify every asset decodes offline, including poses used only after interaction.
   await click('设置')
   await page.locator('.api-guide[open]').waitFor()
+  const notice = page.getByRole('complementary', { name: '联网与费用说明' })
+  assert.match(await notice.innerText(), /只连接 DeepSeek 官方接口/)
+  assert.match(await notice.innerText(), /小文件.*AI 消费明细.*用量信息.*官方账单/s)
+  assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
+    /connect-src https:\/\/api\.deepseek\.com;/)
+  await page.locator('.api-guide summary').click()
+  assert.ok(await notice.isVisible())
+  await page.locator('.api-guide summary').click()
   const keysLink = page.locator('.api-guide a')
   assert.equal(await keysLink.getAttribute('href'), 'https://platform.deepseek.com/api_keys')
   assert.equal(await keysLink.getAttribute('target'), '_blank')
@@ -501,6 +509,7 @@ try {
   // Full-page Settings view: custom AI channel, key check + model fetch, sampling params, persona prompt & delete key
   await click('设置')
   assert.equal(await page.locator('dialog').count(), 0)
+  assert.equal(await notice.count(), 0)
   await page.getByLabel('接口地址（API URL）').fill('https://api.openai.com/v1')
   await click('校验并获取模型')
   await main.getByText(/连接成功，Key 有效（已获取 3 个模型）/).waitFor()
@@ -550,7 +559,8 @@ try {
   await fresh.screenshot({ path: 'release/empty-banks.png' })
   await press('打开设置')
   await fresh.locator('.api-guide[open]').waitFor()
-  await fresh.locator('.api-guide').screenshot({ path: 'release/new-user-help.png' })
+  await fresh.locator('.api-notice').screenshot({ path: 'release/web-api-notice.png' })
+  await fresh.locator('.keybox').screenshot({ path: 'release/new-user-help.png' })
   await press('返回首页')
   await press('练习')
   await fresh.keyboard.press('Enter')
