@@ -68,6 +68,7 @@ const style = [
   text('src/companions.css'),
   text('src/reading.css'),
   text('src/lab.css'),
+  text('src/intro.css'),
 ].join('\n')
 const licenses = [
   'react/LICENSE',

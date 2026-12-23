@@ -77,7 +77,7 @@ function WebApiNotice() {
   )
 }
 
-export function KeyForm({ keys, slot }: { keys: KeyProps; slot?: string }) {
+export function KeyForm({ keys, slot, guided=false }: { keys: KeyProps; slot?: string; guided?: boolean }) {
   const origin = serviceOrigin(keys.apiUrl)
   const [raw, setRaw] = useState('')
   const [error, setError] = useState('')
@@ -93,13 +93,13 @@ export function KeyForm({ keys, slot }: { keys: KeyProps; slot?: string }) {
   }
   return (
     <div className="keybox">
-      {!native && <WebApiNotice />}
+      {!native && !guided && <WebApiNotice />}
       {origin !== 'https://api.deepseek.com' && (
         <p className="warning">
           当前接口为 {origin || '未识别地址'}。请使用该服务自己的密钥。使用 DeepSeek 官方密钥前，请在设置中点「恢复默认」。
         </p>
       )}
-      <ApiGuide apiUrl={keys.apiUrl} />
+      {!guided && <ApiGuide apiUrl={keys.apiUrl} />}
       <label htmlFor="secret">
         <KeyRound size={17} />
         API Key {keys.ready && <small className="good">已设置</small>}
@@ -385,8 +385,24 @@ export function Settings({
       {checkErr && <p role="alert">{checkErr}</p>}
     </>
   )
+  const keyForm = <KeyForm key={activeProfileId} slot={activeProfileId} guided={!!continueGuide}
+    keys={{ ...keys, onKey: value=>{ resetCheck();keys.onKey(value) } }}/>
   return (
     <div className="stack">
+      {continueGuide && <section className="card stack intro-check">
+        <h3><KeyRound/>填写并校验密钥</h3>
+        <small>当前渠道 · {profiles.find(p=>p.id===activeProfileId)?.name}　{serviceOrigin(keys.apiUrl)}</small>
+        {keyForm}
+        <small>{keys.ready?'密钥已保存。':'先粘贴并保存密钥。'}校验只查询可用模型，不会发送课件。</small>
+        <div className="row">
+          {checkButton}
+          <button type="button" className="outline" onClick={continueGuide}>
+            {checkMsg?'继续导入资料':'跳过校验'}
+          </button>
+        </div>
+        {checkResult}
+        {!native&&<WebApiNotice/>}
+      </section>}
       <section className="card stack">
         <h3>
           <Palette />
@@ -486,29 +502,7 @@ export function Settings({
               </button>
             </div>
           </div>
-          <KeyForm
-            key={activeProfileId}
-            slot={activeProfileId}
-            keys={{
-              ...keys,
-              onKey: (value) => {
-                resetCheck()
-                keys.onKey(value)
-              },
-            }}
-          />
-          {continueGuide && (
-            <div className="stack intro-check">
-              <small>{keys.ready ? '密钥已保存。' : '先粘贴并保存密钥。'}校验只查询可用模型，不会发送课件。</small>
-              <div className="row">
-                {checkButton}
-                <button type="button" className="outline" onClick={continueGuide}>
-                  {checkMsg ? '继续导入资料' : '跳过校验'}
-                </button>
-              </div>
-              {checkResult}
-            </div>
-          )}
+          {!continueGuide && keyForm}
           <small>
             {native
               ? '点服务商名称可切换接口和模型。切换前请删除旧密钥，再填写新服务商的密钥。'

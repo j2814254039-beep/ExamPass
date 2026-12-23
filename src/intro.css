@@ -1,0 +1,239 @@
+/* Guidance stays in the document alongside live controls, including at narrow widths. */
+:root[data-theme='minimal-light'],
+:root[data-theme='minimal-dark'] {
+  --action: var(--accent);
+  --launch: var(--paper);
+  --on-launch: var(--ink);
+  --resume: #283044;
+  --on-resume: #fff;
+  --assist: var(--accent);
+  --on-assist: var(--on-accent);
+  --shade: 24 25 32;
+}
+:root[data-theme='minimal-dark'] {
+  --on-accent: #111113;
+  color-scheme: dark;
+}
+.quick-start {
+  margin-top: 24px;
+  padding: 16px 24px 20px;
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.quick-start + .page-view {
+  padding-top: 18px;
+}
+.intro-top,
+.intro-topics,
+.intro-actions,
+.intro-routes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.intro-top {
+  justify-content: space-between;
+}
+.intro-top .link {
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 36px;
+}
+.intro-topics {
+  min-height: 36px;
+  gap: 8px;
+  font-weight: 650;
+  color: var(--accent);
+  font-size: 14px;
+}
+.intro-topics .lucide {
+  width: 17px;
+}
+.intro-topics span {
+  font-weight: 500;
+  color: var(--muted);
+  padding-left: 10px;
+  border-left: 1px solid var(--border-color);
+}
+.intro-topics[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.intro-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px;
+  gap: 6px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+}
+.intro-list button {
+  font-size: 14px;
+  white-space: normal;
+  min-height: 40px;
+  border-radius: 6px;
+}
+.intro-list button:hover,
+.intro-list button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: var(--panel-shadow);
+}
+.intro-copy h2 {
+  font-size: 21px;
+  line-height: 1.38;
+  outline: none;
+}
+.intro-copy p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.75;
+  margin-top: 6px;
+  max-width: 55em;
+}
+.intro-home {
+  padding: 18px 30px 30px;
+  gap: 18px;
+}
+.intro-home .intro-copy h2 {
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -0.025em;
+}
+.intro-home .intro-copy p {
+  margin-top: 9px;
+  font-size: 16px;
+}
+.intro-home ~ .home-view .home-hero {
+  display: none;
+}
+.intro-home ~ .home-view {
+  padding-top: 24px;
+}
+.intro-home .intro-routes button {
+  min-height: 46px;
+}
+.intro-actions .intro-prev {
+  margin-right: auto;
+}
+.intro-actions .link {
+  font-size: 14px;
+  min-height: 40px;
+}
+.intro-actions button {
+  font-size: 14px;
+  min-height: 40px;
+  padding-inline: 10px;
+}
+.intro-actions .lucide {
+  width: 16px;
+}
+.intro-actions .intro-prev {
+  padding-left: 0;
+}
+.intro-check .row {
+  flex-wrap: wrap;
+}
+.intro-check button {
+  padding-inline: 12px;
+}
+.intro-check {
+  gap: 10px;
+  scroll-margin-top: 80px;
+}
+.intro-check small {
+  overflow-wrap: anywhere;
+}
+.guided-settings > .page-head {
+  display: none;
+}
+.quick-start[data-guide='练习'][data-state='start'] ~ .workspace .options,
+.quick-start[data-guide='练习'][data-state='ready'] ~ .workspace .submit,
+.quick-start[data-guide='练习'][data-state='answered'] ~ .workspace .feedback {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 5px;
+  border-radius: 10px;
+}
+@media (min-width: 1000px) {
+  .illustrated .intro-home .intro-copy {
+    position: relative;
+    padding-right: 180px;
+  }
+  .illustrated .intro-home .intro-copy::after {
+    content: '';
+    position: absolute;
+    right: 2%;
+    width: 144px;
+    height: 140px;
+    top: -20px;
+    pointer-events: none;
+    background: var(--art-go) center / contain no-repeat;
+  }
+}
+@media (max-width: 860px) {
+  .quick-start {
+    margin-top: 14px;
+    gap: 8px;
+    padding: 8px 15px 14px;
+  }
+  .intro-home {
+    padding: 10px 17px 19px;
+    gap: 14px;
+  }
+  .intro-copy h2 {
+    font-size: 18px;
+  }
+  .intro-copy p,
+  .intro-home .intro-copy p {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .intro-home .intro-copy h2 {
+    font-size: 24px;
+  }
+  .intro-actions button {
+    padding-inline: 8px;
+  }
+  .intro-actions,
+  .intro-routes {
+    gap: 8px;
+  }
+}
+@container (max-width:540px) {
+  .intro-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .intro-routes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .intro-routes .solid:first-child:nth-last-child(3) {
+    grid-column: 1/-1;
+  }
+  .intro-routes button {
+    min-width: 0;
+    font-size: 14px;
+    padding-inline: 7px;
+    gap: 6px;
+  }
+  .intro-routes button svg {
+    width: 17px;
+  }
+  .intro-actions {
+    justify-content: flex-end;
+  }
+  .intro-actions .intro-prev {
+    padding-right: 0;
+  }
+}
+@container (max-width:285px) {
+  .intro-routes button svg {
+    display: none;
+  }
+  .intro-topics .lucide:first-child {
+    display: none;
+  }
+}

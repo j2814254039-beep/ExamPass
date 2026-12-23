@@ -35,7 +35,7 @@ import {
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
 import { AssistantView } from './AssistantView.tsx'
-import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
+import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
@@ -64,7 +64,7 @@ const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['助手', MessageCircle, 'chat'],
   ['收藏', Bookmark, 'love'],
 ]
-type PageView = IntroPage | '助手' | '核对题目' | '题库管理' | '刷题设置'
+type PageView = IntroPage | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
 const icons = __APP_ICONS__
@@ -228,7 +228,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function change(patch: Partial<Entry>) {
     edit((b) => ({ entries: { ...b.entries, [index]: { ...b.entries[index], ...patch } } }))
   }
+  function openSetup(action:'guide'|'secret'|'guide-check'){
+    if(action==='guide')return showGuide.current?.()
+    const el=document.getElementById(action)
+    el?.focus({preventScroll:true})
+    el?.scrollIntoView({block:'center'})
+  }
   function replayIntro() {
+    setFocus(false)
     update({ introDismissed: false, introPage: '首页' })
     navigate('首页')
   }
@@ -712,13 +719,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             keys={keys}
             go={(target) => {
               if (target === '资料库' && view === '练习' && bank && q) openSourceInMaterials(bank, q, showExplanation)
-              else navigate(target)
+              else {setFocus(false);navigate(target)}
             }}
-            openSetup={() => {
-              if (ready) document.getElementById('guide-check')?.focus({ preventScroll: true })
-              else if (serviceOrigin(keys.apiUrl) === 'https://api.deepseek.com') showGuide.current?.()
-              else document.getElementById('secret')?.focus({ preventScroll: true })
-            }}
+            openSetup={openSetup}
+            answered={showExplanation}
+            canSubmit={canSubmit}
+            short={short}
+            cited={!!matFocus}
             dismiss={() => update({ introDismissed: true, introPage: undefined })}
           />
         )}
@@ -795,7 +802,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         )}
 
         {view === '设置' && (
-          <div className="page-view">
+          <div className={guiding?'page-view guided-settings':'page-view'}>
             <div className="page-head between">
               <div className="row">
                 <button className="outline" onClick={returnToStudy}>
@@ -808,12 +815,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 </div>
               </div>
             </div>
-            <ApiGuide key={guiding ? 'guided' : 'normal'} apiUrl={keys.apiUrl} startOpen={guiding && !ready} showGuide={showGuide}>
+            <ApiGuide key={(guiding ? 'guided' : 'normal') + activeSlot} apiUrl={keys.apiUrl} startOpen={guiding && !ready} showGuide={showGuide}>
               <button className="outline billing-shortcut" onClick={() => openLedger()}>
                 <Wallet />AI 消费明细 · {money(usage)}
               </button>
-              <button className="link" onClick={() => document.getElementById('secret')?.focus({ preventScroll: true })}>填写 API Key</button>
-              <button className="link" onClick={replayIntro}>重看新手引导</button>
+              {!guiding && <button className="link" onClick={() => openSetup('secret')}>填写 API Key</button>}
+              {!guiding && <button className="link" onClick={replayIntro}>重看新手引导</button>}
             </ApiGuide>
             <Settings
               keys={keys}

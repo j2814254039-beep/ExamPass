@@ -72,7 +72,7 @@ try {
 
   await page.goto(pathToFileURL(resolve('dist/ExamPass.html')).href)
   // Default landing page is Home index dashboard, not directly the practice quiz
-  await page.locator('.home-hero').waitFor()
+  await page.locator('.quick-start').waitFor()
   await page.locator('html[data-theme="minimal-light"]').waitFor()
   const intro = page.getByRole('region', { name: '新手引导' })
   await intro.waitFor()
@@ -102,6 +102,7 @@ try {
   await page.getByRole('heading', { name: '我的收藏' }).waitFor()
   await click('引导上一步')
   assert.equal(await currentTopic.innerText(), '题库')
+  await intro.locator('.intro-topics').click()
   await click('引导第 6 步，设置')
   await page.locator('.guide-body img').waitFor()
   await shot('intro-api-desktop')
@@ -663,9 +664,21 @@ try {
       return Response.json({ data: [{ id: 'deepseek-flash' }] })
     }
   })
+  await press('先做一道题')
+  await fresh.locator('.options > button').first().click()
+  await fresh.getByText('提交后就能看到解析', { exact: true }).waitFor()
+  await press('提交答案')
+  await fresh.getByText('读完解析，回到原文核对').waitFor()
+  await press('下一步，查资料')
+  await fresh.getByText('找到这道题的原文了').waitFor()
+  await press('首页')
+  await press('配置 API')
+  await press('引导上一步')
+  await fresh.locator('.intro-home').waitFor()
   await press('配置 API')
   await fresh.locator('.guide-body img.phone-step').waitFor()
-  await fresh.locator('.intro-topics').evaluate((el) =>
+  await fresh.mouse.move(0, 0)
+  await fresh.locator('.quick-start').evaluate((el) =>
     Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   )
   await fresh.screenshot({ path: 'release/intro-api-mobile.png' })
