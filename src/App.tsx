@@ -44,7 +44,7 @@ import { PracticeSetupView } from './PracticeSetupView.tsx'
 import { TaskDock } from './TaskDock.tsx'
 import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './session.ts'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
-import { grade, hasKey, setAiConfig } from './ai.ts'
+import { grade, hasKey, setAiConfig, setActiveKeySlot } from './ai.ts'
 import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
 import { types, correctAnswer, sectionOf, sortSections, citations, originSummary } from './quiz.ts'
 import { example, initialData } from './example.ts'
@@ -132,8 +132,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       .catch(() => {})
   }, [])
   useEffect(() => {
+    setActiveKeySlot(data.assistant?.activeProfileId || 'default')
     setAiConfig(data.ai)
-  }, [data.ai])
+  }, [data.ai, data.assistant?.activeProfileId])
   useEffect(() => {
     hasKey()
       .then(setReady)

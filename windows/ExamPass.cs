@@ -92,21 +92,31 @@ internal sealed class ExamPass : Form {
             Close();
         }
     }
-    static string ReadKey() {
-        if (!File.Exists(KeyFile)) return "";
-        var bytes = ProtectedData.Unprotect(File.ReadAllBytes(KeyFile), null, DataProtectionScope.CurrentUser);
+    static string KeyPath(string slot) {
+        if (string.IsNullOrWhiteSpace(slot) || slot == "default") return KeyFile;
+        var clean = new StringBuilder();
+        foreach (char c in slot) if (char.IsLetterOrDigit(c) || c == '_' || c == '-') clean.Append(c);
+        return clean.Length == 0 ? KeyFile : Path.Combine(DataDir, "credential-" + clean + ".bin");
+    }
+    static string ReadKey(string slot = "") {
+        var path = KeyPath(slot);
+        if (!File.Exists(path)) path = KeyFile;
+        if (!File.Exists(path)) return "";
+        var bytes = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
         return Encoding.UTF8.GetString(bytes);
     }
-    static void StoreKey(string value) {
-        if (value.Length == 0) { File.Delete(KeyFile); return; }
+    static void StoreKey(string value, string slot = "") {
+        var path = KeyPath(slot);
+        if (value.Length == 0) { if (File.Exists(path)) File.Delete(path); return; }
         var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value),null,DataProtectionScope.CurrentUser);
-        File.WriteAllBytes(KeyFile, bytes);
+        File.WriteAllBytes(path, bytes);
     }
     public sealed class MessageData {
         public int id {get;set;}
         public string action {get;set;}
         public string value {get;set;}
         public string url {get;set;}
+        public string slot {get;set;}
     }
     async void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
         if (args.Source != Home) return;
@@ -117,10 +127,10 @@ internal sealed class ExamPass : Form {
             var m = json.Deserialize<MessageData>(args.TryGetWebMessageAsString());
             id=m.id;
             switch (m.action) {
-                case "has": body=ReadKey().Length>0 ? "true" : "false"; break;
-                case "save": StoreKey(m.value); break;
+                case "has": body=ReadKey(m.slot).Length>0 ? "true" : "false"; break;
+                case "save": StoreKey(m.value, m.slot); break;
                 case "request":
-                    var key=ReadKey();
+                    var key=ReadKey(m.slot);
                     if (key.Length==0) { status=401; break; }
                     var target = (!string.IsNullOrWhiteSpace(m.url) && (m.url.StartsWith("https://") || m.url.StartsWith("http://"))) ? m.url : Endpoint;
                     using(var request=new HttpRequestMessage(HttpMethod.Post,target)) {
@@ -133,7 +143,7 @@ internal sealed class ExamPass : Form {
                     }
                     break;
                 case "models":
-                    var mkey=ReadKey();
+                    var mkey=ReadKey(m.slot);
                     if (mkey.Length==0) { status=401; break; }
                     var mtarget = (!string.IsNullOrWhiteSpace(m.url) && (m.url.StartsWith("https://") || m.url.StartsWith("http://"))) ? m.url : Endpoint.Replace("/chat/completions","/models");
                     using(var request=new HttpRequestMessage(HttpMethod.Get,mtarget)) {

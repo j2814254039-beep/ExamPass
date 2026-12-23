@@ -44,6 +44,15 @@ export function migrateData(raw: unknown): Data {
       }
     : undefined
 
+  const assistant = src.assistant && typeof src.assistant === 'object'
+    ? {
+        ...src.assistant,
+        profiles: Array.isArray(src.assistant.profiles) ? src.assistant.profiles : undefined,
+        memories: Array.isArray(src.assistant.memories) ? src.assistant.memories : undefined,
+        sessions: Array.isArray(src.assistant.sessions) ? src.assistant.sessions : undefined,
+      }
+    : undefined
+
   return {
     ...fallback,
     ...src,
@@ -56,6 +65,7 @@ export function migrateData(raw: unknown): Data {
     materials: Array.isArray(src.materials) ? src.materials : [],
     usage,
     reading,
+    assistant,
   }
 }
 

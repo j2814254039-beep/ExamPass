@@ -1,4 +1,5 @@
 import type { Annotation, Annotations } from './annotations.ts'
+import type { AssistantState } from './assistant.ts'
 import type { Keyword, ReadingPrefs } from './reading.ts'
 import type { Rate, Usage } from './usage.ts'
 
@@ -103,6 +104,7 @@ export type Data = {
   introDismissed?: boolean
   introPage?: string
   ai?: Partial<AiConfig>
+  assistant?: AssistantState
 }
 
 const clean = (s: string) => s.replace(/\s/g, '')

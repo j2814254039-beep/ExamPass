@@ -144,24 +144,30 @@ public final class MainActivity extends Activity {
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return gen.generateKey();
     }
-    private String credential(String value) throws Exception {
+    private String credential(String value, String slot) throws Exception {
         SharedPreferences prefs = getSharedPreferences("vault",MODE_PRIVATE);
+        String prefix = (slot == null || slot.isEmpty() || "default".equals(slot)) ? "" : ("slot_" + slot.replaceAll("[^a-zA-Z0-9_-]", "") + "_");
+        String ivKey = prefix + "iv";
+        String dataKey = prefix + "data";
         if (value != null && value.isEmpty()) {
-            if (!prefs.edit().clear().commit()) throw new IOException();
+            if (!prefs.edit().remove(ivKey).remove(dataKey).commit()) throw new IOException();
             return "";
         }
         Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
         if (value != null) {
             aes.init(Cipher.ENCRYPT_MODE,vaultKey());
             byte[] encrypted = aes.doFinal(value.getBytes(StandardCharsets.UTF_8));
-            if (!prefs.edit().putString("iv",Base64.encodeToString(aes.getIV(),Base64.NO_WRAP))
-                    .putString("data",Base64.encodeToString(encrypted,Base64.NO_WRAP)).commit()) throw new IOException();
+            if (!prefs.edit().putString(ivKey,Base64.encodeToString(aes.getIV(),Base64.NO_WRAP))
+                    .putString(dataKey,Base64.encodeToString(encrypted,Base64.NO_WRAP)).commit()) throw new IOException();
             return "";
         }
-        if (!prefs.contains("data")) return "";
-        byte[] iv = Base64.decode(prefs.getString("iv",""),Base64.NO_WRAP);
+        if (!prefs.contains(dataKey)) {
+            if (!prefix.isEmpty() && prefs.contains("data")) return credential(null, "default");
+            return "";
+        }
+        byte[] iv = Base64.decode(prefs.getString(ivKey,""),Base64.NO_WRAP);
         aes.init(Cipher.DECRYPT_MODE,vaultKey(),new GCMParameterSpec(128,iv));
-        return new String(aes.doFinal(Base64.decode(prefs.getString("data",""),Base64.NO_WRAP)),StandardCharsets.UTF_8);
+        return new String(aes.doFinal(Base64.decode(prefs.getString(dataKey,""),Base64.NO_WRAP)),StandardCharsets.UTF_8);
     }
     private void reply(int id,int status,String text) {
         runOnUiThread(()->{
@@ -169,8 +175,8 @@ public final class MainActivity extends Activity {
             view.evaluateJavascript("window.examReply("+id+","+status+","+JSONObject.quote(text)+")",null);
         });
     }
-    private void request(int id,String json,String rawUrl) throws Exception {
-        String key = credential(null);
+    private void request(int id,String json,String rawUrl,String slot) throws Exception {
+        String key = credential(null, slot);
         if (key.isEmpty()) { reply(id,401,""); return; }
         String target = (rawUrl != null && (rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) ? rawUrl : ENDPOINT;
         HttpURLConnection connection = (HttpURLConnection)new URL(target).openConnection();
@@ -198,8 +204,8 @@ public final class MainActivity extends Activity {
             }
         } finally { connection.disconnect(); }
     }
-    private void models(int id,String rawUrl) throws Exception {
-        String key = credential(null);
+    private void models(int id,String rawUrl,String slot) throws Exception {
+        String key = credential(null, slot);
         if (key.isEmpty()) { reply(id,401,""); return; }
         String defaultModels = ENDPOINT.replace("/chat/completions","/models");
         String target = (rawUrl != null && (rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) ? rawUrl : defaultModels;
@@ -297,11 +303,12 @@ public final class MainActivity extends Activity {
                 try {
                     JSONObject m=new JSONObject(message);
                     id=m.getInt("id");
+                    String slot=m.optString("slot","");
                     switch(m.getString("action")){
-                        case "has": reply(id,200,Boolean.toString(!credential(null).isEmpty())); break;
-                        case "save": reply(id,200,credential(m.getString("value"))); break;
-                        case "request": request(id,m.getString("value"),m.optString("url","")); break;
-                        case "models": models(id,m.optString("url","")); break;
+                        case "has": reply(id,200,Boolean.toString(!credential(null,slot).isEmpty())); break;
+                        case "save": reply(id,200,credential(m.getString("value"),slot)); break;
+                        case "request": request(id,m.getString("value"),m.optString("url",""),slot); break;
+                        case "models": models(id,m.optString("url",""),slot); break;
                         default: reply(id,400,"");
                     }
                 } catch(Exception e) { reply(id,500,""); }

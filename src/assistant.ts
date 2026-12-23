@@ -1,0 +1,175 @@
+import type { DialogMessage, ThemeId } from './quiz.ts'
+import type { Rate } from './usage.ts'
+
+export type AiProfile = {
+  id: string
+  name: string
+  apiUrl: string
+  model: string
+  temperature?: number
+  frequencyPenalty?: number
+  presencePenalty?: number
+  rate?: Rate
+}
+
+export type MemoryItem = {
+  id: string
+  content: string
+  source: 'assistant' | 'tutor' | 'manual'
+  sessionId?: string
+  at: number
+  vector?: number[]
+}
+
+export type UserProfile = {
+  summary: string
+  style?: string
+  weaknesses?: string
+  updatedAt?: number
+}
+
+export type ChatSession = {
+  id: string
+  title: string
+  messages: DialogMessage[]
+  summary?: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type AssistantState = {
+  profiles?: AiProfile[]
+  activeProfileId?: string
+  assistantProfileId?: string
+  separatePersona?: boolean
+  assistantPersona?: string
+  vectorEnabled?: boolean
+  embeddingModel?: string
+  memories?: MemoryItem[]
+  userProfile?: UserProfile
+  sessions?: ChatSession[]
+  activeSessionId?: string
+}
+
+export const APP_MANUAL_PROMPT = `你是 ExamPass 站内 AI 助手，熟悉本应用的全部功能，既能指导用户如何使用 ExamPass，也能陪伴复习答疑。
+以下是 ExamPass 当前版本的权威功能手册（回答功能与操作问题时以此为准，不要编造不存在的菜单）：
+1. 首页与刷题：首页展示当前题库与按章节进度；点「配置并开始刷题」可在开刷前设置单次题量、刷法（均衡/随机/顺序）与过滤规则（跳过已做对/仅未做/仅错题/全部）。
+2. 导入资料与合并去重：支持 PPTX、文字版 PDF、DOCX、TXT、MD（单文件 ≤ 40 MB）；可勾选「启用图片 AI 识别转文本（可选）」识别 PNG/JPG/WebP（会消耗视觉 Token，未开启自动跳过）。支持合并到已有题库（出题前带入已有题库结构，生成后也可点「合并到已有题库」），先本地免费筛相似题，再按批手动调用 AI 去重并计费。
+3. 题库管理与错题本：在「题库」页可切换、管理各题库章节与题型，每个题库内置独立错题本，并支持实验性「AI 提示词整理分类」（可一键撤销）。
+4. 资料库与阅读体验：「资料库」展示 AI 同步生成的章节重点总结（含概念/重点/易错关键词着色）与原始文件页，支持全文搜索与题目↔原文双向定位。在「设置 → 阅读、字体与标注配色」中可调正文字号、文字深浅、选择内置字体或导入本地 TTF/OTF/WOFF/WOFF2 字体，并自定义各主题关键词与标注颜色。
+5. 划词标注与个人笔记：在题目（题干/选项/解析）和资料页选中文字，会就近弹出可拖动的悬浮标注小窗，支持主题默认三色与多个自定义命名色板（可归类为全局或仅当前主题），自动记录创建与修改时间戳并保留历史版本。
+6. 界面主题与新手引导：提供 6 套主题（晴空物语、樱花手账、星夜护眼、学园漫画、极简纯白、极简暗黑），首次进入触发暗色蒙版七步引导，可在首页或设置中随时重看。
+7. AI 多套配置与高级功能：支持保存多套 API Key 与渠道配置快捷切换，聊天助手可独立选用不同配置；在「设置 → 高级 AI 设置」中可开启聊天 AI 与刷题答疑 AI 独立人设（共享记忆与用户画像）、管理记忆条目，以及按需开启「记忆向量化检索（Embedding）」。
+8. 隐私与数据迁移：全部数据保存在本机 IndexedDB，支持升级自动迁移，并可在「设置 → 数据备份与版本迁移」导出/导入 JSON 备份（不含 API Key）。`
+
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (!a.length || a.length !== b.length) return 0
+  let dot = 0
+  let na = 0
+  let nb = 0
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i]
+    na += a[i] * a[i]
+    nb += b[i] * b[i]
+  }
+  if (!na || !nb) return 0
+  return dot / (Math.sqrt(na) * Math.sqrt(nb))
+}
+
+function ngrams(text: string): Set<string> {
+  const clean = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const set = new Set<string>()
+  for (const word of clean.split(/\s+/)) {
+    if (!word) continue
+    set.add(word)
+    for (let i = 0; i < word.length - 1; i++) set.add(word.slice(i, i + 2))
+  }
+  return set
+}
+
+export function localRelevance(query: string, text: string): number {
+  const q = ngrams(query)
+  const t = ngrams(text)
+  if (!q.size || !t.size) return 0
+  let hit = 0
+  for (const g of q) if (t.has(g)) hit++
+  return hit / Math.sqrt(q.size * t.size)
+}
+
+export function retrieveMemories(
+  query: string,
+  memories: MemoryItem[] = [],
+  queryVector?: number[],
+  limit = 6,
+): MemoryItem[] {
+  if (!memories.length) return []
+  const now = Date.now()
+  const scored = memories.map((m) => {
+    const recency = Math.max(0, 1 - (now - m.at) / (1000 * 60 * 60 * 24 * 30)) * 0.12
+    const semantic =
+      queryVector?.length && m.vector?.length === queryVector.length
+        ? cosineSimilarity(queryVector, m.vector)
+        : localRelevance(query, m.content)
+    return { m, score: semantic + recency }
+  })
+  scored.sort((a, b) => b.score - a.score)
+  return scored.slice(0, limit).map((x) => x.m)
+}
+
+export function needsCrossSessionLookup(query: string): boolean {
+  return /(之前|上次|别的会话|其他会话|历史对话|聊过|提过|问过|记得|回顾|前面那个|换个会话)/i.test(query)
+}
+
+export function retrieveCrossSessionContext(
+  query: string,
+  sessions: ChatSession[] = [],
+  currentSessionId?: string,
+  limit = 4,
+): { title: string; excerpt: string }[] {
+  if (!needsCrossSessionLookup(query)) return []
+  const others = sessions.filter((s) => s.id !== currentSessionId && s.messages.length > 0)
+  if (!others.length) return []
+  const candidates = others.map((s) => {
+    const body = s.summary || s.messages.slice(-4).map((m) => `${m.role === 'user' ? '用户' : '助手'}: ${m.content}`).join('\n')
+    return {
+      title: s.title,
+      excerpt: body.slice(0, 320),
+      score: localRelevance(query, s.title + ' ' + body) + (s.updatedAt / 1e15),
+    }
+  })
+  candidates.sort((a, b) => b.score - a.score)
+  return candidates.slice(0, limit).map(({ title, excerpt }) => ({ title, excerpt }))
+}
+
+export function createSession(title = '新会话'): ChatSession {
+  const now = Date.now()
+  return {
+    id: crypto.randomUUID().slice(0, 10),
+    title,
+    messages: [],
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export function formatProfilePrompt(profile?: UserProfile): string {
+  if (!profile) return ''
+  const parts = [
+    profile.summary && `学习画像：${profile.summary}`,
+    profile.style && `偏好风格：${profile.style}`,
+    profile.weaknesses && `薄弱/易错点：${profile.weaknesses}`,
+  ].filter(Boolean)
+  if (!parts.length) return ''
+  return `请根据以下用户画像主动调整讲解深度、语气与教学方式：\n${parts.join('\n')}`
+}
+
+export function defaultProfileFromConfig(apiUrl: string, model: string): AiProfile {
+  return {
+    id: 'default',
+    name: '默认渠道',
+    apiUrl,
+    model,
+  }
+}
+
+export type ThemeScope = 'global' | ThemeId

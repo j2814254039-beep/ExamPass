@@ -1,13 +1,14 @@
 import { ReadingSettings, StudyText } from './Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload } from 'lucide-react'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload, Plus, SlidersHorizontal } from 'lucide-react'
+import { defaultProfileFromConfig, type AiProfile, type AssistantState, type MemoryItem } from './assistant.ts'
 import { exportBackupJson, parseBackupJson } from './storage.ts'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { RateSettings, RequestCost } from './UsageView.tsx'
 import { accountOf } from './usage.ts'
 import { citations, DEFAULT_AI_CONFIG, THEMES, type AiConfig, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
-import { saveKey, ask, native, setAiConfig, testAndFetchModels } from './ai.ts'
+import { saveKey, hasKey, ask, native, setAiConfig, setActiveKeySlot, testAndFetchModels, createEmbedding } from './ai.ts'
 
 export function Panel({
   title,
@@ -76,13 +77,13 @@ function WebApiNotice() {
   )
 }
 
-export function KeyForm({ keys }: { keys: KeyProps }) {
+export function KeyForm({ keys, slot }: { keys: KeyProps; slot?: string }) {
   const origin = serviceOrigin(keys.apiUrl)
   const [raw, setRaw] = useState('')
   const [error, setError] = useState('')
   async function store(value: string) {
     try {
-      await saveKey(value)
+      await saveKey(value, slot)
       keys.onKey(!!value)
       setRaw('')
       setError('')
@@ -180,7 +181,101 @@ export function Settings({
   const [checkErr, setCheckErr] = useState('')
   const [backupMsg, setBackupMsg] = useState('')
   const [backupErr, setBackupErr] = useState('')
+  const [newProfileName, setNewProfileName] = useState('')
+  const [newMemText, setNewMemText] = useState('')
+  const [memBusy, setMemBusy] = useState(false)
   const checkId = useRef(0)
+
+  const st: AssistantState = data.assistant || {}
+  const profiles: AiProfile[] = st.profiles?.length
+    ? st.profiles
+    : [defaultProfileFromConfig(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl, ai.model ?? DEFAULT_AI_CONFIG.model)]
+  const activeProfileId = st.activeProfileId || profiles[0].id
+
+  const updateAssistant = (patch: Partial<AssistantState>) => {
+    update({ assistant: { ...st, ...patch } })
+  }
+
+  async function switchProfile(id: string) {
+    const target = profiles.find((p) => p.id === id)
+    if (!target) return
+    setActiveKeySlot(target.id)
+    const nextAi: Partial<AiConfig> = {
+      ...ai,
+      apiUrl: target.apiUrl,
+      model: target.model,
+      temperature: target.temperature,
+      frequencyPenalty: target.frequencyPenalty,
+      presencePenalty: target.presencePenalty,
+      rate: target.rate,
+    }
+    setAiConfig(nextAi)
+    update({ ai: nextAi, assistant: { ...st, profiles, activeProfileId: target.id } })
+    resetCheck()
+    const ready = await hasKey(target.id).catch(() => false)
+    keys.onKey(ready)
+  }
+
+  async function addProfile() {
+    const name = newProfileName.trim()
+    if (!name) return
+    const item: AiProfile = {
+      id: 'p_' + crypto.randomUUID().slice(0, 8),
+      name: name.slice(0, 24),
+      apiUrl: ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl,
+      model: ai.model ?? DEFAULT_AI_CONFIG.model,
+      temperature: ai.temperature,
+      frequencyPenalty: ai.frequencyPenalty,
+      presencePenalty: ai.presencePenalty,
+      rate: ai.rate,
+    }
+    const nextProfiles = [...profiles, item]
+    setNewProfileName('')
+    setActiveKeySlot(item.id)
+    update({ assistant: { ...st, profiles: nextProfiles, activeProfileId: item.id } })
+    resetCheck()
+    keys.onKey(await hasKey(item.id).catch(() => false))
+  }
+
+  async function removeProfile(id: string) {
+    if (profiles.length <= 1 || id === 'default') return
+    await saveKey('', id).catch(() => {})
+    const nextProfiles = profiles.filter((p) => p.id !== id)
+    const nextActive = activeProfileId === id ? nextProfiles[0].id : activeProfileId
+    const nextAssistantId = st.assistantProfileId === id ? '' : st.assistantProfileId
+    update({
+      assistant: { ...st, profiles: nextProfiles, activeProfileId: nextActive, assistantProfileId: nextAssistantId },
+    })
+    if (activeProfileId === id) {
+      const fallback = nextProfiles[0]
+      setActiveKeySlot(fallback.id)
+      const nextAi = { ...ai, apiUrl: fallback.apiUrl, model: fallback.model }
+      setAiConfig(nextAi)
+      keys.onKey(await hasKey(fallback.id).catch(() => false))
+    }
+  }
+
+  async function addMemoryManual() {
+    const text = newMemText.trim()
+    if (!text || memBusy) return
+    setMemBusy(true)
+    try {
+      const vector = st.vectorEnabled
+        ? await createEmbedding(text, st.embeddingModel || 'text-embedding-3-small')
+        : undefined
+      const item: MemoryItem = {
+        id: crypto.randomUUID().slice(0, 8),
+        content: text.slice(0, 240),
+        source: 'manual',
+        at: Date.now(),
+        ...(vector ? { vector } : {}),
+      }
+      updateAssistant({ memories: [item, ...(st.memories || [])] })
+      setNewMemText('')
+    } finally {
+      setMemBusy(false)
+    }
+  }
 
   function downloadBackup() {
     setBackupErr('')
@@ -221,7 +316,20 @@ export function Settings({
     if ('apiUrl' in patch || 'model' in patch) patch.rate = undefined
     const next = { ...ai, ...patch }
     setAiConfig(next)
-    update({ ai: next })
+    const syncedProfiles = profiles.map((p) =>
+      p.id === activeProfileId
+        ? {
+            ...p,
+            apiUrl: next.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl,
+            model: next.model ?? DEFAULT_AI_CONFIG.model,
+            temperature: next.temperature,
+            frequencyPenalty: next.frequencyPenalty,
+            presencePenalty: next.presencePenalty,
+            rate: next.rate,
+          }
+        : p,
+    )
+    update({ ai: next, assistant: { ...st, profiles: syncedProfiles, activeProfileId } })
   }
   const parseNum = (raw: string): number | undefined => {
     const trimmed = raw.trim()
@@ -328,10 +436,55 @@ export function Settings({
               恢复默认
             </button>
           </div>
-          <KeyForm keys={{ ...keys, onKey: (value) => {
-            resetCheck()
-            keys.onKey(value)
-          } }} />
+          <div className="profile-bar stack">
+            <div className="row">
+              <select
+                aria-label="切换 AI 配置套组"
+                value={activeProfileId}
+                onChange={(e) => switchProfile(e.target.value)}
+              >
+                {profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}（{p.model}）
+                  </option>
+                ))}
+              </select>
+              {activeProfileId !== 'default' && profiles.length > 1 && (
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label="删除当前配置套组"
+                  onClick={() => removeProfile(activeProfileId)}
+                >
+                  <Trash2 size={16} />
+                </button>
+              )}
+            </div>
+            <div className="row">
+              <input
+                type="text"
+                aria-label="新配置名称"
+                maxLength={24}
+                placeholder="新增一套 Key 配置，如：聊天专用"
+                value={newProfileName}
+                onChange={(e) => setNewProfileName(e.target.value)}
+              />
+              <button type="button" className="outline" disabled={!newProfileName.trim()} onClick={addProfile}>
+                <Plus size={15} />
+                新增配置
+              </button>
+            </div>
+          </div>
+          <KeyForm
+            slot={activeProfileId}
+            keys={{
+              ...keys,
+              onKey: (value) => {
+                resetCheck()
+                keys.onKey(value)
+              },
+            }}
+          />
           {continueGuide && (
             <div className="stack intro-check">
               <small>{keys.ready ? '密钥已保存。' : '先粘贴并保存密钥。'}校验只查询可用模型，不会发送课件。</small>
@@ -520,6 +673,153 @@ export function Settings({
           )}
         </section>
       </div>
+      <details className="card stack advanced-ai-card">
+        <summary className="ai-org-summary">
+          <h3>
+            <SlidersHorizontal size={18} />
+            高级 AI 设置（多套人设 · 共享记忆 · 向量化检索）
+          </h3>
+          <small className="muted">点击展开</small>
+        </summary>
+        <div className="stack">
+          <label className="field">
+            站内 AI 助手独立渠道配置（可选）
+            <select
+              aria-label="站内 AI 助手渠道配置"
+              value={st.assistantProfileId || ''}
+              onChange={(e) => updateAssistant({ assistantProfileId: e.target.value })}
+            >
+              <option value="">跟随当前主 AI 配置（同 Key / 同模型）</option>
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  使用「{p.name}」（{p.model}）
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>允许站内 AI 助手使用与生题 AI 不同的 API Key 和模型，例如生题用 DeepSeek、聊天用其他模型。</small>
+
+          <label className="row check-row">
+            <input
+              type="checkbox"
+              checked={!!st.separatePersona}
+              onChange={(e) => updateAssistant({ separatePersona: e.target.checked })}
+            />
+            聊天助手与刷题答疑使用不同人设（共享记忆与用户画像）
+          </label>
+          {st.separatePersona && (
+            <label className="field">
+              站内聊天助手专属人设（System Prompt）
+              <textarea
+                rows={3}
+                maxLength={1500}
+                placeholder="例如：你是轻松幽默的学习搭子，平时聊天风趣，但刷题答疑依然保持上面的严谨导师人设。"
+                value={st.assistantPersona || ''}
+                onChange={(e) => updateAssistant({ assistantPersona: e.target.value })}
+              />
+            </label>
+          )}
+
+          <div className="soft-note stack">
+            <label className="row check-row">
+              <input
+                type="checkbox"
+                checked={!!st.vectorEnabled}
+                onChange={(e) => updateAssistant({ vectorEnabled: e.target.checked })}
+              />
+              启用记忆向量化检索（Embedding，高级可选）
+            </label>
+            <small className="muted">
+              向量化的作用：将学习记忆与提问转化为语义向量，通过余弦相似度精准召回意思相近的记忆（即使措辞不同也能命中），适合长期积累大量学习记录；开启后每次新增记忆或助手提问会额外调用一次
+              Embeddings 接口。关闭时使用免费的本地关键词匹配，零额外消耗。
+            </small>
+            {st.vectorEnabled && (
+              <label className="field">
+                Embedding 模型名称
+                <input
+                  type="text"
+                  value={st.embeddingModel || 'text-embedding-3-small'}
+                  placeholder="例如 text-embedding-3-small、BAAI/bge-m3"
+                  onChange={(e) => updateAssistant({ embeddingModel: e.target.value })}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="stack">
+            <div className="between">
+              <strong>共享记忆与用户画像（{(st.memories || []).length} 条记忆）</strong>
+              {st.userProfile?.summary && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => updateAssistant({ userProfile: undefined })}
+                >
+                  清空画像
+                </button>
+              )}
+            </div>
+            {st.userProfile?.summary ? (
+              <div className="soft-note stack">
+                <small>
+                  <b>当前用户画像：</b>
+                  {st.userProfile.summary}
+                </small>
+                {st.userProfile.style && (
+                  <small>
+                    <b>适配风格：</b>
+                    {st.userProfile.style}
+                  </small>
+                )}
+                {st.userProfile.weaknesses && (
+                  <small>
+                    <b>关注薄弱点：</b>
+                    {st.userProfile.weaknesses}
+                  </small>
+                )}
+              </div>
+            ) : (
+              <small className="muted">与站内 AI 助手交流后会自动生成并更新你的学习画像，主动调整教学风格。</small>
+            )}
+            <div className="row">
+              <input
+                type="text"
+                aria-label="手动添加学习记忆"
+                maxLength={240}
+                placeholder="手动记一条长期偏好，如：我是大三软工，喜欢先看结论再看推导"
+                value={newMemText}
+                onChange={(e) => setNewMemText(e.target.value)}
+              />
+              <button type="button" className="outline" disabled={!newMemText.trim() || memBusy} onClick={addMemoryManual}>
+                {memBusy ? '保存中…' : '添加记忆'}
+              </button>
+            </div>
+            {(st.memories || []).length > 0 && (
+              <div className="stack">
+                {(st.memories || []).slice(0, 12).map((m) => (
+                  <div key={m.id} className="between soft-note">
+                    <small>
+                      {m.content}
+                      {m.vector?.length ? ' · 已向量化' : ''}
+                    </small>
+                    <button
+                      type="button"
+                      className="link"
+                      aria-label="删除记忆"
+                      onClick={() =>
+                        updateAssistant({ memories: (st.memories || []).filter((x) => x.id !== m.id) })
+                      }
+                    >
+                      删除
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </details>
+
       <section className="card stack">
         <h3>
           <ShieldCheck />
