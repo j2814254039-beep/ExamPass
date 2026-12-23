@@ -15,6 +15,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 internal sealed class ExamPass : Form {
     const string Home = "https://exampass.invalid/index.html";
+    const string DownloadPage = "https://orzzz.ltd/exampass/";
     const string Endpoint = "https://api.deepseek.com/chat/completions";
     static readonly string DataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExamPass", "LocalData");
@@ -60,13 +61,13 @@ internal sealed class ExamPass : Form {
                 if (e.Uri == Home) return;
                 e.Cancel = true;
                 const string KeysPage = "https://platform.deepseek.com/api_keys";
-                if (e.IsUserInitiated && core.Source == Home && e.Uri == KeysPage) {
+                if (e.IsUserInitiated && core.Source == Home && (e.Uri == KeysPage || e.Uri == DownloadPage)) {
                     try {
-                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(KeysPage) {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri) {
                             UseShellExecute = true
                         });
                     } catch {
-                        MessageBox.Show("请在浏览器打开 platform.deepseek.com/api_keys", "ExamPass");
+                        MessageBox.Show("请在浏览器打开 " + e.Uri, "ExamPass");
                     }
                 }
             };
@@ -128,6 +129,17 @@ internal sealed class ExamPass : Form {
             var m = json.Deserialize<MessageData>(args.TryGetWebMessageAsString());
             id=m.id;
             switch (m.action) {
+                case "version":
+                    using (var client = new HttpClient(new HttpClientHandler {
+                        AllowAutoRedirect = false, UseCookies = false
+                    }) { Timeout = TimeSpan.FromSeconds(12), MaxResponseContentBufferSize = 1024 }) {
+                        client.DefaultRequestHeaders.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+                        using (var response = await client.GetAsync(DownloadPage + "version.json")) {
+                            status=(int)response.StatusCode;
+                            if (status==200) body=await response.Content.ReadAsStringAsync();
+                        }
+                    }
+                    break;
                 case "has": body=ReadKey(m.slot).Length>0 ? "true" : "false"; break;
                 case "save": StoreKey(m.value, m.slot); break;
                 case "request":

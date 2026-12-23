@@ -84,7 +84,7 @@ const licenses = [
   .join('\n\n')
 mkdirSync('dist', { recursive: true })
 for (const native of [false, true]) {
-  const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src ${native ? "'none'" : 'https://api.deepseek.com'}; base-uri 'none'; form-action 'none'`
+  const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src ${native ? "'none'" : 'https://api.deepseek.com https://orzzz.ltd/exampass/version.json'}; base-uri 'none'; form-action 'none'`
   const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ExamPass · 期末复习</title><link rel="icon" type="image/png" href="${icons['minimal-light'].tab}"><style>${style}</style></head><body><div id="root"></div><script>${js}</script></body></html>\n<!--${licenses.replaceAll('--', '- -')}-->`
   writeFileSync(native ? 'dist/index.html' : 'dist/ExamPass.html', html)
 }

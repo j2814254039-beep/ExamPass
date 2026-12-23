@@ -22,51 +22,10 @@ import type { AiConfig, ChapterNote, Data, DialogMessage, Page, Question } from 
 
 import { beginUsage, type Source } from './usage.ts'
 
-type Host = {
-  ExamPass?: { send: (message: string) => void }
-  chrome?: {
-    webview?: {
-      postMessage: (message: string) => void
-      addEventListener: (key: string, fn: (event: MessageEvent) => void) => void
-    }
-  }
-  examReply?: (id: number, status: number, body: string) => void
-}
-const host = globalThis as Host
-const webview = host.chrome?.webview
-export const native = Boolean(host.ExamPass || webview)
-const waiting = new Map<number, (result: { status: number; body: string }) => void>()
-let sequence = 0
-host.examReply = (id, status, body) => {
-  waiting.get(id)?.({ status, body })
-  waiting.delete(id)
-}
-webview?.addEventListener('message', (event) => {
-  const { id, status, body } = JSON.parse(event.data)
-  host.examReply!(id, status, body)
-})
-function device(action: 'has' | 'save' | 'request' | 'models', value = '', url = '', slot = '') {
-  return new Promise<{ status: number; body: string }>((resolve, reject) => {
-    const id = ++sequence
-    const timer = setTimeout(
-      () => {
-        waiting.delete(id)
-        reject(Error('操作超时，请检查网络并重试。'))
-      },
-      action === 'request' ? 125000 : action === 'models' ? 35000 : 5000,
-    )
-    waiting.set(id, (result) => {
-      clearTimeout(timer)
-      resolve(result)
-    })
-    const payload: Record<string, unknown> = { id, action, value }
-    if (url) payload.url = url
-    if (slot && slot !== 'default') payload.slot = slot
-    const message = JSON.stringify(payload)
-    if (host.ExamPass) host.ExamPass.send(message)
-    else webview!.postMessage(message)
-  })
-}
+import { device, native } from './device.ts'
+import { downloadPage } from './updates.ts'
+export { native } from './device.ts'
+
 // Preview keys never go to disk. Installed builds delegate auth and TLS to their native host.
 const sessionKeys = new Map<string, string>()
 let activeProfileSlot = 'default'
@@ -115,7 +74,11 @@ export async function testAndFetchModels(apiUrl?: string, slot?: string): Promis
     throw e
   }
 }
+function guardAiEndpoint(endpoint: string) {
+  if (new URL(endpoint).origin === new URL(downloadPage).origin) throw Error('下载站不能用作 AI 接口。')
+}
 async function fetchModels(endpoint: string, slot?: string) {
+  guardAiEndpoint(endpoint)
   let status = 0,
     body = ''
   if (native) ({ status, body } = await device('models', '', endpoint, slot))
@@ -251,6 +214,7 @@ async function request(
 }
 
 async function sendCompletion(endpoint: string, payload: string, slot?: string) {
+  guardAiEndpoint(endpoint)
   let status = 0,
     body = ''
   if (native) ({ status, body } = await device('request', payload, endpoint, slot))

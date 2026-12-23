@@ -1,0 +1,50 @@
+type Host = {
+  ExamPass?: { send: (message: string) => void }
+  chrome?: {
+    webview?: {
+      postMessage: (message: string) => void
+      addEventListener: (key: string, fn: (event: MessageEvent) => void) => void
+    }
+  }
+  examReply?: (id: number, status: number, body: string) => void
+}
+const host = globalThis as Host
+const webview = host.chrome?.webview
+export const native = Boolean(host.ExamPass || webview)
+const waiting = new Map<number, (result: { status: number; body: string }) => void>()
+let sequence = 0
+host.examReply = (id, status, body) => {
+  waiting.get(id)?.({ status, body })
+  waiting.delete(id)
+}
+webview?.addEventListener('message', (event) => {
+  const { id, status, body } = JSON.parse(event.data)
+  host.examReply!(id, status, body)
+})
+export function device(
+  action: 'version' | 'has' | 'save' | 'request' | 'models',
+  value = '',
+  url = '',
+  slot = '',
+) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const id = ++sequence
+    const timer = setTimeout(
+      () => {
+        waiting.delete(id)
+        reject(Error('操作超时，请检查网络并重试。'))
+      },
+      action === 'request' ? 125000 : action === 'models' ? 35000 : action === 'version' ? 16000 : 5000,
+    )
+    waiting.set(id, (result) => {
+      clearTimeout(timer)
+      resolve(result)
+    })
+    const payload: Record<string, unknown> = action === 'version' ? { id, action } : { id, action, value }
+    if (url) payload.url = url
+    if (slot && slot !== 'default') payload.slot = slot
+    const message = JSON.stringify(payload)
+    if (host.ExamPass) host.ExamPass.send(message)
+    else webview!.postMessage(message)
+  })
+}

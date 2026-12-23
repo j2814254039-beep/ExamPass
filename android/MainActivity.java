@@ -34,6 +34,7 @@ import org.json.JSONArray;
 
 public final class MainActivity extends Activity {
     private static final String START = "https://exampass.invalid/index.html";
+    private static final String DOWNLOAD = "https://orzzz.ltd/exampass/";
     private static final String ENDPOINT = "https://api.deepseek.com/chat/completions";
     private final ExecutorService worker = Executors.newFixedThreadPool(4);
     private WebView view;
@@ -67,10 +68,10 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.hasGesture() && START.equals(v.getUrl())
-                        && "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString())) {
+                        && (DOWNLOAD.equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
                     catch (android.content.ActivityNotFoundException ignored) {
-                        android.widget.Toast.makeText(MainActivity.this, "请在浏览器打开 platform.deepseek.com/api_keys",
+                        android.widget.Toast.makeText(MainActivity.this, "请在浏览器打开 " + r.getUrl(),
                             android.widget.Toast.LENGTH_LONG).show();
                     }
                 }
@@ -171,6 +172,29 @@ public final class MainActivity extends Activity {
             if (isDestroyed() || !START.equals(view.getUrl())) return;
             view.evaluateJavascript("window.examReply("+id+","+status+","+JSONObject.quote(text)+")",null);
         });
+    }
+    private void checkVersion(int id) throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection)new URL(DOWNLOAD + "version.json").openConnection();
+        try {
+            connection.setConnectTimeout(6000);
+            connection.setReadTimeout(7000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setRequestProperty("Cache-Control", "no-cache");
+            int status = connection.getResponseCode();
+            if (status != 200) { reply(id, status, ""); return; }
+            try (InputStream input = connection.getInputStream()) {
+                byte[] bytes = new byte[1025];
+                int count = 0;
+                while (count < bytes.length) {
+                    int n = input.read(bytes, count, bytes.length - count);
+                    if (n == -1) break;
+                    count += n;
+                }
+                if (count > 1024) throw new IOException();
+                reply(id, status, new String(bytes, 0, count, StandardCharsets.UTF_8));
+            }
+        } finally { connection.disconnect(); }
     }
     private void request(int id,String json,String rawUrl,String slot) throws Exception {
         String key = credential(null, slot);
@@ -302,6 +326,7 @@ public final class MainActivity extends Activity {
                     id=m.getInt("id");
                     String slot=m.optString("slot","");
                     switch(m.getString("action")){
+                        case "version": checkVersion(id); break;
                         case "has": reply(id,200,Boolean.toString(!credential(null,slot).isEmpty())); break;
                         case "save": reply(id,200,credential(m.getString("value"),slot)); break;
                         case "request": request(id,m.getString("value"),m.optString("url",""),slot); break;

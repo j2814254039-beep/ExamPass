@@ -156,7 +156,7 @@ try {
   assert.match(await notice.innerText(), /只连接 DeepSeek 官方接口/)
   assert.match(await notice.innerText(), /小文件.*AI 消费明细.*用量信息.*官方账单/s)
   assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),
-    /connect-src https:\/\/api\.deepseek\.com;/)
+    /connect-src https:\/\/api\.deepseek\.com https:\/\/orzzz\.ltd\/exampass\/version\.json;/)
   await launch.click()
   assert.ok(await notice.isVisible())
   await launch.click()
