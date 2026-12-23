@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { colorLabel, fragments, isHexColor, isPresetColor, saveAnnotation } from '../src/annotations.ts'
+import {
+  colorLabel,
+  fragments,
+  isHexColor,
+  isPresetColor,
+  resolveCustomColor,
+  saveAnnotation,
+  visibleCustomColors,
+} from '../src/annotations.ts'
 
 test('saveAnnotation creates records with timestamps and appends revision history on edit', () => {
   const anchor = { field: 'stem', start: 2, quote: '后进先出' }
@@ -45,15 +53,23 @@ test('fragments splits overlapping AI keywords and user highlights, re-anchors s
   const reanchored = fragments(shifted, 'summary', items)
   assert.ok(reanchored?.some((p) => p.text === '后进先出' && p.color === 'gold'))
 
-  // Custom hex color support
+  // Custom color palette (named, global vs theme-scoped) + legacy hex support
   assert.equal(isPresetColor('mint'), true)
   assert.equal(isPresetColor('#7dd3fc'), false)
   assert.equal(isHexColor('#7dd3fc'), true)
-  assert.equal(colorLabel('mint'), '薄荷')
-  assert.equal(colorLabel('#7dd3fc'), '自定义 #7dd3fc')
-  const customItems = saveAnnotation([], '自选色', '#7dd3fc', { field: 'summary', start: 4, quote: '后进先出' })
+  const palette = [
+    { id: 'c1', name: '核心公式', hex: '#7dd3fc', scope: 'global' },
+    { id: 'c2', name: '樱花标记', hex: '#f9a8d4', scope: 'sakura' },
+  ]
+  assert.equal(visibleCustomColors(palette, 'anime').length, 1)
+  assert.equal(visibleCustomColors(palette, 'sakura').length, 2)
+  assert.equal(resolveCustomColor('custom:c1', palette)?.hex, '#7dd3fc')
+  assert.equal(colorLabel('mint', palette), '薄荷')
+  assert.equal(colorLabel('custom:c1', palette), '核心公式')
+  assert.equal(colorLabel('#7dd3fc', palette), '自定义 #7dd3fc')
+  const customItems = saveAnnotation([], '自选色', 'custom:c1', { field: 'summary', start: 4, quote: '后进先出' })
   const customParts = fragments(baseText, 'summary', customItems)
-  assert.ok(customParts?.some((p) => p.text === '后进先出' && p.color === '#7dd3fc'))
+  assert.ok(customParts?.some((p) => p.text === '后进先出' && p.color === 'custom:c1'))
 
   // Ambiguous repeated quote does not mis-highlight
   const ambiguous = '后进先出和后进先出重复出现'

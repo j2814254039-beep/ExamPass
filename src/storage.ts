@@ -1,31 +1,150 @@
-import type { Data } from './quiz.ts'
+import type { Bank, Data } from './quiz.ts'
 import { initialData } from './example.ts'
+
+export const SCHEMA_VERSION = 2
+
+export type StoredFont = { id: string; name: string; data: ArrayBuffer }
+
+export function migrateData(raw: unknown): Data {
+  const fallback = initialData()
+  if (!raw || typeof raw !== 'object') return { ...fallback, schemaVersion: SCHEMA_VERSION }
+  const src = raw as Partial<Data>
+  const banks: Bank[] = Array.isArray(src.banks)
+    ? src.banks
+        .filter((b): b is Bank => Boolean(b && typeof b === 'object' && Array.isArray((b as Bank).questions)))
+        .map((b) => ({
+          ...b,
+          id: typeof b.id === 'string' && b.id ? b.id : crypto.randomUUID(),
+          name: typeof b.name === 'string' && b.name ? b.name : '未命名题库',
+          file: typeof b.file === 'string' ? b.file : '',
+          pages: Array.isArray(b.pages) ? b.pages : [],
+          questions: Array.isArray(b.questions) ? b.questions : [],
+          review: Array.isArray(b.review) ? b.review : [],
+          entries: b.entries && typeof b.entries === 'object' ? b.entries : {},
+          index: typeof b.index === 'number' && Number.isFinite(b.index) ? b.index : 0,
+          notes: Array.isArray(b.notes) ? b.notes : undefined,
+          annotations: b.annotations && typeof b.annotations === 'object' ? b.annotations : undefined,
+        }))
+    : fallback.banks
+
+  const active =
+    typeof src.active === 'string' && (!banks.length || banks.some((b) => b.id === src.active))
+      ? src.active
+      : banks[0]?.id || ''
+
+  const usage = Array.isArray(src.usage)
+    ? src.usage.map((row) => (row && row.status === '请求中' ? { ...row, status: '已中断' as const } : row))
+    : undefined
+
+  const reading = src.reading && typeof src.reading === 'object'
+    ? {
+        ...src.reading,
+        customColors: Array.isArray(src.reading.customColors) ? src.reading.customColors : undefined,
+        customFonts: Array.isArray(src.reading.customFonts) ? src.reading.customFonts : undefined,
+      }
+    : undefined
+
+  return {
+    ...fallback,
+    ...src,
+    schemaVersion: SCHEMA_VERSION,
+    banks,
+    active,
+    persona: typeof src.persona === 'string' ? src.persona : fallback.persona,
+    memory: typeof src.memory === 'string' ? src.memory : '',
+    remember: typeof src.remember === 'boolean' ? src.remember : fallback.remember,
+    materials: Array.isArray(src.materials) ? src.materials : [],
+    usage,
+    reading,
+  }
+}
+
+export function exportBackupJson(data: Data): string {
+  const payload = {
+    app: 'ExamPass',
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: { ...data, schemaVersion: SCHEMA_VERSION },
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+export function parseBackupJson(text: string): Data {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw Error('备份文件不是有效的 JSON 格式。')
+  }
+  if (!parsed || typeof parsed !== 'object') throw Error('备份文件内容无效。')
+  const wrapper = parsed as { data?: unknown; banks?: unknown }
+  const candidate = wrapper.data && typeof wrapper.data === 'object' ? wrapper.data : parsed
+  if (!Array.isArray((candidate as Partial<Data>).banks)) {
+    throw Error('备份文件中未找到题库数据，请检查是否选错文件。')
+  }
+  return migrateData(candidate)
+}
 
 function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('exampass', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('study')
+    const request = indexedDB.open('exampass', 2)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains('study')) db.createObjectStore('study')
+      if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts')
+    }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
 }
+
+export async function saveFontBinary(id: string, name: string, data: ArrayBuffer) {
+  const db = await open()
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('fonts', 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+    tx.objectStore('fonts').put({ id, name, data } satisfies StoredFont, id)
+  })
+}
+
+export async function deleteFontBinary(id: string) {
+  const db = await open()
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('fonts', 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+    tx.objectStore('fonts').delete(id)
+  })
+}
+
+export async function loadAllFontBinaries(): Promise<StoredFont[]> {
+  const db = await open()
+  return new Promise<StoredFont[]>((resolve, reject) => {
+    const req = db.transaction('fonts').objectStore('fonts').getAll()
+    req.onsuccess = () => resolve((req.result as StoredFont[]) || [])
+    req.onerror = () => reject(req.error)
+  })
+}
+
 export async function restore() {
   const db = await open()
-  const data = await new Promise<Data>((resolve, reject) => {
+  const raw = await new Promise<unknown>((resolve, reject) => {
     const get = db.transaction('study').objectStore('study').get('state')
-    get.onsuccess = () => resolve(get.result || initialData())
+    get.onsuccess = () => resolve(get.result)
     get.onerror = () => reject(get.error)
   })
-  // Requests do not resume after a restart. Preserve their existence without claiming a price.
-  for (const row of data.usage ?? []) if (row.status === '请求中') row.status = '已中断'
-  return {
-    data,
-    save: (next: Data) =>
-      new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('study', 'readwrite')
-        tx.oncomplete = () => resolve()
-        tx.onabort = () => reject(tx.error)
-        tx.objectStore('study').put(next, 'state')
-      }),
+  const data = raw ? migrateData(raw) : { ...initialData(), schemaVersion: SCHEMA_VERSION }
+  const save = (next: Data) =>
+    new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('study', 'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      tx.objectStore('study').put({ ...next, schemaVersion: SCHEMA_VERSION }, 'state')
+    })
+  // Persist migrated schema silently if upgraded from an older version
+  if (raw && (raw as Partial<Data>).schemaVersion !== SCHEMA_VERSION) {
+    save(data).catch(() => {})
   }
+  return { data, save }
 }

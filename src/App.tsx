@@ -1,5 +1,5 @@
-import { StudyScope, useStudySelection } from './Annotations.tsx'
-import { StudyText, readingStyle } from './Reading.tsx'
+import { HighlightPaletteContext, StudyScope, useStudySelection } from './Annotations.tsx'
+import { StudyText, readingStyle, registerCustomFont } from './Reading.tsx'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -51,7 +51,7 @@ import { example, initialData } from './example.ts'
 import { RequestCost, UsageView } from './UsageView.tsx'
 import { accountOf, charge, money, onUsage, updateUsage } from './usage.ts'
 import { mergeBank } from './merge.ts'
-import { restore } from './storage.ts'
+import { loadAllFontBinaries, restore } from './storage.ts'
 
 type Tab = '首页' | '练习' | '题库' | '资料库' | '收藏'
 const tabs: readonly [Tab, typeof BookOpen, string][] = [
@@ -126,6 +126,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useEffect(() => onUsage((item) => {
     setData((d) => ({ ...d, usage: updateUsage(d.usage ?? [], item) }))
   }), [])
+  useEffect(() => {
+    loadAllFontBinaries()
+      .then((fonts) => Promise.all(fonts.map((f) => registerCustomFont(f.id, f.data).catch(() => {}))))
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     setAiConfig(data.ai)
   }, [data.ai])
@@ -585,7 +590,21 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
   const focused = ledger === null && !!bank && focus && view === '练习'
   return (
-    <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
+    <HighlightPaletteContext.Provider
+      value={{
+        theme: currentTheme,
+        customColors: data.reading?.customColors || [],
+        onAddCustomColor: (item) =>
+          setData((d) => ({
+            ...d,
+            reading: {
+              ...d.reading,
+              customColors: [...(d.reading?.customColors || []), item],
+            },
+          })),
+      }}
+    >
+      <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
         <button className="brand" onClick={() => navigate('首页')}>
           <Logo src={icon.logo} />
@@ -1578,7 +1597,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           )}
         </Panel>
       )}
-    </div>
+      </div>
+    </HighlightPaletteContext.Provider>
   )
 }
 

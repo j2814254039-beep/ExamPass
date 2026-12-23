@@ -1,9 +1,33 @@
-import { StudyContext } from './Annotations.tsx'
-import { fragments, isHexColor, isPresetColor, swatches, type PresetColor } from './annotations.ts'
-import { useContext, type CSSProperties } from 'react'
-import { Type } from 'lucide-react'
-import type { ThemeId } from './quiz.ts'
-import { categories, type Keyword, type Kind, type ReadingPrefs } from './reading.ts'
+import { HighlightPaletteContext, StudyContext, highlightAttrs } from './Annotations.tsx'
+import {
+  fragments,
+  isHexColor,
+  swatches,
+  type CustomHighlightColor,
+  type PresetColor,
+} from './annotations.ts'
+import { useContext, useState, type CSSProperties } from 'react'
+import { Plus, Trash2, Type, Upload } from 'lucide-react'
+import { THEMES, type ThemeId } from './quiz.ts'
+import {
+  categories,
+  FONT_PRESETS,
+  fontFamilyFor,
+  type Keyword,
+  type Kind,
+  type ReadingPrefs,
+} from './reading.ts'
+import { deleteFontBinary, saveFontBinary } from './storage.ts'
+
+const loadedFonts = new Set<string>()
+export async function registerCustomFont(id: string, data: ArrayBuffer) {
+  const family = `exampass-font-${id}`
+  if (loadedFonts.has(family) || typeof FontFace === 'undefined') return
+  const face = new FontFace(family, data.slice(0))
+  const loaded = await face.load()
+  document.fonts.add(loaded)
+  loadedFonts.add(family)
+}
 
 function colors(theme: ThemeId, prefs?: ReadingPrefs) {
   const defaultColors =
@@ -29,6 +53,7 @@ export function readingStyle(theme: ThemeId, prefs?: ReadingPrefs) {
   return {
     '--read-size': (prefs?.size ?? 100) + '%',
     '--read-strength': (prefs?.strength ?? 95) + '%',
+    '--read-font': fontFamilyFor(prefs?.font),
     '--key-concept': palette.concept,
     '--key-focus': palette.focus,
     '--key-trap': palette.trap,
@@ -40,22 +65,19 @@ export function readingStyle(theme: ThemeId, prefs?: ReadingPrefs) {
 
 export function StudyText({ text, field, keywords }: { text: string; field: string; keywords?: Keyword[] }) {
   const { owner, items } = useContext(StudyContext)
+  const { customColors } = useContext(HighlightPaletteContext)
   const parts = fragments(text, field, items, keywords)
   return (
     <span className="study-text" data-study-owner={owner} data-study-field={field}>
       {parts
         ? parts.map((p) => {
-            const hlAttr = p.color ? (isPresetColor(p.color) ? p.color : 'custom') : undefined
-            const hlStyle =
-              p.color && !isPresetColor(p.color) && isHexColor(p.color)
-                ? ({ '--highlight': p.color } as CSSProperties)
-                : undefined
+            const hl = p.color ? highlightAttrs(p.color, customColors) : undefined
             return p.kind ? (
-              <mark key={p.start} data-kind={p.kind} data-highlight={hlAttr} style={hlStyle}>
+              <mark key={p.start} data-kind={p.kind} {...hl}>
                 {p.text}
               </mark>
-            ) : p.color ? (
-              <span data-highlight={hlAttr} style={hlStyle} key={p.start}>
+            ) : hl ? (
+              <span {...hl} key={p.start}>
                 {p.text}
               </span>
             ) : (
@@ -84,18 +106,90 @@ export function ReadingSettings({
 }) {
   const palette = colors(theme, prefs)
   const hl = highlightColors(theme, prefs)
+  const customColors = prefs.customColors || []
+  const customFonts = prefs.customFonts || []
+  const themeName = THEMES.find((t) => t.id === theme)?.name || '当前主题'
+
+  const [newName, setNewName] = useState('')
+  const [newHex, setNewHex] = useState('#7dd3fc')
+  const [newScope, setNewScope] = useState<'global' | ThemeId>('global')
+  const [fontMsg, setFontMsg] = useState('')
+  const [fontErr, setFontErr] = useState('')
+
+  function addCustomColor() {
+    const name = newName.trim()
+    if (!name || !isHexColor(newHex)) return
+    const next: CustomHighlightColor = {
+      id: crypto.randomUUID().slice(0, 8),
+      name: name.slice(0, 16),
+      hex: newHex,
+      scope: newScope,
+    }
+    save({ ...prefs, customColors: [...customColors, next] })
+    setNewName('')
+  }
+
+  function removeCustomColor(id: string) {
+    save({ ...prefs, customColors: customColors.filter((c) => c.id !== id) })
+  }
+
+  async function importFont(file?: File) {
+    if (!file) return
+    setFontMsg('')
+    setFontErr('')
+    if (file.size > 20 * 1024 * 1024) {
+      setFontErr('字体文件请控制在 20 MB 以内。')
+      return
+    }
+    if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) {
+      setFontErr('请选择 TTF、OTF、WOFF 或 WOFF2 字体文件。')
+      return
+    }
+    try {
+      const buf = await file.arrayBuffer()
+      const id = crypto.randomUUID().slice(0, 8)
+      const name = file.name.replace(/\.[^.]+$/, '').slice(0, 28)
+      await registerCustomFont(id, buf)
+      await saveFontBinary(id, name, buf)
+      save({
+        ...prefs,
+        font: 'custom:' + id,
+        customFonts: [...customFonts, { id, name }],
+      })
+      setFontMsg(`已导入并启用字体「${name}」`)
+    } catch {
+      setFontErr('无法加载该字体文件，请确认文件未损坏。')
+    }
+  }
+
+  async function removeCurrentCustomFont() {
+    if (!prefs.font?.startsWith('custom:')) return
+    const id = prefs.font.slice(7)
+    await deleteFontBinary(id).catch(() => {})
+    save({
+      ...prefs,
+      font: 'system',
+      customFonts: customFonts.filter((f) => f.id !== id),
+    })
+    setFontMsg('已移除自定义字体')
+  }
+
   return (
     <section className="card stack reading-settings">
       <div className="between">
         <h3>
           <Type />
-          阅读与标注配色
+          阅读、字体与标注配色
         </h3>
         <button
           type="button"
           className="link"
           onClick={() =>
             save({
+              ...prefs,
+              size: undefined,
+              strength: undefined,
+              font: 'system',
               colors: { ...prefs.colors, [theme]: {} },
               highlights: { ...prefs.highlights, [theme]: {} },
             })
@@ -104,7 +198,7 @@ export function ReadingSettings({
           重置阅读设置
         </button>
       </div>
-      <small>调整题目、解析和资料正文。关键词与划词标注颜色均按当前主题单独保存。</small>
+      <small>调整题目、解析和资料正文。关键词与划词标注默认色均按当前主题单独保存。</small>
       <div className="read-sliders">
         {(['size', 'strength'] as const).map((key) => {
           const label = key === 'size' ? '正文字号' : '文字深浅'
@@ -128,6 +222,54 @@ export function ReadingSettings({
           )
         })}
       </div>
+
+      <div className="read-palette-group">
+        <small>阅读字体</small>
+        <div className="row font-row">
+          <select
+            aria-label="阅读字体"
+            value={prefs.font || 'system'}
+            onChange={(e) => save({ ...prefs, font: e.target.value })}
+          >
+            {FONT_PRESETS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+            {customFonts.map((f) => (
+              <option key={f.id} value={'custom:' + f.id}>
+                自定义 · {f.name}
+              </option>
+            ))}
+          </select>
+          <label className="outline picker-btn">
+            <Upload size={15} />
+            导入字体
+            <input
+              type="file"
+              aria-label="导入字体文件"
+              accept=".ttf,.otf,.woff,.woff2"
+              onChange={(e) => {
+                importFont(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </label>
+          {prefs.font?.startsWith('custom:') && (
+            <button
+              type="button"
+              className="icon"
+              aria-label="删除当前自定义字体"
+              onClick={removeCurrentCustomFont}
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
+        {fontMsg && <small className="good">{fontMsg}</small>}
+        {fontErr && <p role="alert">{fontErr}</p>}
+      </div>
+
       <div className="read-palette-group">
         <small>AI 关键词颜色</small>
         <div className="read-palette">
@@ -149,8 +291,9 @@ export function ReadingSettings({
           ))}
         </div>
       </div>
+
       <div className="read-palette-group">
-        <small>划词标注默认色</small>
+        <small>划词标注默认色（随当前主题：{themeName}）</small>
         <div className="read-palette">
           {(Object.keys(swatches) as PresetColor[]).map((c) => (
             <label key={c}>
@@ -173,6 +316,61 @@ export function ReadingSettings({
           ))}
         </div>
       </div>
+
+      <div className="read-palette-group">
+        <small>自定义标注色板（可添加多个并命名，归类到全局或当前主题）</small>
+        {customColors.length > 0 && (
+          <div className="row custom-color-list">
+            {customColors.map((c) => {
+              const scopeLabel =
+                c.scope === 'global' ? '全局' : THEMES.find((t) => t.id === c.scope)?.name || c.scope
+              return (
+                <span key={c.id} className="custom-color-chip">
+                  <span className="dot" style={{ background: c.hex }} />
+                  <b>{c.name}</b>
+                  <small>{scopeLabel}</small>
+                  <button
+                    type="button"
+                    aria-label={`删除颜色 ${c.name}`}
+                    onClick={() => removeCustomColor(c.id)}
+                  >
+                    ×
+                  </button>
+                </span>
+              )
+            })}
+          </div>
+        )}
+        <div className="quick-color-form">
+          <input
+            type="color"
+            aria-label="自定义色板色值"
+            value={newHex}
+            onChange={(e) => setNewHex(e.target.value)}
+          />
+          <input
+            type="text"
+            aria-label="自定义色板名称"
+            maxLength={16}
+            placeholder="颜色名称，如：公式 / 考点"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+          />
+          <select
+            aria-label="自定义色板归属"
+            value={newScope}
+            onChange={(e) => setNewScope(e.target.value as 'global' | ThemeId)}
+          >
+            <option value="global">全局可用</option>
+            <option value={theme}>仅{themeName}</option>
+          </select>
+          <button type="button" className="outline" disabled={!newName.trim()} onClick={addCustomColor}>
+            <Plus size={15} />
+            添加颜色
+          </button>
+        </div>
+      </div>
+
       <p className="read-sample">
         <StudyText field="preview" text="栈遵循后进先出，别和队列的先进先出混淆。" keywords={sample} />
       </p>

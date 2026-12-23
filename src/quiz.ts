@@ -87,6 +87,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   model: 'deepseek-flash',
 }
 export type Data = {
+  schemaVersion?: number
   reading?: ReadingPrefs
   usage?: Usage[]
   banks: Bank[]

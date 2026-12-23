@@ -1,6 +1,7 @@
 import { ReadingSettings, StudyText } from './Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet } from 'lucide-react'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload } from 'lucide-react'
+import { exportBackupJson, parseBackupJson } from './storage.ts'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { RateSettings, RequestCost } from './UsageView.tsx'
 import { accountOf } from './usage.ts'
@@ -177,7 +178,37 @@ export function Settings({
   const [models, setModels] = useState<string[]>([])
   const [checkMsg, setCheckMsg] = useState('')
   const [checkErr, setCheckErr] = useState('')
+  const [backupMsg, setBackupMsg] = useState('')
+  const [backupErr, setBackupErr] = useState('')
   const checkId = useRef(0)
+
+  function downloadBackup() {
+    setBackupErr('')
+    const blob = new Blob([exportBackupJson(data)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    a.href = url
+    a.download = `ExamPass-backup-${stamp}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setBackupMsg(`已导出备份（${data.banks.length} 个题库，不含 API Key）`)
+  }
+
+  async function importBackup(file?: File) {
+    if (!file) return
+    setBackupMsg('')
+    setBackupErr('')
+    try {
+      const migrated = parseBackupJson(await file.text())
+      update(migrated)
+      setBackupMsg(
+        `迁移成功：已恢复 ${migrated.banks.length} 个题库、${migrated.materials?.length || 0} 份资料及全部标注与设置`,
+      )
+    } catch (e) {
+      setBackupErr(message(e))
+    }
+  }
   function resetCheck() {
     checkId.current++
     setTesting(false)
@@ -489,6 +520,36 @@ export function Settings({
           )}
         </section>
       </div>
+      <section className="card stack">
+        <h3>
+          <ShieldCheck />
+          数据备份与版本迁移
+        </h3>
+        <small>
+          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再一键导入迁移（不含 API Key）。
+        </small>
+        <div className="row">
+          <button type="button" className="outline" onClick={downloadBackup}>
+            <Download size={15} />
+            导出全部数据备份
+          </button>
+          <label className="outline picker-btn">
+            <Upload size={15} />
+            导入备份并迁移
+            <input
+              type="file"
+              aria-label="导入数据备份"
+              accept=".json,application/json"
+              onChange={(e) => {
+                importBackup(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </label>
+        </div>
+        {backupMsg && <p className="good" role="status">{backupMsg}</p>}
+        {backupErr && <p role="alert">{backupErr}</p>}
+      </section>
     </div>
   )
 }

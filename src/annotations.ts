@@ -1,11 +1,31 @@
 import type { Keyword } from './reading.ts'
+import type { ThemeId } from './quiz.ts'
 import { keywordRanges } from './reading.ts'
 export const swatches = { gold: '暖黄', mint: '薄荷', rose: '粉红' }
 export type PresetColor = keyof typeof swatches
 export type Color = PresetColor | (string & {})
+export type CustomHighlightColor = {
+  id: string
+  name: string
+  hex: string
+  scope: 'global' | ThemeId
+}
 export const isPresetColor = (c?: string): c is PresetColor => Boolean(c && c in swatches)
 export const isHexColor = (c?: string): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)
-export const colorLabel = (c: Color) => (isPresetColor(c) ? swatches[c] : '自定义 ' + c)
+export function resolveCustomColor(c: Color, list: CustomHighlightColor[] = []): CustomHighlightColor | undefined {
+  if (!c.startsWith('custom:')) return undefined
+  const id = c.slice(7)
+  return list.find((item) => item.id === id)
+}
+export function colorLabel(c: Color, list: CustomHighlightColor[] = []) {
+  if (isPresetColor(c)) return swatches[c]
+  const found = resolveCustomColor(c, list)
+  if (found) return found.name
+  return isHexColor(c) ? '自定义 ' + c : '自定义色'
+}
+export function visibleCustomColors(list: CustomHighlightColor[] = [], theme: ThemeId) {
+  return list.filter((c) => c.scope === 'global' || c.scope === theme)
+}
 export type Anchor = { field: string; start: number; quote: string }
 type Revision = { text: string; color: Color; at: number }
 export type Annotation = Revision & { id: string; anchor?: Anchor; created: number; history: Revision[] }

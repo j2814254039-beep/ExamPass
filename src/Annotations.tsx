@@ -1,18 +1,28 @@
-import { createContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Highlighter, NotebookPen, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { GripHorizontal, Highlighter, NotebookPen, Plus, X } from 'lucide-react'
+import { THEMES, type ThemeId } from './quiz.ts'
 import {
   colorLabel,
   isHexColor,
   isPresetColor,
+  resolveCustomColor,
   saveAnnotation,
   swatches,
+  visibleCustomColors,
   type Anchor,
   type Annotation,
   type Color,
+  type CustomHighlightColor,
   type PresetColor,
 } from './annotations.ts'
 
 export const StudyContext = createContext<{ owner?: string; items: Annotation[] }>({ items: [] })
+
+export const HighlightPaletteContext = createContext<{
+  theme: ThemeId
+  customColors: CustomHighlightColor[]
+  onAddCustomColor?: (item: CustomHighlightColor) => void
+}>({ theme: 'anime', customColors: [] })
 
 type Rect = { left: number; top: number; right: number; bottom: number }
 type Picked = { anchor: Anchor; rect: Rect }
@@ -54,15 +64,20 @@ function Time({ at }: { at: number }) {
   return <time dateTime={d.toISOString()}>{d.toLocaleString('zh-CN', { hour12: false })}</time>
 }
 
-function hlProps(color: Color): { 'data-highlight': string; style?: CSSProperties } {
+export function highlightAttrs(
+  color: Color,
+  customColors: CustomHighlightColor[] = [],
+): { 'data-highlight': string; style?: CSSProperties } {
   if (isPresetColor(color)) return { 'data-highlight': color }
+  const found = resolveCustomColor(color, customColors)
+  const hex = found?.hex || (isHexColor(color) ? color : undefined)
   return {
     'data-highlight': 'custom',
-    style: isHexColor(color) ? ({ '--highlight': color } as CSSProperties) : undefined,
+    style: hex ? ({ '--highlight': hex } as CSSProperties) : undefined,
   }
 }
 
-function popoverPos(rect: Rect, width: number, approxHeight: number): CSSProperties {
+function initialPopoverPos(rect: Rect, width: number, approxHeight: number) {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
   const pad = 12
@@ -98,13 +113,23 @@ export function StudyScope({
   children: ReactNode
 }) {
   const owner = useId()
+  const { theme, customColors, onAddCustomColor } = useContext(HighlightPaletteContext)
+  const availableCustom = visibleCustomColors(customColors, theme)
+  const themeName = THEMES.find((t) => t.id === theme)?.name || '当前主题'
+
   const [picked, setPicked] = useState<Picked>()
   const [draft, setDraft] = useState<{ anchor?: Anchor; original?: Annotation; rect?: Rect }>()
+  const [pos, setPos] = useState<{ left: number; top: number; width: number }>()
   const [text, setText] = useState('')
   const [color, setColor] = useState<Color>('gold')
+  const [addingColor, setAddingColor] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newHex, setNewHex] = useState('#7dd3fc')
+  const [newScope, setNewScope] = useState<'global' | ThemeId>('global')
   const [expanded, setExpanded] = useState(false)
   const [removing, setRemoving] = useState('')
   const editor = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ dx: number; dy: number } | null>(null)
 
   useEffect(() => {
     listeners.set(owner, setPicked)
@@ -126,10 +151,15 @@ export function StudyScope({
     setPicked(undefined)
     document.getSelection()?.removeAllRanges()
     setRemoving('')
+    setAddingColor(false)
     setText(original?.text ?? '')
     setColor(original?.color ?? 'gold')
     setDraft({ anchor, original, rect })
-    if (!rect) requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'center' }))
+    if (rect) setPos(initialPopoverPos(rect, 332, 310))
+    else {
+      setPos(undefined)
+      requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'center' }))
+    }
   }
 
   function commit() {
@@ -139,19 +169,57 @@ export function StudyScope({
     setDraft(undefined)
   }
 
-  const customValue = isHexColor(color) ? color : '#7dd3fc'
+  function addCustom() {
+    const name = newName.trim()
+    if (!name || !isHexColor(newHex) || !onAddCustomColor) return
+    const item: CustomHighlightColor = {
+      id: crypto.randomUUID().slice(0, 8),
+      name: name.slice(0, 16),
+      hex: newHex,
+      scope: newScope,
+    }
+    onAddCustomColor(item)
+    setColor('custom:' + item.id)
+    setNewName('')
+    setAddingColor(false)
+  }
+
+  function startDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('button') || !pos) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { dx: e.clientX - pos.left, dy: e.clientY - pos.top }
+  }
+  function moveDrag(e: React.PointerEvent<HTMLDivElement>) {
+    if (!drag.current || !pos) return
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const pad = 8
+    const left = Math.max(pad, Math.min(vw - pos.width - pad, e.clientX - drag.current.dx))
+    const top = Math.max(pad, Math.min(vh - 64, e.clientY - drag.current.dy))
+    setPos({ ...pos, left, top })
+  }
+  function endDrag() {
+    drag.current = null
+  }
+
   const editorContent = draft && (
     <div
       className={draft.rect ? 'note-editor floating stack' : 'note-editor stack'}
       ref={editor}
       role={draft.rect ? 'dialog' : undefined}
       aria-label={draft.rect ? '标注与笔记窗口' : undefined}
-      style={draft.rect ? popoverPos(draft.rect, 320, 290) : undefined}
+      style={draft.rect && pos ? { left: pos.left, top: pos.top, width: pos.width } : undefined}
     >
       {draft.rect && (
-        <div className="between popover-head">
+        <div
+          className="between popover-head draggable"
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
           <strong>
-            <Highlighter size={15} />
+            <GripHorizontal size={15} />
             标注选中文字
           </strong>
           <button type="button" className="icon" aria-label="关闭标注窗口" onClick={() => setDraft(undefined)}>
@@ -161,7 +229,7 @@ export function StudyScope({
       )}
       {draft.anchor && (
         <>
-          <div className="excerpt" {...hlProps(color)}>
+          <div className="excerpt" {...highlightAttrs(color, customColors)}>
             {draft.anchor.quote}
           </div>
           <div className="row mark-colors">
@@ -176,19 +244,59 @@ export function StudyScope({
                 {swatches[c]}
               </button>
             ))}
-            <label
-              className={isHexColor(color) ? 'custom-swatch active' : 'custom-swatch'}
-              title="自定义标注颜色"
-            >
+            {availableCustom.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                data-highlight="custom"
+                style={{ '--highlight': c.hex } as CSSProperties}
+                aria-pressed={color === 'custom:' + c.id}
+                onClick={() => setColor('custom:' + c.id)}
+              >
+                {c.name}
+              </button>
+            ))}
+            {onAddCustomColor && (
+              <button
+                type="button"
+                className="outline add-swatch-btn"
+                aria-expanded={addingColor}
+                onClick={() => setAddingColor((v) => !v)}
+              >
+                <Plus size={14} />
+                新增颜色
+              </button>
+            )}
+          </div>
+          {addingColor && onAddCustomColor && (
+            <div className="quick-color-form">
               <input
                 type="color"
-                aria-label="自定义标注颜色"
-                value={customValue}
-                onChange={(e) => setColor(e.target.value)}
+                aria-label="新标注颜色色值"
+                value={newHex}
+                onChange={(e) => setNewHex(e.target.value)}
               />
-              <span>自定义</span>
-            </label>
-          </div>
+              <input
+                type="text"
+                aria-label="新标注颜色名称"
+                maxLength={16}
+                placeholder="命名，如：公式"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+              <select
+                aria-label="新标注颜色归属"
+                value={newScope}
+                onChange={(e) => setNewScope(e.target.value as 'global' | ThemeId)}
+              >
+                <option value="global">全局</option>
+                <option value={theme}>仅{themeName}</option>
+              </select>
+              <button type="button" className="solid" disabled={!newName.trim()} onClick={addCustom}>
+                添加
+              </button>
+            </div>
+          )}
         </>
       )}
       <textarea
@@ -266,7 +374,7 @@ export function StudyScope({
           items.map((item) => (
             <div className="personal-note" key={item.id}>
               {item.anchor && (
-                <div className="excerpt" {...hlProps(item.color)}>
+                <div className="excerpt" {...highlightAttrs(item.color, customColors)}>
                   {item.anchor.quote}
                 </div>
               )}
@@ -287,7 +395,7 @@ export function StudyScope({
                     <div key={i} className="revision">
                       <small>
                         <Time at={v.at} />
-                        {item.anchor && ' · ' + colorLabel(v.color)}
+                        {item.anchor && ' · ' + colorLabel(v.color, customColors)}
                       </small>
                       <div>{v.text || '仅标注'}</div>
                     </div>

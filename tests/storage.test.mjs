@@ -1,0 +1,41 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { example } from '../src/example.ts'
+import { exportBackupJson, migrateData, parseBackupJson, SCHEMA_VERSION } from '../src/storage.ts'
+
+test('migrateData upgrades legacy v1 data without losing banks, progress, or interrupted usage', () => {
+  const legacyBank = example()
+  legacyBank.entries = { 0: { saved: true, draft: ['B'] } }
+  const legacy = {
+    banks: [legacyBank],
+    active: 'non-existent-id',
+    persona: '简洁讲解',
+    usage: [{ id: 'u1', at: 1, purpose: '提取题目', status: '请求中' }],
+  }
+  const migrated = migrateData(legacy)
+  assert.equal(migrated.schemaVersion, SCHEMA_VERSION)
+  assert.equal(migrated.banks.length, 1)
+  assert.equal(migrated.banks[0].entries[0].saved, true)
+  assert.equal(migrated.active, legacyBank.id)
+  assert.deepEqual(migrated.materials, [])
+  assert.equal(migrated.usage?.[0].status, '已中断')
+})
+
+test('exportBackupJson and parseBackupJson roundtrip and reject malformed backups', () => {
+  const data = migrateData({
+    banks: [example()],
+    active: 'sample',
+    reading: {
+      font: 'serif',
+      customColors: [{ id: 'c1', name: '公式', hex: '#66ccff', scope: 'global' }],
+    },
+  })
+  const raw = exportBackupJson(data)
+  const restored = parseBackupJson(raw)
+  assert.equal(restored.schemaVersion, SCHEMA_VERSION)
+  assert.equal(restored.reading?.font, 'serif')
+  assert.equal(restored.reading?.customColors?.[0].name, '公式')
+
+  assert.throws(() => parseBackupJson('not json'), /JSON/)
+  assert.throws(() => parseBackupJson('{"foo":1}'), /题库数据/)
+})
