@@ -582,6 +582,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank?.id)) || bank
   const managedBank = data.banks.find((b) => b.id === managingId) || bank
 
+  const minimalTheme = currentTheme === 'minimal-light' || currentTheme === 'minimal-dark'
   const focused = ledger === null && !!bank && focus && view === '练习'
   return (
     <HighlightPaletteContext.Provider
@@ -598,7 +599,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           })),
       }}
     >
-      <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
+      <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : minimalTheme || data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
         <button className="brand" onClick={() => navigate('首页')}>
           <Logo src={icon.logo} />

@@ -55,7 +55,7 @@ const hash = createHash('sha256').update(js).digest('base64')
 const poses = ['main', 'go', 'write', 'books', 'read', 'chat', 'love', 'hint', 'cheer', 'oops']
 const style = [
   text('src/style.css'),
-  ...THEMES.map(({ id }) => {
+  ...THEMES.filter((t) => !t.minimal).map(({ id }) => {
     const images = [...poses, 'scene'].map((name) => {
       const bytes = readFileSync(`src/art/${id}/${name}.webp`, 'base64')
       return `--art-${name}:url("data:image/webp;base64,${bytes}")`

@@ -85,17 +85,24 @@ export function parseBackupJson(text: string): Data {
   return migrateData(candidate)
 }
 
+let dbPromise: Promise<IDBDatabase> | null = null
 function open() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('exampass', 2)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains('study')) db.createObjectStore('study')
-      if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts')
-    }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
+  if (!dbPromise) {
+    dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('exampass', 2)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains('study')) db.createObjectStore('study')
+        if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts')
+      }
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => {
+        dbPromise = null
+        reject(request.error)
+      }
+    })
+  }
+  return dbPromise
 }
 
 export async function saveFontBinary(id: string, name: string, data: ArrayBuffer) {

@@ -66,12 +66,14 @@ export type MaterialDoc = {
   pages: Page[]
   addedAt: number
 }
-export type ThemeId = 'anime' | 'sakura' | 'night' | 'manga'
-export const THEMES: { id: ThemeId; name: string; desc: string; swatches: [string, string, string] }[] = [
+export type ThemeId = 'anime' | 'sakura' | 'night' | 'manga' | 'minimal-light' | 'minimal-dark'
+export const THEMES: { id: ThemeId; name: string; desc: string; swatches: [string, string, string]; minimal?: boolean }[] = [
   { id: 'anime', name: '晴空物语', desc: '海蓝、云白与晴空下的纸飞机', swatches: ['#f0faff', '#006b9e', '#ffabbf'] },
   { id: 'sakura', name: '樱花手账', desc: '莓粉花影，搭配奶油色纸页', swatches: ['#fff6f2', '#ae385b', '#ffe3e7'] },
   { id: 'night', name: '星夜护眼', desc: '紫蓝夜空与月光金，适合夜间练习', swatches: ['#251f3e', '#c8b9ff', '#ffdc88'] },
   { id: 'manga', name: '学园漫画', desc: '明黄与墨黑，搭配漫画网点', swatches: ['#fffaeb', '#241e28', '#ffcf29'] },
+  { id: 'minimal-light', name: '极简纯白', desc: '无二次元插画，清爽黑白极简', swatches: ['#ffffff', '#18181b', '#e4e4e7'], minimal: true },
+  { id: 'minimal-dark', name: '极简暗黑', desc: '无二次元插画，纯粹深黑护眼', swatches: ['#0f1115', '#f4f4f5', '#27272a'], minimal: true },
 ]
 export type AiConfig = {
   rate?: Rate

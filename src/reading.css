@@ -304,7 +304,13 @@
 :root[data-theme='night'] .study-text [data-highlight='rose'],
 :root[data-theme='night'] .study-tools [data-highlight='gold'],
 :root[data-theme='night'] .study-tools [data-highlight='mint'],
-:root[data-theme='night'] .study-tools [data-highlight='rose'] {
+:root[data-theme='night'] .study-tools [data-highlight='rose'],
+:root[data-theme='minimal-dark'] .study-text [data-highlight='gold'],
+:root[data-theme='minimal-dark'] .study-text [data-highlight='mint'],
+:root[data-theme='minimal-dark'] .study-text [data-highlight='rose'],
+:root[data-theme='minimal-dark'] .study-tools [data-highlight='gold'],
+:root[data-theme='minimal-dark'] .study-tools [data-highlight='mint'],
+:root[data-theme='minimal-dark'] .study-tools [data-highlight='rose'] {
   color: #f5f8ff;
 }
 .study-text::selection,

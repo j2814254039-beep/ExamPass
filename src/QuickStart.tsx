@@ -78,7 +78,9 @@ export function QuickStart({ page, bank, keys, go, openSetup, dismiss }: Props) 
   }, [page])
 
   return (
-    <section className="card quick-start" aria-label="新手引导">
+    <>
+      <div className="intro-backdrop" aria-hidden="true" />
+      <section className="card quick-start" aria-label="新手引导">
       <div className="between intro-top">
         <strong>
           新手引导{' '}
@@ -134,6 +136,7 @@ export function QuickStart({ page, bank, keys, go, openSetup, dismiss }: Props) 
           {last ? <Check /> : <ArrowRight />}
         </button>
       </div>
-    </section>
+      </section>
+    </>
   )
 }

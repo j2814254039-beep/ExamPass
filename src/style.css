@@ -3776,3 +3776,95 @@ dialog,
     gap: 5px;
   }
 }
+
+/* Minimal Monochrome Light & Dark Themes (No Anime Illustrations) */
+:root[data-theme='minimal-light'] {
+  --bg: #fafafa;
+  --ink: #18181b;
+  --muted: #52525b;
+  --blue: #18181b;
+  --accent: #18181b;
+  --wash: #f4f4f5;
+  --line: #e4e4e7;
+  --green: #15803d;
+  --mint: #ecfdf5;
+  --red: #b91c1c;
+  --rose: #fef2f2;
+  --paper: #ffffff;
+  --border-color: #d4d4d8;
+  --accent-soft: #f4f4f5;
+  --accent-pop: #f4f4f5;
+  --accent-pop-ink: #18181b;
+  --panel-shadow: 0 1px 3px #0000000f;
+  --panel-shadow-lg: 0 4px 14px #00000012;
+  --hero-bg: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+  --rail-bg: #ffffff;
+  --surface-tint: #f8f8fa;
+}
+:root[data-theme='minimal-dark'] {
+  --bg: #0c0d10;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --blue: #e4e4e7;
+  --accent: #f4f4f5;
+  --wash: #1f2026;
+  --line: #27272a;
+  --green: #4ade80;
+  --mint: #122a1e;
+  --red: #f87171;
+  --rose: #2f1518;
+  --paper: #14151a;
+  --border-color: #2c2d35;
+  --accent-soft: #1f2026;
+  --accent-pop: #22232b;
+  --accent-pop-ink: #f4f4f5;
+  --panel-shadow: 0 1px 4px #0000004d;
+  --panel-shadow-lg: 0 6px 20px #00000066;
+  --hero-bg: linear-gradient(135deg, #1c1d24 0%, #111217 100%);
+  --rail-bg: #111217;
+  --surface-tint: #191a20;
+}
+:root[data-theme='minimal-light'] body,
+:root[data-theme='minimal-dark'] body {
+  background-image: none;
+}
+:root[data-theme='minimal-dark'] .solid {
+  background: #f4f4f5;
+  border-color: #f4f4f5;
+  color: #111113;
+}
+:root[data-theme='minimal-dark'] .solid:hover:not(:disabled) {
+  background: #e4e4e7;
+  border-color: #e4e4e7;
+  color: #111113;
+}
+:root[data-theme='minimal-dark'] .rail-nav button[aria-current='page'] {
+  background: #22232b;
+  color: #ffffff;
+  border-color: #52525b;
+}
+:root[data-theme='minimal-dark'] .hero-light {
+  background: #f4f4f5;
+  color: #111113;
+  border-color: #f4f4f5;
+}
+.theme-card[data-art='minimal-light'] .theme-scene,
+.theme-card[data-art='minimal-dark'] .theme-scene {
+  display: none;
+}
+
+/* Onboarding Spotlight Backdrop */
+.intro-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(12, 16, 26, 0.54);
+  pointer-events: none;
+}
+.quick-start {
+  position: relative;
+  z-index: 48;
+  box-shadow:
+    0 0 0 2.5px var(--accent, var(--blue)),
+    0 18px 48px rgba(10, 15, 28, 0.36);
+}

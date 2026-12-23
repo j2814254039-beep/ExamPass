@@ -20,6 +20,16 @@ const palettes = {
     feather: ['#fffefa', '#fff6ce', '#ffda59'],
     shaft: ['#ffdf45', '#ffb300', '#f07319'],
   },
+  'minimal-light': {
+    sky: ['#27272a', '#111113'],
+    feather: ['#ffffff', '#f4f4f5', '#d4d4d8'],
+    shaft: ['#e4e4e7', '#a1a1aa', '#71717a'],
+  },
+  'minimal-dark': {
+    sky: ['#18181b', '#09090b'],
+    feather: ['#fafafa', '#e4e4e7', '#a1a1aa'],
+    shaft: ['#d4d4d8', '#71717a', '#3f3f46'],
+  },
 }
 
 function tintedMark(palette) {
