@@ -3376,3 +3376,15 @@ dialog,
 .ai-org-summary::-webkit-details-marker {
   display: none;
 }
+
+.empty-banks {
+  justify-items: center;
+  padding-block: clamp(32px, 9vh, 104px);
+}
+.empty-banks .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.bank-card .icon {
+  flex: none;
+}

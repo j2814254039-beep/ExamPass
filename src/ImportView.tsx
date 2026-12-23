@@ -201,11 +201,13 @@ export function ReviewView({
 
 export function ImportView({
   keys,
+  backLabel,
   close,
   add,
   onEnqueue,
 }: {
   keys: KeyProps
+  backLabel: string
   close: () => void
   add: (b: Bank) => void
   onEnqueue: (task: { name: string; file: string; plan: Plan; jobs: Job[] }) => void
@@ -429,7 +431,7 @@ export function ImportView({
         <div className="row">
           <button className="outline" onClick={close}>
             <ArrowLeft />
-            返回练习
+            {backLabel}
           </button>
           <div>
             <h1 data-pose="write">导入资料与出题</h1>

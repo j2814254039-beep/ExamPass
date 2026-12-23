@@ -68,7 +68,7 @@ export function MaterialsView({
   onOpenQuestion: (bank: Bank, index: number) => void
   onOpenSettings: () => void
 }) {
-  const [mode, setMode] = useState<'notes' | 'files'>(focus ? 'files' : 'notes')
+  const [mode, setMode] = useState<'notes' | 'files'>(focus || !banks.length ? 'files' : 'notes')
   const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
   const [search, setSearch] = useState('')
   const [selectedKey, setSelectedKey] = useState('')
@@ -279,7 +279,7 @@ export function MaterialsView({
           ) : (
             <button className="outline" onClick={onReturnToQuestion}>
               <ArrowLeft />
-              返回练习
+              {banks.length ? '返回练习' : '返回首页'}
             </button>
           )}
           <div>
@@ -465,6 +465,8 @@ export function MaterialsView({
             )}
           </section>
         </div>
+      ) : mode === 'notes' && !banks.length ? (
+        <p className="card empty-state">还没有题库。导入题库后可按章节查看笔记，独立保存的资料仍可在「原始文件与出处页」中查看。</p>
       ) : mode === 'notes' ? (
         <div className="materials-grid">
           <aside className="card stack mat-sidebar">
