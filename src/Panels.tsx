@@ -506,7 +506,13 @@ export function Tutor({
   return (
     <section className={expanded ? 'paper tutor-card' : 'paper tutor-card collapsed'} aria-label="本题 AI 追问">
       <div className="between tutor-head">
-        <button data-pose="chat" type="button" className="tutor-toggle" onClick={onToggle}>
+        <button
+          data-pose="chat"
+          type="button"
+          className="tutor-toggle"
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
           <Sparkles size={18} />
           <strong>本题 AI 追问</strong>
           {messages.length > 0 ? (

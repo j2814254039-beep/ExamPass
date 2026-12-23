@@ -305,12 +305,12 @@ export function MaterialsView({
             />
           </label>
           {androidFolder ? (
-            <button data-pose="books" type="button" className="outline" onClick={pickFolder}>
+            <button data-pose="books" type="button" className="outline tinted" onClick={pickFolder}>
               <FolderOpen size={17} />
               存入文件夹
             </button>
           ) : (
-            <label data-pose="books" className="outline picker-btn">
+            <label data-pose="books" className="outline tinted picker-btn">
               <FolderOpen size={17} />
               存入文件夹
               <input

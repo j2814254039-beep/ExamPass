@@ -77,7 +77,7 @@ export function PracticeSetupView({
         </div>
         <div className="row manage-head-actions">
           {onResume && (
-            <button data-pose="go" className="outline" onClick={onResume}>
+            <button data-pose="go" className="outline tinted" onClick={onResume}>
               <Play size={15} />
               继续当前答题
             </button>

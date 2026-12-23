@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, FolderOpen, Play, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, ChevronRight, FolderOpen, NotebookPen, Play, SlidersHorizontal } from 'lucide-react'
 import { sectionOf, sortSections, type Bank } from './quiz.ts'
 
 const chapterPoses = ['read', 'hint', 'books']
@@ -50,7 +50,8 @@ export function HomeView({
               继续当前题目
             </button>
             {activeWrong > 0 && (
-              <button className="outline hero-ghost hero-wrong" onClick={() => onOpenWrong(activeBank.id)}>
+              <button className="outline review-action hero-wrong" onClick={() => onOpenWrong(activeBank.id)}>
+                <NotebookPen size={17} />
                 错题本（{activeWrong}）
               </button>
             )}
@@ -59,14 +60,14 @@ export function HomeView({
       </section>
 
       <section className="stack">
-        <div className="between">
+        <div className="between chapter-heading">
           <h2>按章节练习</h2>
           <div className="row">
-            <button data-pose="books" className="link" onClick={onOpenMaterials}>
+            <button data-pose="books" className="outline tinted" onClick={onOpenMaterials}>
               <FolderOpen size={15} />
               考点资料
             </button>
-            <button data-pose="hint" className="link" onClick={() => onOpenManage(activeBank.id)}>
+            <button data-pose="hint" className="outline" onClick={() => onOpenManage(activeBank.id)}>
               <SlidersHorizontal size={15} />
               管理题库
             </button>

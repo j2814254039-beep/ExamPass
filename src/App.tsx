@@ -810,7 +810,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           <SlidersHorizontal size={15} />
                           管理题库
                         </button>
-                        <button data-pose="oops" className="outline" onClick={() => openBankManage(b.id, 'wrong')}>
+                        <button
+                          data-pose="oops"
+                          className={bWrong ? 'outline review-action' : 'outline'}
+                          onClick={() => openBankManage(b.id, 'wrong')}
+                        >
                           <NotebookPen size={15} />
                           错题本{bWrong > 0 ? ` (${bWrong})` : ''}
                         </button>
@@ -1174,7 +1178,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </div>
                       {!answered && (
                         <div className="row">
-                          <button className="outline" onClick={() => submit(false)}>
+                          <button className="outline review-action" onClick={() => submit(false)}>
                             需要复习
                           </button>
                           <button className="solid" onClick={() => submit(true)}>

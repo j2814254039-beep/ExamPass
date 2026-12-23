@@ -80,7 +80,7 @@ button:active:not(:disabled) {
   opacity: 0.75;
 }
 :focus-visible,
-.upload:focus-within {
+.picker-btn:focus-within {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -99,39 +99,6 @@ fieldset:disabled {
   min-height: 44px;
   padding: 0 20px;
   border-radius: 9px;
-}
-.solid {
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-.solid:hover:not(:disabled) {
-  background: #184ccf;
-  color: white;
-}
-.solid:disabled {
-  opacity: 1;
-  background: #577bcc;
-  color: white;
-}
-.solid.muted-action {
-  background: #577bcc;
-}
-.danger {
-  background: var(--red);
-  color: white;
-}
-.danger:hover:not(:disabled) {
-  background: #9a232c;
-  color: white;
-}
-.outline {
-  border: 1px solid #d6dfeb;
-  background: white;
-  color: #415370;
-}
-.outline:hover:not(:disabled) {
-  border-color: #a7bff3;
 }
 .icon,
 .link {
@@ -330,15 +297,9 @@ h1 small {
   color: #934e11;
 }
 .ask {
-  background: #f1efff;
-  color: #6043c7;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 13px;
   font-size: 14px;
-}
-.ask:hover:not(:disabled) {
-  color: #5031be;
-  background: #e6e1ff;
 }
 .ask .lucide {
   width: 17px;
@@ -391,13 +352,9 @@ h1 small {
 .options > button:disabled {
   opacity: 1;
 }
-.options > button:hover:not(:disabled) {
-  background: var(--surface-tint);
-  border-color: #9bb9fc;
-}
 .options > button[aria-pressed='true']:not(:disabled) {
   border-color: var(--accent);
-  background: #eff5ff;
+  background: var(--wash);
   color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
@@ -825,12 +782,6 @@ summary {
 .mode button {
   padding: 10px 0;
 }
-.mode [aria-pressed='true'] {
-  background: white;
-  color: var(--accent);
-  border-radius: 7px;
-  box-shadow: 0 2px 6px #182c4d14;
-}
 .library,
 .list-item {
   border-bottom: 1px solid var(--line);
@@ -1077,8 +1028,7 @@ summary {
   }
   .ask {
     padding-inline: 9px;
-    gap: 4px;
-    min-height: 35px;
+    gap: 7px;
     font-size: 13px;
   }
   .options {
@@ -1878,15 +1828,6 @@ summary {
 .manage-head-actions {
   flex-wrap: wrap;
 }
-.danger-outline {
-  color: var(--red);
-  border-color: #f0c0c4;
-}
-.danger-outline:hover:not(:disabled) {
-  color: var(--red);
-  border-color: var(--red);
-  background: var(--rose);
-}
 .manage-tabs button {
   padding: 11px 10px;
 }
@@ -2236,23 +2177,35 @@ summary {
   flex-wrap: wrap;
   margin-top: 6px;
 }
-.hero-light {
-  background: white;
-  color: #1948b8;
+.hero-light svg {
+  fill: currentColor;
 }
-.hero-light:hover:not(:disabled) {
-  background: #edf3ff;
-  color: #153fa3;
+.hero-actions button:focus-visible {
+  outline-color: var(--hero-focus);
 }
-.hero-ghost {
-  background: #ffffff18;
-  border-color: #ffffff44;
-  color: white;
+.chapter-heading {
+  flex-wrap: wrap;
 }
-.hero-ghost:hover:not(:disabled) {
-  background: #ffffff28;
-  border-color: #ffffff77;
-  color: white;
+.chapter-heading .row {
+  gap: 8px;
+}
+.chapter-heading button {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+@media (max-width: 420px) {
+  .chapter-heading h2 {
+    font-size: 18px;
+  }
+  .chapter-heading button {
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .chapter-heading .lucide {
+    width: 16px;
+  }
 }
 .stat-btn {
   text-align: left;
@@ -2390,9 +2343,20 @@ summary {
   --track: color-mix(in srgb, var(--accent) 15%, var(--paper));
   --brand: var(--accent);
   --brand-mark: var(--on-accent);
+  --on-action: var(--on-accent);
+  --hero-focus: white;
 }
 :root[data-theme='manga'] {
   --brand-mark: var(--manga-yellow);
+  --action: var(--manga-yellow);
+  --on-action: var(--ink);
+  --launch: var(--ink);
+  --on-launch: var(--manga-yellow);
+  --resume: white;
+  --on-resume: var(--ink);
+  --hero-focus: var(--ink);
+  --assist: var(--ink);
+  --on-assist: var(--manga-yellow);
   --track: #f3e5c6;
   --hero-bg: linear-gradient(120deg, #fff8da, var(--manga-yellow));
 }
@@ -2546,73 +2510,108 @@ dialog,
   box-shadow: var(--manga-shadow-lg);
 }
 
-/* Manga Tactile Buttons */
+/* Action colors are independent from links, answer marks and other text. */
+.solid {
+  --btn-bg: var(--action);
+  --btn-fg: var(--on-action);
+}
+.outline {
+  --btn-bg: var(--paper);
+  --btn-fg: var(--ink);
+  --btn-border: var(--border-color);
+  --btn-hover: var(--wash);
+}
+.hero-light {
+  --btn-bg: var(--launch);
+  --btn-fg: var(--on-launch);
+}
+.hero-ghost {
+  --btn-bg: var(--resume);
+  --btn-fg: var(--on-resume);
+  --btn-border: color-mix(in srgb, var(--resume), var(--on-resume));
+  --btn-hover: color-mix(in srgb, var(--resume) 86%, var(--on-resume));
+}
+.tinted,
+.upload-btns .outline {
+  --btn-bg: var(--wash);
+  --btn-fg: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  --btn-border: color-mix(in srgb, var(--accent) 46%, var(--paper));
+  --btn-hover: color-mix(in srgb, var(--wash) 86%, var(--accent));
+}
+.ask,
+.tutor-form .solid {
+  --btn-bg: var(--assist);
+  --btn-fg: var(--on-assist);
+  --btn-border: color-mix(in srgb, var(--assist) 64%, var(--on-assist));
+}
+.tutor-chips .outline {
+  --btn-bg: var(--accent-pop, var(--wash));
+  --btn-fg: var(--accent-pop-ink, var(--ink));
+  --btn-border: color-mix(in srgb, var(--btn-fg) 38%, var(--btn-bg));
+  --btn-hover: color-mix(in srgb, var(--btn-bg) 90%, var(--btn-fg));
+}
+.review-action,
+.danger-outline {
+  --btn-bg: var(--rose);
+  --btn-fg: color-mix(in srgb, var(--red) 75%, var(--ink));
+  --btn-border: color-mix(in srgb, var(--red) 45%, var(--rose));
+  --btn-hover: color-mix(in srgb, var(--rose) 90%, var(--red));
+}
+.danger {
+  --btn-bg: var(--red);
+  --btn-fg: var(--on-accent);
+}
 .solid,
 .outline,
 .danger,
 .ask {
-  border: 2px solid var(--ink);
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  border: 1.5px solid var(--btn-border, var(--btn-bg));
   border-radius: 10px;
   font-weight: 700;
-  box-shadow: 2.5px 2.5px 0 var(--ink);
+  box-shadow: 0 2px 4px rgb(var(--shade) / 0.14);
   transition:
     transform 0.1s,
     box-shadow 0.1s,
-    background-color 0.12s;
+    background-color 0.14s,
+    border-color 0.14s;
 }
-.solid {
-  background: var(--accent);
-  color: var(--on-accent);
+:is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
+  background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
+  color: var(--btn-fg);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgb(var(--shade) / 0.2);
 }
-.solid:hover:not(:disabled) {
-  background: var(--ink);
-  color: white;
+:is(.solid, .outline, .danger, .ask):active:not(:disabled) {
+  background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
+  opacity: 1;
+  transform: translateY(1px);
+  box-shadow: none;
+}
+:root[data-theme='manga'] :is(.solid, .outline, .danger, .ask) {
+  border: 2px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+:root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--ink);
 }
-.solid:active:not(:disabled),
-.outline:active:not(:disabled),
-.danger:active:not(:disabled),
-.ask:active:not(:disabled) {
-  opacity: 1;
+:root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):active:not(:disabled) {
   transform: translate(2px, 2px);
   box-shadow: 0.5px 0.5px 0 var(--ink);
 }
-.solid:disabled {
-  background: var(--muted);
-  border-color: var(--line);
+/* Blocked imports still explain missing prerequisites on click. */
+.solid.muted-action,
+:is(.solid, .outline, .danger, .ask):disabled {
+  --btn-bg: var(--track);
+  --btn-fg: color-mix(in srgb, var(--muted) 74%, var(--ink));
+  --btn-border: var(--border-color);
+  --btn-hover: var(--wash);
+}
+:root :is(.solid, .outline, .danger, .ask):disabled {
   box-shadow: none;
-}
-.outline {
-  background: white;
-  color: var(--ink);
-}
-.outline:hover:not(:disabled) {
-  background: #fff7d6;
-  color: var(--ink);
-  border-color: var(--ink);
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
-}
-.ask {
-  background: var(--manga-yellow);
-  color: var(--ink);
-}
-.ask:hover:not(:disabled) {
-  background: #ffcf26;
-  color: var(--ink);
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
-}
-.danger {
-  background: var(--red);
-  color: white;
-}
-.danger:hover:not(:disabled) {
-  background: #d63241;
-  color: white;
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
+  opacity: 1;
 }
 .icon {
   border: 1.5px solid transparent;
@@ -2652,24 +2651,6 @@ dialog,
   font-weight: 900;
   letter-spacing: -0.5px;
 }
-.hero-light {
-  background: var(--manga-yellow);
-  color: var(--ink);
-}
-.hero-light:hover:not(:disabled) {
-  background: #ffdf6b;
-  color: var(--ink);
-}
-.hero-ghost {
-  background: white;
-  color: var(--ink);
-  border-color: var(--ink);
-}
-.hero-ghost:hover:not(:disabled) {
-  background: var(--wash);
-  color: var(--ink);
-}
-
 /* Manga Badges, Tags, Options & Speech Bubbles */
 .badge,
 .type,
@@ -2779,12 +2760,22 @@ dialog,
   border-radius: 11px;
   padding: 4px;
 }
-.mode [aria-pressed='true'] {
-  background: var(--manga-yellow);
+.mode button {
+  border-radius: 7px;
+}
+.mode button[aria-pressed='false']:hover {
+  background: var(--wash);
   color: var(--ink);
+}
+.mode button[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 800;
+  opacity: 1;
+}
+:root[data-theme='manga'] .mode button[aria-pressed='true'] {
   border: 1.5px solid var(--ink);
   box-shadow: 1.5px 1.5px 0 var(--ink);
-  font-weight: 800;
 }
 .scope-banner {
   background: var(--manga-yellow);
@@ -2989,6 +2980,13 @@ dialog,
   --surface-tint: #f4fbff;
   --shade: 5 65 115;
   --brand: #0087bc;
+  --action: #0067bd;
+  --launch: #65efff;
+  --on-launch: #063557;
+  --resume: #084874;
+  --on-resume: white;
+  --assist: #ffcae0;
+  --on-assist: #842051;
 }
 :root[data-theme='sakura'] {
   --bg: #fff6f2;
@@ -3010,6 +3008,13 @@ dialog,
   --surface-tint: #fff5f1;
   --shade: 121 42 69;
   --brand: #c64a6c;
+  --action: #c12c5b;
+  --launch: #ffdf94;
+  --on-launch: #662339;
+  --resume: #802846;
+  --on-resume: white;
+  --assist: #ffd1a7;
+  --on-assist: #732c12;
 }
 :root[data-theme='night'] {
   color-scheme: dark;
@@ -3033,6 +3038,13 @@ dialog,
   --surface-tint: #2e2848;
   --shade: 24 16 54;
   --brand: #ffda7c;
+  --action: #bba6ff;
+  --launch: #ffda7c;
+  --on-launch: var(--on-accent);
+  --resume: #382863;
+  --on-resume: #f5efff;
+  --assist: var(--launch);
+  --on-assist: var(--on-launch);
 }
 :root:not([data-theme='manga']) {
   --panel-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 7%, transparent);
@@ -3092,48 +3104,6 @@ dialog,
   border-color: var(--accent);
   box-shadow: 4px 4px 0 color-mix(in srgb, var(--accent) 35%, transparent);
 }
-:root:not([data-theme='manga']) .solid,
-:root:not([data-theme='manga']) .outline,
-:root:not([data-theme='manga']) .danger,
-:root:not([data-theme='manga']) .ask {
-  border-width: 1.5px;
-  box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 18%, transparent);
-}
-:root:not([data-theme='manga']) .solid {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-:root:not([data-theme='manga']) .solid:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
-  border-color: var(--accent);
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 30%, transparent);
-}
-:root:not([data-theme='manga']) .outline {
-  background: var(--paper);
-  border-color: var(--border-color);
-  color: var(--ink);
-}
-:root:not([data-theme='manga']) .outline:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 22%, transparent);
-}
-:root:not([data-theme='manga']) .ask {
-  background: var(--accent-pop);
-  border-color: color-mix(in srgb, var(--accent-pop-ink) 35%, transparent);
-  color: var(--accent-pop-ink);
-}
-:root:not([data-theme='manga']) .ask:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-pop) 85%, var(--accent-pop-ink) 15%);
-  color: var(--accent-pop-ink);
-}
-:root:not([data-theme='manga']) .danger {
-  background: var(--red);
-  border-color: var(--red);
-  color: white;
-}
 :root:not([data-theme='manga']) .home-hero {
   background-image:
     radial-gradient(#ffffff20 1.2px, transparent 1.2px),
@@ -3147,25 +3117,6 @@ dialog,
   color: #ffffff;
   border: 1px solid #ffffff50;
   box-shadow: none;
-}
-:root:not([data-theme='manga']) .hero-light {
-  background: var(--paper);
-  color: var(--accent);
-  border-color: var(--paper);
-}
-:root:not([data-theme='manga']) .hero-light:hover:not(:disabled) {
-  background: var(--wash);
-  color: var(--accent);
-}
-:root:not([data-theme='manga']) .hero-ghost {
-  background: #ffffff1f;
-  color: #ffffff;
-  border-color: #ffffff5c;
-  box-shadow: none;
-}
-:root:not([data-theme='manga']) .hero-ghost:hover:not(:disabled) {
-  background: #ffffff33;
-  color: #ffffff;
 }
 :root:not([data-theme='manga']) .badge,
 :root:not([data-theme='manga']) .type,
@@ -3254,12 +3205,6 @@ dialog,
   background: var(--surface-tint);
   border: 1.5px solid var(--border-color);
 }
-:root:not([data-theme='manga']) .mode [aria-pressed='true'] {
-  background: var(--paper);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 18%, transparent);
-}
 :root:not([data-theme='manga']) .scope-banner {
   background: var(--accent-soft);
   border: 1.5px solid var(--accent);
@@ -3321,35 +3266,19 @@ dialog,
   border-color: var(--border-color);
   color: var(--accent);
 }
-/* The hero, answers and action buttons share the theme's contrast pair. */
+/* Theme-specific reading and answer states. */
 :root[data-theme='manga'] .home-hero :is(h1, p) {
   color: var(--ink);
 }
-:root[data-theme='manga'] .solid:not(:disabled),
 :root[data-theme='manga'] .numbers button[aria-current='step'] {
   background: var(--manga-yellow);
   color: var(--ink);
 }
-:root[data-theme='manga'] .solid:hover:not(:disabled) {
-  background: #ffe069;
-}
-:root[data-theme='night'] :is(.solid, .danger):not(:disabled),
 :root[data-theme='night'] .numbers button[aria-current='step'] {
   color: var(--on-accent);
 }
-:root[data-theme='night'] .hero-light:not(:disabled),
-:root[data-theme='night'] .hero-light:hover:not(:disabled) {
-  background: var(--accent-pop-ink);
-  border-color: var(--accent-pop-ink);
-}
 :root[data-theme='night'] .brand-text small {
   color: var(--accent-pop-ink);
-}
-:root[data-theme='night'] .hero-ghost {
-  background: #271e48ad;
-}
-:root[data-theme='night'] .hero-ghost:hover:not(:disabled) {
-  background: var(--wash);
 }
 :root[data-theme='night'] .origin {
   background: var(--mint);
