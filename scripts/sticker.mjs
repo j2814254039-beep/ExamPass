@@ -4,7 +4,7 @@ export function stickerUrl(theme, pose, bytes) {
   const original = 'data:image/webp;base64,' + bytes
   if (!theme.startsWith('steins-gate') || pose === 'scene') return original
   const rim =
-    theme === 'steins-gate-light' ? ['love', 'go', 'hint', 'books', 'read', 'oops'] : ['books', 'read']
+    theme === 'steins-gate-light' ? ['love', 'go', 'hint', 'books', 'read', 'oops'] : ['books']
   if (!rim.includes(pose)) return original
   const radius = pose === 'oops' ? 4 : theme.endsWith('light') ? 8 : 6
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 384 384" width="384" height="384">
