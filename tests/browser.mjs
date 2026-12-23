@@ -390,7 +390,10 @@ try {
                 }
               }
             }
-            body = JSON.stringify({ choices: [{ message: { content } }] })
+            body = JSON.stringify({
+              usage: { prompt_tokens: 120, prompt_cache_hit_tokens: 20, completion_tokens: 30 },
+              choices: [{ message: { content } }],
+            })
           }
           queueMicrotask(() => window.examReply(id, 200, body))
         },
@@ -438,8 +441,34 @@ try {
     .waitFor()
   assert.equal(await page.locator('dialog').count(), 0)
 
+  await page
+    .locator('.tutor-card .request-cost')
+    .getByText(/150 tokens/)
+    .waitFor()
+  await click('AI 消费明细')
+  const requestCount = await page.evaluate(() => window.__aiCalls)
+  const ledger = page.locator('.usage-view')
+  assert.equal(await ledger.locator('.history details').count(), requestCount)
+  assert.match(await ledger.innerText(), /题目追问/)
+  assert.match(await ledger.innerText(), /约 ¥0\./)
+  await shot('cost-example')
+  await click('返回')
+  await click('题库')
+  await page.locator('.bank-card.active .bank-cost').click()
+  assert.equal(await ledger.locator('.history details').count(), requestCount)
+  await click('返回')
+  await page.setViewportSize({ width: 320, height: 760 })
+  await click('AI 消费明细')
+  await fits()
+  await ledger.locator('.history summary').first().click()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: 'release/cost-mobile.png' })
+  await fits()
+  await click('返回')
+  await page.setViewportSize({ width: 1280, height: 860 })
+
   // Test 2: style template generation mode via background dock -> full-page review -> save
-  await click('导入资料')
+  await page.locator('.rail-import').click()
   await click('按模板风格')
   await page.getByLabel('选择文件', { exact: true }).setInputFiles({
     name: '讲义.txt',
@@ -485,6 +514,20 @@ try {
   assert.equal(await main.getByText(/连接成功，Key 有效/).count(), 0)
   await click('删除密钥')
   await page.locator('#secret[placeholder="输入你的 API Key"]').waitFor()
+  await click('AI 消费明细')
+  const calls = await page.evaluate(() => window.__aiCalls)
+  assert.equal(await ledger.locator('.history details').count(), calls + 1)
+  assert.match(await ledger.innerText(), /校验模型/)
+  await page.reload()
+  await click('AI 消费明细')
+  assert.equal(await ledger.locator('.history details').count(), calls + 1)
+  await click('返回')
+  await click('题库')
+  await page.locator('.bank-card.active button[title="删除题库"]').click()
+  await click('确认删除')
+  await click('AI 消费明细')
+  assert.equal(await ledger.locator('.history details').count(), calls + 1)
+  assert.match(await ledger.innerText(), /已删除或未保存/)
   assert.deepEqual(errors, [])
   assert.deepEqual(requests, [])
   console.log('Simulated native per-file AI, style template generation, inline tutor and settings passed')
@@ -504,6 +547,11 @@ try {
   await fresh.getByText('还没有题库').waitFor()
   await fresh.reload()
   await fresh.getByText('还没有题库').waitFor()
+  await fresh.screenshot({ path: 'release/empty-banks.png' })
+  await press('打开设置')
+  await fresh.locator('.api-guide[open]').waitFor()
+  await fresh.locator('.api-guide').screenshot({ path: 'release/new-user-help.png' })
+  await press('返回首页')
   await press('练习')
   await fresh.keyboard.press('Enter')
   await press('导入复习资料')
