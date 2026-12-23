@@ -1,3 +1,4 @@
+import type { Keyword, ReadingPrefs } from './reading.ts'
 import type { Rate, Usage } from './usage.ts'
 
 export const types = {
@@ -34,6 +35,7 @@ export type Entry = {
 }
 export type Review = { refs: string[]; reason: string }
 export type ChapterNote = {
+  keywords?: Keyword[]
   section: string
   summary: string
   topics: { title: string; content: string }[]
@@ -81,6 +83,7 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   model: 'deepseek-flash',
 }
 export type Data = {
+  reading?: ReadingPrefs
   usage?: Usage[]
   banks: Bank[]
   active: string

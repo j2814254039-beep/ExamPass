@@ -1,3 +1,4 @@
+import { keywordRule, keywordsFrom } from './reading.ts'
 import type { ChapterNote, Page, Question, Review } from './quiz.ts'
 import { fileSection, validate } from './quiz.ts'
 
@@ -281,7 +282,7 @@ export function instruction(job: Job, mode: Mode, count: number, notes: string) 
   return {
     guard: job.includeNotes
       ? guard +
-        '\n优先完整输出题目。篇幅允许时，在同一 JSON 对象末尾附加 chapterNotes 数组，每章一项，section 必须与题目的章节名一致。格式为 {"section":"章节名","summary":"一句话概括","topics":[{"title":"考点","content":"简要解释"}]}。每章最多三个考点，只依据该章题目的资料，不要添加练习题。无题或篇幅不足时省略该字段。'
+        '\n优先完整输出题目。篇幅允许时，在同一 JSON 对象末尾附加 chapterNotes 数组，每章一项，section 必须与题目的章节名一致。格式为 {"section":"章节名","summary":"一句话概括","topics":[{"title":"考点","content":"简要解释"}]}。每章最多三个考点，只依据该章题目的资料，不要添加练习题。无题或篇幅不足时省略该字段。' + keywordRule
       : guard,
     input:
       `【任务】\n${task}\n补充要求：${notes}` +
@@ -304,8 +305,10 @@ export function chapterNote(raw: unknown, section: string, refs: string[]): Chap
     .map((t) => ({ title: t.title.trim(), content: t.content.trim() }))
   if (!topics.length) return
   const text = (s: unknown) => (typeof s === 'string' ? s.trim() || undefined : undefined)
+  const keywords = keywordsFrom(value.keywords, [text(value.summary) ?? "", text(value.trap) ?? "", ...topics.flatMap(t => [t.title,t.content])])
   return {
     section,
+    ...(keywords.length ? { keywords } : {}),
     summary: text(value.summary) || `${section} 核心知识点与高频考点整理。`,
     topics,
     trap: text(value.trap),

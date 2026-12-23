@@ -1,3 +1,4 @@
+import { StudyText, readingStyle } from './Reading.tsx'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -582,7 +583,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
   const focused = ledger === null && !!bank && focus && view === '练习'
   return (
-    <div className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
+    <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : data.decorations === false ? 'app' : 'app illustrated'}>
       <aside className="rail" aria-label="主导航">
         <button className="brand" onClick={() => navigate('首页')}>
           <Logo src={icon.logo} />
@@ -1186,7 +1187,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </button>
                     </div>
                   </div>
-                  <h2 className="stem">{q.stem}</h2>
+                  <h2 className="stem"><StudyText field="stem" text={q.stem}/></h2>
                   {many && <small>可选择多个选项</small>}
                   {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
                   <div className="options">
@@ -1194,7 +1195,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       q.left!.map((item, i) => (
                         <label className="pair" key={item.id}>
                           <span>
-                            {item.id}. {item.text}
+                            {item.id}. <StudyText field={"left-"+item.id} text={item.text}/>
                           </span>
                           <select
                             value={draft[i] || ''}
@@ -1241,7 +1242,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           <span className={many ? 'letter square' : 'letter'}>
                             {q.type === 'true_false' ? 'AB'[i] : o.id}
                           </span>
-                          {o.text}
+                          <StudyText field={"option-"+o.id} text={o.text}/>
                           {right ? <Check /> : answered && selected ? <XCircle /> : selected ? <Check /> : null}
                         </button>
                       )
@@ -1284,10 +1285,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
                         </h3>
                       )}
-                      {result?.feedback && <p>{result.feedback}</p>}
+                      {result?.feedback && <p><StudyText field="feedback" text={result.feedback}/></p>}
                       <p>
                         <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : '参考答案'}　</b>
-                        {q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}
+                        <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
                       </p>
                       <p>
                         <b>
@@ -1298,12 +1299,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                               : '文字解析'}
                           　
                         </b>
-                        {q.explanation.text}
+                        <StudyText field="explanation" text={q.explanation.text}/>
                       </p>
                       {q.rubric && (
                         <small>
                           {q.rubric.origin === 'ai' ? 'AI 建议得分点' : '得分点'}　
-                          {q.rubric.criteria.map((c) => `${c.criterion}（${c.points} 分）`).join('，')}
+                          <StudyText field="rubric" text={q.rubric.criteria.map((c) => `${c.criterion}（${c.points} 分）`).join('，')}/>
                         </small>
                       )}
                       <div className="row">

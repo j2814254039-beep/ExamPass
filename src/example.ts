@@ -1,4 +1,4 @@
-import type { Bank, Data, Question, Page } from './quiz.ts'
+import type { Bank, Data, Question, Page, ChapterNote } from './quiz.ts'
 
 export function example(): Bank {
   const questions: Question[] = [],
@@ -172,9 +172,10 @@ export function example(): Bank {
     '7 已被移除，栈中还剩 2 和 4，共两个元素。',
     'fill_blank',
   )
-  const notes = [
+  const notes: ChapterNote[] = [
     {
       section: '栈的原理与操作',
+      keywords: [{"term":"后进先出","kind":"concept"},{"term":"栈顶","kind":"focus"},{"term":"上下溢","kind":"trap"}],
       summary: '掌握后进先出（LIFO）原则、栈顶操作、上下溢与合法出栈序列判断。',
       topics: [
         {
@@ -196,6 +197,7 @@ export function example(): Bank {
     },
     {
       section: '队列与典型应用',
+      keywords: [{"term":"先进先出","kind":"concept"},{"term":"广度优先搜索","kind":"focus"},{"term":"取余运算","kind":"trap"}],
       summary: '理解先进先出（FIFO）规则、循环队列取余运算、链式队列与广度优先搜索（BFS）。',
       topics: [
         {
@@ -213,6 +215,7 @@ export function example(): Bank {
     },
     {
       section: '综合对比与进阶',
+      keywords: [{"term":"双端队列","kind":"concept"},{"term":"时间复杂度","kind":"focus"},{"term":"删除顺序","kind":"trap"}],
       summary: '对比栈与队列的删除顺序、链栈时间复杂度以及双端队列（Deque）特性。',
       topics: [
         {

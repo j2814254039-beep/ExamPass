@@ -64,6 +64,7 @@ const style = [
   }),
   ...poses.map((name) => `[data-pose="${name}"]{--pose:var(--art-${name})}`),
   text('src/companions.css'),
+  text('src/reading.css'),
 ].join('\n')
 const licenses = [
   'react/LICENSE',

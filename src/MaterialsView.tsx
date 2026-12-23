@@ -1,3 +1,4 @@
+import { StudyText } from './Reading.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -545,13 +546,13 @@ export function MaterialsView({
                           </div>
                           <small>{secQuestions.length} 道关联题</small>
                         </div>
-                        <p className="muted">{note.summary}</p>
+                        <p className="muted"><StudyText field="summary" text={note.summary} keywords={note.keywords}/></p>
 
                         <div className="note-topics stack">
                           {note.topics.map((t, ti) => (
                             <div key={ti} className="note-topic">
-                              <h4>{t.title}</h4>
-                              <p>{t.content}</p>
+                              <h4><StudyText field={"title-"+ti} text={t.title} keywords={note.keywords}/></h4>
+                              <p><StudyText field={"topic-"+ti} text={t.content} keywords={note.keywords}/></p>
                             </div>
                           ))}
                         </div>
@@ -561,11 +562,11 @@ export function MaterialsView({
                             <strong>
                               <AlertTriangle size={15} /> 易错提醒
                             </strong>
-                            <p>{note.trap}</p>
+                            <p><StudyText field="trap" text={note.trap} keywords={note.keywords}/></p>
                           </div>
                         )}
 
-                        {note.code && <pre className="code-block">{note.code}</pre>}
+                        {note.code && <pre className="code-block"><StudyText field="code" text={note.code}/></pre>}
 
                         {secQuestions.length > 0 && (
                           <div className="linked-qs">
@@ -701,7 +702,7 @@ export function MaterialsView({
                           </strong>
                           <small>{p.id}</small>
                         </div>
-                        <p>{p.text}</p>
+                        <p><StudyText field="page" text={p.text}/></p>
                         {linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>

@@ -1,3 +1,4 @@
+import { ReadingSettings, StudyText } from './Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet } from 'lucide-react'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
@@ -272,6 +273,7 @@ export function Settings({
         </label>
         <small>关闭后保留主题配色，隐藏插画。主题和下方偏好会自动保存在本机。</small>
       </section>
+      <ReadingSettings theme={currentTheme} prefs={data.reading} save={reading=>update({reading})}/>
       <div className="settings-grid">
         <section className="card stack">
           <div className="between">
@@ -519,7 +521,7 @@ export function Sources({
             {p.file && p.file + ' · '}
             {p.label}
           </strong>
-          <p>{p.text}</p>
+          <p><StudyText field="source" text={p.text}/></p>
         </div>
       ))}
       <small>

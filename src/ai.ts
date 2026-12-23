@@ -1,3 +1,4 @@
+import { keywordRule } from './reading.ts'
 import {
   chapterNote,
   checkBatch,
@@ -472,7 +473,7 @@ export async function generateChapterNotes(
   const sections = Array.from(bySection.entries()).sort(([a], [b]) => compareNatural(a, b))
   const out = new Array<ChapterNote>(sections.length)
   const prompt =
-    '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份清晰、简洁、适合考前速查的结构化复习资料文档（中文为主，保留英文术语和关键代码）。只返回合法 JSON：{"summary":"一句话概括本章重点","topics":[{"title":"知识点标题","content":"清晰精炼的解释"}],"trap":"易错提醒（可选）","code":"简短关键代码或公式示例（可选，无则空字符串）"}。topics 控制在 2～5 条。'
+    '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份清晰、简洁、适合考前速查的结构化复习资料文档（中文为主，保留英文术语和关键代码）。只返回合法 JSON：{"summary":"一句话概括本章重点","topics":[{"title":"知识点标题","content":"清晰精炼的解释"}],"trap":"易错提醒（可选）","code":"简短关键代码或公式示例（可选，无则空字符串）"}。topics 控制在 2～5 条。' + keywordRule
 
   let cursor = 0
   const workers = Array.from({ length: Math.min(3, sections.length) }, async () => {
