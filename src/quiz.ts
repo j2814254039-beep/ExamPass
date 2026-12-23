@@ -91,6 +91,7 @@ export type Data = {
   theme?: ThemeId
   decorations?: boolean
   introDismissed?: boolean
+  introPage?: string
   ai?: Partial<AiConfig>
 }
 

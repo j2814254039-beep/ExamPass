@@ -31,10 +31,11 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
-import { ApiGuide } from './ApiGuide.tsx'
+import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
-import { HomeView, QuickStart } from './HomeView.tsx'
+import { HomeView } from './HomeView.tsx'
+import { QuickStart, isIntroPage, type IntroPage } from './QuickStart.tsx'
 import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
 import { MaterialsView, type MaterialFocus } from './MaterialsView.tsx'
 import { PracticeSetupView } from './PracticeSetupView.tsx'
@@ -57,7 +58,7 @@ const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['资料库', FolderOpen, 'read'],
   ['收藏', Bookmark, 'love'],
 ]
-type PageView = Tab | '导入资料' | '设置' | '核对题目' | '题库管理' | '刷题设置'
+type PageView = IntroPage | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '练习结果' | '评分设置' | null
 const empty: Entry = {}
 
@@ -65,7 +66,15 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [data, setData] = useState(initial)
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
-  const [view, setView] = useState<PageView>('首页')
+  const [view, setView] = useState<PageView>(
+    !initial.introDismissed && isIntroPage(initial.introPage) ? initial.introPage : '首页',
+  )
+  const guiding = !data.introDismissed
+  useEffect(() => {
+    if (guiding && isIntroPage(view) && view !== (data.introPage ?? '首页')) {
+      setData((d) => ({ ...d, introPage: view }))
+    }
+  }, [guiding, view, data.introPage])
   const [ledger, setLedger] = useState<string | null>(null)
   const ledgerScroll = useRef(0)
   const usage = data.usage ?? []
@@ -105,6 +114,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const card = useRef<HTMLDivElement>(null)
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
+  const showGuide = useRef<() => void>(null)
 
   useEffect(() => onUsage((item) => {
     setData((d) => ({ ...d, usage: updateUsage(d.usage ?? [], item) }))
@@ -195,9 +205,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function change(patch: Partial<Entry>) {
     edit((b) => ({ entries: { ...b.entries, [index]: { ...b.entries[index], ...patch } } }))
   }
+  function replayIntro() {
+    update({ introDismissed: false, introPage: '首页' })
+    navigate('首页')
+  }
   function navigate(target: PageView) {
     if (busy) return
-    if (view === '首页' && target !== '首页' && !data.introDismissed) update({ introDismissed: true })
     setLedger(null)
     if (target !== '资料库') setMatFocus(null)
     setModal(null)
@@ -631,19 +644,21 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         <main className="wrap" hidden={ledger !== null}>
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
-        {view === '首页' && !data.introDismissed && (
+        {guiding && isIntroPage(view) && !focused && (
           <QuickStart
-            hasBank={!!bank}
-            practice={() => {
-              if (bank) navigate('练习')
-              else {
-                update({ introDismissed: true })
-                restoreExample()
-              }
+            page={view}
+            bank={bank}
+            keys={keys}
+            go={(target) => {
+              if (target === '资料库' && view === '练习' && bank && q) openSourceInMaterials(bank, q, showExplanation)
+              else navigate(target)
             }}
-            settings={() => navigate('设置')}
-            startImport={() => navigate('导入资料')}
-            skip={() => update({ introDismissed: true })}
+            openSetup={() => {
+              if (ready) document.getElementById('guide-check')?.focus()
+              else if (serviceOrigin(keys.apiUrl) === 'https://api.deepseek.com') showGuide.current?.()
+              else document.getElementById('secret')?.focus()
+            }}
+            dismiss={() => update({ introDismissed: true, introPage: undefined })}
           />
         )}
         {!bank && (view === '首页' || view === '练习' || view === '题库') && (
@@ -661,6 +676,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               </div>
               <small>示例和带标准答案的本地提取都能离线使用。恢复示例只会重新加入题目，不会恢复旧记录。</small>
               <button className="link" onClick={() => navigate('设置')}>了解并配置 AI</button>
+              {!guiding && <button className="link" onClick={replayIntro}>新手引导</button>}
             </div>
           </section>
         )}
@@ -668,6 +684,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           <HomeView
             banks={data.banks}
             activeBank={bank}
+            onReplay={guiding ? undefined : replayIntro}
             onContinuePractice={() => navigate('练习')}
             onOpenSetup={(b) => openBankSetup(b)}
             onPracticeSection={(b, sec, firstIdx) =>
@@ -716,17 +733,19 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 </div>
               </div>
             </div>
-            <ApiGuide apiUrl={keys.apiUrl}>
+            <ApiGuide key={guiding ? 'guided' : 'normal'} apiUrl={keys.apiUrl} startOpen={guiding && !ready} showGuide={showGuide}>
               <button className="outline billing-shortcut" onClick={() => openLedger()}>
                 <Wallet />AI 消费明细 · {money(usage)}
               </button>
               <button className="link" onClick={() => document.getElementById('secret')?.focus()}>填写 API Key</button>
-              <button className="link" onClick={() => {
-                update({ introDismissed: false })
-                navigate('首页')
-              }}>重看新手引导</button>
+              <button className="link" onClick={replayIntro}>重看新手引导</button>
             </ApiGuide>
-            <Settings keys={keys} data={data} update={update} />
+            <Settings
+              keys={keys}
+              data={data}
+              update={update}
+              continueGuide={guiding ? () => navigate('导入资料') : undefined}
+            />
           </div>
         )}
 

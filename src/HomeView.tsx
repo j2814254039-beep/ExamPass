@@ -3,61 +3,10 @@ import { sectionOf, sortSections, type Bank } from './quiz.ts'
 
 const chapterPoses = ['read', 'hint', 'books']
 
-export function QuickStart({
-  hasBank,
-  practice,
-  settings,
-  startImport,
-  skip,
-}: {
-  hasBank: boolean
-  practice: () => void
-  settings: () => void
-  startImport: () => void
-  skip: () => void
-}) {
-  const steps = [
-    {
-      title: hasBank ? '先做一道题' : '恢复示例题库',
-      text: '选好答案再提交，点「课件原题」看出处。离线也能看解析。',
-      action: practice,
-    },
-    {
-      title: '连接 DeepSeek（可选）',
-      text: '想让 AI 出题或讲题？跟着设置里的图解获取并保存密钥。',
-      action: settings,
-    },
-    {
-      title: '用自己的资料练习',
-      text: '导入课件或文件夹，选好出题方式，核对后保存到题库。',
-      action: startImport,
-    },
-  ]
-  return (
-    <section className="card quick-start" aria-label="新手引导">
-      <div className="between">
-        <h2>第一次用 ExamPass？</h2>
-        <button className="link" onClick={skip}>跳过引导</button>
-      </div>
-      <ol>
-        {steps.map(({ title, text, action }, i) => (
-          <li key={title}>
-            <button onClick={action} aria-label={title} aria-describedby={'intro-step-' + i}>
-              <span aria-hidden="true">{i + 1}</span>
-              <b>{title}</b>
-              <ChevronRight size={17} />
-            </button>
-            <p id={'intro-step-' + i}>{text}</p>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
 export function HomeView({
   banks,
   activeBank,
+  onReplay,
   onContinuePractice,
   onOpenSetup,
   onPracticeSection,
@@ -68,6 +17,7 @@ export function HomeView({
 }: {
   banks: Bank[]
   activeBank: Bank
+  onReplay?: () => void
   onContinuePractice: () => void
   onOpenSetup: (bank: Bank) => void
   onPracticeSection: (bank: Bank, section: string, firstIdx: number) => void
@@ -101,6 +51,9 @@ export function HomeView({
               <BookOpen size={17} />
               继续当前题目
             </button>
+            {onReplay && (
+              <button className="outline hero-ghost" onClick={onReplay}>新手引导</button>
+            )}
             {activeWrong > 0 && (
               <button className="outline review-action hero-wrong" onClick={() => onOpenWrong(activeBank.id)}>
                 <NotebookPen size={17} />

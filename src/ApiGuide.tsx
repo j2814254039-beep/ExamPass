@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { BookOpen, ChevronDown, ChevronUp, Monitor, Smartphone } from 'lucide-react'
 import { native } from './ai.ts'
 import { DEFAULT_AI_CONFIG } from './quiz.ts'
@@ -11,13 +11,31 @@ export function serviceOrigin(apiUrl?: string) {
   }
 }
 
-export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: ReactNode }) {
+export function ApiGuide({
+  apiUrl,
+  children,
+  startOpen = false,
+  showGuide,
+}: {
+  apiUrl?: string
+  children?: ReactNode
+  startOpen?: boolean
+  showGuide?: Ref<() => void>
+}) {
   const panel = useId()
   const step = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const official = serviceOrigin(apiUrl) === 'https://api.deepseek.com'
+  const [open, setOpen] = useState(startOpen && official)
+  useImperativeHandle(showGuide, () => () => {
+    setOpen(true)
+    requestAnimationFrame(() => {
+      const target = document.getElementById(panel)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'start' })
+    })
+  }, [panel])
   const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 760px)').matches)
   const [index, setIndex] = useState(0)
-  const official = serviceOrigin(apiUrl) === 'https://api.deepseek.com'
   const steps = [
     ['进入开放平台', '用浏览器打开 www.deepseek.com，点击对话框下方的「API 开放平台」，按提示登录。'],
     [
@@ -61,7 +79,7 @@ export function ApiGuide({ apiUrl, children }: { apiUrl?: string; children?: Rea
         </button>
         {children}
       </div>
-      <section id={panel} hidden={!open} className="guide-panel" aria-label="DeepSeek 密钥图解">
+      <section id={panel} tabIndex={-1} hidden={!open} className="guide-panel" aria-label="DeepSeek 密钥图解">
         <p>
           API 让 ExamPass 直接请 DeepSeek 出题、讲题和判题。API Key 是你的专用密钥，DeepSeek
           用它确认身份并按用量计费。离线刷题、看文字解析和本地提取无需密钥。

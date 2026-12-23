@@ -163,7 +163,9 @@ export function Settings({
   keys,
   data,
   update,
+  continueGuide,
 }: {
+  continueGuide?: () => void
   keys: KeyProps
   data: Data
   update: (patch: Partial<Data>) => void
@@ -214,6 +216,24 @@ export function Settings({
       if (id === checkId.current) setTesting(false)
     }
   }
+  const checkButton = (
+    <button
+      type="button"
+      id={continueGuide ? 'guide-check' : undefined}
+      className={continueGuide ? 'solid' : 'outline'}
+      disabled={testing || !keys.ready}
+      onClick={checkConnection}
+    >
+      <RefreshCw size={15} />
+      {testing ? '校验中…' : '校验并获取模型'}
+    </button>
+  )
+  const checkResult = (
+    <>
+      {checkMsg && <p className="good" role="status">{checkMsg}。实际出题还需可用余额。</p>}
+      {checkErr && <p role="alert">{checkErr}</p>}
+    </>
+  )
   return (
     <div className="stack">
       <section className="card stack">
@@ -279,6 +299,18 @@ export function Settings({
             resetCheck()
             keys.onKey(value)
           } }} />
+          {continueGuide && (
+            <div className="stack intro-check">
+              <small>{keys.ready ? '密钥已保存。' : '先粘贴并保存密钥。'}校验只查询可用模型，不会发送课件。</small>
+              <div className="row">
+                {checkButton}
+                <button type="button" className="outline" onClick={continueGuide}>
+                  {checkMsg ? '继续导入资料' : '跳过校验'}
+                </button>
+              </div>
+              {checkResult}
+            </div>
+          )}
           <small>
             {native
               ? '点服务商名称可切换接口和模型。切换前请删除旧密钥，再填写新服务商的密钥。'
@@ -316,20 +348,11 @@ export function Settings({
                 placeholder="例如 deepseek-flash、gpt-4o-mini"
                 onChange={(e) => updateAi({ model: e.target.value })}
               />
-              <button
-                type="button"
-                className="outline"
-                disabled={testing || !keys.ready}
-                onClick={checkConnection}
-              >
-                <RefreshCw size={15} />
-                {testing ? '校验中…' : '校验并获取模型'}
-              </button>
+              {!continueGuide && checkButton}
             </div>
             <small>决定由哪个 AI 回答，速度和价格可能不同。「校验并获取模型」只查询可用模型，不会发送课件。</small>
           </label>
-          {checkMsg && <p className="good" role="status">{checkMsg}。实际出题还需可用余额。</p>}
-          {checkErr && <p role="alert">{checkErr}</p>}
+          {!continueGuide && checkResult}
           {models.length > 0 && (
             <label className="field">
               选择已获取的模型（{models.length} 个）
