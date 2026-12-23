@@ -30,6 +30,27 @@ try {
   const click = (name) => btn(name).click()
   const main = page.locator('main')
   const fits = async () => assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  // Canvas normalizes CSS color-mix() and literal colors to the same sRGB pixels.
+  const buttonFill = async (button) => {
+    const { ratio, fill } = await button.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished))
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      function luminance(color) {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = color
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data
+        if (alpha !== 255) throw Error('Expected an opaque button color: ' + color)
+        const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        return 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255)
+      }
+      const { color, backgroundColor: fill } = getComputedStyle(el)
+      const [low, high] = [luminance(color), luminance(fill)].sort((a, b) => a - b)
+      return { ratio: (high + 0.05) / (low + 0.05), fill }
+    })
+    assert.ok(ratio >= 4.5, `${button} text contrast was ${ratio.toFixed(2)}:1`)
+    return fill
+  }
   const hasArt = (selector, pseudo, name) =>
     page
       .locator(selector)
@@ -79,12 +100,21 @@ try {
     assert.ok(await hasArt('.home-hero', null, 'scene'))
     assert.ok(await hasArt('.home-hero', '::after', 'main'))
     palettes.add(await page.locator('.rail .logo-cover').evaluate((el) => getComputedStyle(el).fill))
+    assert.notEqual(await buttonFill(btn('配置并开始刷题')), await buttonFill(btn('继续当前题目')))
+    await btn('考点资料').hover()
+    await buttonFill(btn('考点资料'))
     await page.locator('.hero-light').hover()
     assert.ok(await hasArt('.home-hero', '::after', 'go'))
     await page.locator('.rail-nav button[data-pose="read"]').hover()
     assert.ok(await hasArt('.rail-nav button[data-pose="read"]', '::after', 'read'))
     await page.locator('.rail-import').hover()
     assert.ok(await hasArt('.rail-import svg', null, 'books'))
+    await click('继续当前题目')
+    assert.notEqual(await buttonFill(btn('提交答案')), await buttonFill(btn('问 AI')))
+    await click('导入资料')
+    await page.locator('.upload-btns .outline').first().hover()
+    await buttonFill(page.locator('.upload-btns .outline').first())
+    assert.notEqual(await buttonFill(btn('只提取原题')), await buttonFill(page.locator('.muted-action')))
     await click('设置')
   }
   assert.equal(palettes.size, 4)
@@ -139,7 +169,9 @@ try {
   await page.locator('.tutor-card').waitFor()
 
   // Practice -> full-page source view -> back preserves draft selection
+  const inactiveSubmit = await buttonFill(btn('提交答案'))
   await page.locator('.options button').first().click()
+  assert.notEqual(await buttonFill(btn('提交答案')), inactiveSubmit)
   await page.locator('.source').click()
   assert.equal(await page.locator('dialog').count(), 0)
   assert.match(await main.innerText(), /第 12 页/)
