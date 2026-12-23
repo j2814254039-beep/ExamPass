@@ -1,3 +1,4 @@
+import {LabMeter,WorldLines} from './LabMeter.tsx'
 import { BookOpen, ChevronRight, FolderOpen, NotebookPen, Play, SlidersHorizontal } from 'lucide-react'
 import { sectionOf, sortSections, type Bank, type ThemeId } from './quiz.ts'
 
@@ -28,6 +29,7 @@ export function HomeView({
   onOpenBanks: () => void
   onOpenMaterials: () => void
 }) {
+  const lab = theme === 'steins-gate' || theme === 'steins-gate-light'
   const activeSections = sortSections(activeBank.questions.map((q) => sectionOf(q, activeBank.pages)))
   const activeDone = Object.values(activeBank.entries).filter((e) => e.result).length
   const activeCorrect = Object.values(activeBank.entries).filter((e) => e.result?.correct).length
@@ -37,14 +39,9 @@ export function HomeView({
   return (
     <div className="page-view home-view">
       <section className="home-hero">
+        {lab && <WorldLines/>}
         <div className="hero-copy stack">
-          {(theme === 'steins-gate' || theme === 'steins-gate-light') && (
-            <div className="nixie-meter" aria-label="世界线变动率 1.048596">
-              <span>DIVERGENCE</span>
-              <b>1.048596</b>
-              <span>STEINS;GATE</span>
-            </div>
-          )}
+          {lab && <LabMeter day={theme==='steins-gate-light'}/>}
           <h1>{activeBank.name}</h1>
           <p className="hero-meta">
             共 {activeBank.questions.length} 题 · {activeSections.length} 章 · 已答 {activeDone} 题
@@ -112,6 +109,7 @@ export function HomeView({
                 <span className="ch-no">{String(idx + 1).padStart(2, '0')}</span>
                 <div className="chapter-body">
                   <strong>{sec}</strong>
+                  {lab && <span className="lab-index">LOG {String(idx+1).padStart(2,'0')}　/　{secDone === list.length ? '已完成' : secDone ? '复习中' : '未开始'}</span>}
                   <div className="chapter-progress">
                     <progress value={secDone} max={Math.max(1, list.length)} />
                     <small>

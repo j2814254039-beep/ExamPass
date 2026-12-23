@@ -95,14 +95,14 @@ export const THEMES: {
     id: 'steins-gate',
     name: '命运石之门 · 暗',
     desc: '世界线 1.048596 · 未来道具研究所暗夜辉光',
-    swatches: ['#0b0f14', '#ff7a1a', '#38d996'],
+    swatches: ['#101718', '#ff9b48', '#6be6c1'],
     hidden: true,
   },
   {
     id: 'steins-gate-light',
     name: '命运石之门 · 明',
     desc: '世界线 1.048596 · 秋叶原白昼便服与实验日志',
-    swatches: ['#f7f3ec', '#d95d0a', '#0f8a5f'],
+    swatches: ['#f4efe3', '#ab4110', '#136458'],
     hidden: true,
   },
 ]

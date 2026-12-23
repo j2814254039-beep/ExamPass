@@ -1,0 +1,352 @@
+/* Future Gadget Laboratory. Both palettes use a lit instrument and a separate paper surface. */
+:root[data-theme='steins-gate'] {
+  --bg: #0c1214;
+  --paper: #151e20;
+  --rail-bg: #101718;
+  --surface-tint: #1a2527;
+  --ink: #f8f2e4;
+  --muted: #adbfbd;
+  --accent: #ff9b48;
+  --on-accent: #221309;
+  --green: #6be6c1;
+  --mint: #143b31;
+  --red: #ff8792;
+  --rose: #41242c;
+  --line: #314044;
+  --border-color: #3b4c4e;
+  --wash: #372719;
+  --shade: 9 16 17;
+  --hero-tone: 9 16 17;
+  --lab-rule: #536765;
+  --lab-tick: #ec9141;
+  --lab-tint: #6be6c1;
+  --lab-plate: #0c1415;
+  --scene-opacity: 0.11;
+  color-scheme: dark;
+}
+:root[data-theme='steins-gate-light'] {
+  --bg: #f2ede0;
+  --paper: #fffdf5;
+  --rail-bg: #f9f6ed;
+  --surface-tint: #f6f1e7;
+  --ink: #222b2a;
+  --muted: #596461;
+  --accent: #ab4110;
+  --on-accent: #fffdf5;
+  --green: #136458;
+  --mint: #d8eee4;
+  --red: #b12e3d;
+  --rose: #ffe5e2;
+  --line: #d8d3c5;
+  --border-color: #c9c4b7;
+  --wash: #ffeedb;
+  --shade: 83 54 29;
+  --hero-tone: 255 249 234;
+  --lab-rule: #969c8c;
+  --lab-tick: #b54411;
+  --lab-tint: #136458;
+  --lab-plate: #fff9ed;
+}
+:root[data-theme^='steins-gate'] {
+  --blue: var(--accent);
+  --accent-soft: var(--wash);
+  --accent-pop: var(--mint);
+  --accent-pop-ink: var(--green);
+  --action: var(--accent);
+  --on-action: var(--on-accent);
+  --launch: var(--accent);
+  --on-launch: var(--on-accent);
+  --resume: var(--lab-plate);
+  --on-resume: var(--ink);
+  --hero-focus: var(--green);
+  --assist: var(--green);
+  --on-assist: var(--paper);
+  --panel-shadow: 0 3px 0 rgb(var(--shade)/0.12);
+  --panel-shadow-lg: 0 6px 18px rgb(var(--shade)/0.14);
+  --lab-font: 'Consolas', 'Liberation Mono', monospace;
+}
+:root[data-theme^='steins-gate'] body {
+  background:
+    linear-gradient(to right, rgb(113 135 119/0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(113 135 119/0.085) 1px, transparent 1px), var(--bg);
+  background-size: 28px 28px;
+}
+:root[data-theme^='steins-gate'] .illustrated::before {
+  opacity: 0.1;
+}
+:root[data-theme^='steins-gate'] .brand-text small {
+  color: var(--green);
+  font: 600 11px/1.6 var(--lab-font);
+}
+:root[data-theme^='steins-gate'] .rail {
+  border-right: 1px solid var(--lab-rule);
+}
+:root[data-theme^='steins-gate'] .rail-nav button {
+  border-radius: 4px;
+  font-weight: 600;
+}
+:root[data-theme^='steins-gate'] .rail-nav button[aria-current='page'] {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--wash);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--paper));
+}
+:root[data-theme^='steins-gate'] .meter {
+  border-radius: 5px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--lab-plate);
+}
+:root[data-theme^='steins-gate'] .meter b {
+  font: 700 22px var(--lab-font);
+  color: var(--green);
+}
+:root[data-theme^='steins-gate'] :is(.card, .sheet.desktop, .paper, .source, .task-dock) {
+  border-radius: 7px;
+  box-shadow: var(--panel-shadow);
+}
+:root[data-theme^='steins-gate'] :is(.solid, .outline, .options > button, .theme-card, .preset-card) {
+  border-radius: 5px;
+}
+:root[data-theme^='steins-gate'] .solid {
+  font-weight: 700;
+}
+:root[data-theme^='steins-gate'] :is(.paper, .sheet.desktop, .bank-card.active) {
+  border-top: 3px solid var(--accent);
+}
+:root[data-theme^='steins-gate'] .home-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--lab-rule);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--lab-plate);
+  padding: 30px 34px;
+  box-shadow:
+    inset 0 0 0 4px rgb(var(--hero-tone) / 0.45),
+    var(--panel-shadow-lg);
+}
+:root[data-theme^='steins-gate'] .illustrated .home-hero {
+  background:
+    linear-gradient(
+      96deg,
+      rgb(var(--hero-tone) / 0.995) 6%,
+      rgb(var(--hero-tone) / 0.93) 38%,
+      rgb(var(--hero-tone) / 0.24) 82%
+    ),
+    var(--art-scene) center 51% / cover;
+}
+:root[data-theme^='steins-gate'] .home-hero .hero-copy {
+  z-index: 1;
+  gap: 15px;
+  position: relative;
+  min-width: 0;
+  color: var(--ink);
+}
+:root[data-theme^='steins-gate'] .home-hero .hero-meta {
+  color: var(--ink);
+  opacity: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+:root[data-theme^='steins-gate'] .home-hero h1 {
+  color: var(--ink);
+  font-weight: 760;
+  line-height: 1.3;
+  letter-spacing: 0.025em;
+}
+:root[data-theme^='steins-gate'] .illustrated .home-hero::after {
+  right: 4%;
+  width: 27%;
+  max-height: 275px;
+  height: 98%;
+  bottom: -5px;
+  filter: drop-shadow(0 4px 10px rgb(23 19 13/0.23));
+}
+.world-lines {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 53%;
+  color: var(--lab-tint);
+  opacity: 0.46;
+  pointer-events: none;
+}
+.lab-meter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  max-width: 100%;
+  font-family: var(--lab-font);
+  font-size: clamp(18px, 2.4vw, 30px);
+}
+.lab-tubes {
+  display: flex;
+  align-items: center;
+  gap: 0.105em;
+  padding: 0.28em 0.52em;
+  background: linear-gradient(#333c39, #151613 19%, #171511 78%, #33352d);
+  box-shadow:
+    inset 0 0 0 1px #494a42,
+    0 3px 0 #080e11,
+    0 6px 7px #100d0740;
+  border-radius: 5px;
+}
+.lab-tubes span {
+  display: grid;
+  place-items: center;
+  width: 0.85em;
+  height: 1.45em;
+  color: #ffcf80;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #8a5730;
+  border-radius: 43% 43% 25% 25%;
+  text-shadow:
+    0 0 2px #ff7711,
+    0 0 5px #ff6200,
+    0 0 9px #f84000;
+  background:
+    linear-gradient(115deg, #fff5 9%, transparent 23%), radial-gradient(ellipse, #652700, #28170e 68%);
+  box-shadow:
+    inset 0 -3px 3px #0009,
+    0 0 5px #e3550022;
+}
+.lab-tubes .separator {
+  width: 0.39em;
+  align-items: end;
+  line-height: 1.02;
+}
+.lab-badge {
+  display: grid;
+  gap: 6px;
+  letter-spacing: 0.09em;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lab-badge b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--green);
+}
+.lab-badge b .lucide {
+  width: 17px;
+  height: 17px;
+}
+:root[data-theme^='steins-gate'] .chapter-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+:root[data-theme^='steins-gate'] .chapter-heading h2::before {
+  content: '';
+  width: 18px;
+  height: 22px;
+  transform: skew(-18deg);
+  background: repeating-linear-gradient(90deg, var(--lab-tick) 0 4px, transparent 4px 7px);
+}
+:root[data-theme^='steins-gate'] .chapter-card {
+  align-items: center;
+  min-height: 116px;
+}
+:root[data-theme^='steins-gate'] .chapter-card .ch-no {
+  font: 600 21px var(--lab-font);
+  border-radius: 4px;
+  min-width: 34px;
+  color: var(--green);
+  background: var(--mint);
+  border-color: var(--line);
+}
+.lab-index {
+  font: 12px/1.4 var(--lab-font);
+  color: var(--muted);
+  letter-spacing: 0.035em;
+}
+:root[data-theme^='steins-gate'] .chapter-body {
+  gap: 5px;
+}
+:root[data-theme^='steins-gate'] .chapter-progress progress {
+  height: 6px;
+  margin-block: 8px;
+}
+:root[data-theme^='steins-gate'] .chapter-progress progress::-webkit-progress-value {
+  background: var(--green);
+}
+:root[data-theme^='steins-gate'] .chapter-card::after {
+  width: 94px;
+  height: 96%;
+}
+:root[data-theme^='steins-gate'] .illustrated .chapter-card {
+  padding-right: 112px;
+}
+@media (max-width: 680px), (min-width: 861px) and (max-width: 1040px) {
+  :root[data-theme^='steins-gate'] .home-hero {
+    padding: 19px 15px;
+  }
+  :root[data-theme^='steins-gate'] .illustrated .home-hero {
+    background:
+      linear-gradient(
+        115deg,
+        rgb(var(--hero-tone) / 0.99) 25%,
+        rgb(var(--hero-tone) / 0.9) 53%,
+        rgb(var(--hero-tone) / 0.24)
+      ),
+      var(--art-scene) center / cover;
+  }
+  :root[data-theme^='steins-gate'] .home-hero .hero-copy {
+    width: 100%;
+    gap: 13px;
+  }
+  .lab-meter {
+    font-size: 20px;
+    gap: 12px;
+  }
+  .lab-badge {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .lab-badge b {
+    font-size: 11px;
+  }
+  .world-lines {
+    width: 80%;
+    top: 27%;
+    height: 76%;
+  }
+  :root[data-theme^='steins-gate'] .home-hero .hero-meta {
+    font-size: 14px;
+  }
+  :root[data-theme^='steins-gate'] .illustrated .home-hero::after {
+    width: 43%;
+    height: 49%;
+    right: 1%;
+    bottom: -2px;
+  }
+  :root[data-theme^='steins-gate'] .illustrated .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: max-content;
+    max-width: 62%;
+  }
+  :root[data-theme^='steins-gate'] .illustrated .chapter-card {
+    padding-right: 80px;
+  }
+  :root[data-theme^='steins-gate'] .chapter-card::after {
+    width: 70px;
+    right: 6px;
+  }
+}
+@media (max-width: 364px) {
+  .lab-meter {
+    font-size: 17px;
+  }
+  .lab-badge b .lucide {
+    display: none;
+  }
+  :root[data-theme^='steins-gate'] .chapter-card .ch-no {
+    display: none;
+  }
+}
