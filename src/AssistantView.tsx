@@ -112,6 +112,7 @@ export function AssistantView({
               {
                 model: st.embeddingModel || 'text-embedding-3-small',
                 apiUrl: st.embeddingApiUrl,
+                dimensions: st.embeddingDimensions,
                 slot: st.embeddingProfileId || 'embedding',
               },
               override,

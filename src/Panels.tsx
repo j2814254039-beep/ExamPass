@@ -272,6 +272,7 @@ export function Settings({
         ? await createEmbedding(text, {
             model: st.embeddingModel || 'text-embedding-3-small',
             apiUrl: st.embeddingApiUrl,
+            dimensions: st.embeddingDimensions,
             slot: st.embeddingProfileId || 'embedding',
           })
         : undefined
@@ -801,6 +802,24 @@ export function Settings({
                     value={st.embeddingModel || 'text-embedding-3-small'}
                     placeholder="例如 BAAI/bge-m3、text-embedding-3-small"
                     onChange={(e) => updateAssistant({ embeddingModel: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  向量维度（Dimensions，可选）
+                  <input
+                    type="number"
+                    min={64}
+                    max={8192}
+                    step={64}
+                    value={st.embeddingDimensions ?? ''}
+                    placeholder="留空使用模型默认，如 512 / 1024 / 1536"
+                    onChange={(e) => {
+                      const raw = e.target.value.trim()
+                      const n = raw ? Math.round(Number(raw)) : undefined
+                      updateAssistant({
+                        embeddingDimensions: n && Number.isFinite(n) && n > 0 ? n : undefined,
+                      })
+                    }}
                   />
                 </label>
                 <label className="field">

@@ -46,6 +46,7 @@ export type AssistantState = {
   vectorEnabled?: boolean
   embeddingApiUrl?: string
   embeddingModel?: string
+  embeddingDimensions?: number
   embeddingProfileId?: string
   memories?: MemoryItem[]
   userProfile?: UserProfile

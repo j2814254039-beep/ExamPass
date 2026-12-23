@@ -374,7 +374,7 @@ export async function processJob(
 
 export async function createEmbedding(
   input: string,
-  opts?: { model?: string; apiUrl?: string; slot?: string },
+  opts?: { model?: string; apiUrl?: string; dimensions?: number; slot?: string },
   override?: RequestOverride,
 ): Promise<number[] | undefined> {
   const model = (opts?.model || '').trim() || 'text-embedding-3-small'
@@ -386,7 +386,11 @@ export async function createEmbedding(
   let ok = false
   let usage: unknown
   try {
-    const body = await sendCompletion(endpoint, JSON.stringify({ model, input: input.slice(0, 2000) }), useSlot)
+    const reqBody: Record<string, unknown> = { model, input: input.slice(0, 2000) }
+    if (typeof opts?.dimensions === 'number' && Number.isInteger(opts.dimensions) && opts.dimensions > 0) {
+      reqBody.dimensions = opts.dimensions
+    }
+    const body = await sendCompletion(endpoint, JSON.stringify(reqBody), useSlot)
     const parsed = JSON.parse(body) as { data?: { embedding?: number[] }[]; usage?: unknown }
     usage = parsed.usage
     const vec = parsed.data?.[0]?.embedding
@@ -417,6 +421,7 @@ export async function chatWithAssistant(
         {
           model: st.embeddingModel || 'text-embedding-3-small',
           apiUrl: st.embeddingApiUrl,
+          dimensions: st.embeddingDimensions,
           slot: st.embeddingProfileId || 'embedding',
         },
         override,
