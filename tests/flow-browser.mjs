@@ -101,6 +101,16 @@ try {
       await p.evaluate(() => window.examBack())
       await p.locator('.feedback').waitFor()
       await checkTab('练习')
+      const checkNavigation = async () => {
+        const controls = p.locator('.foot .prev-question, .foot-right .solid')
+        const sizes = await controls.evaluateAll(buttons => buttons.map(b => [b.offsetWidth, b.offsetHeight]))
+        assert.equal(sizes.length, 2)
+        assert.deepEqual(sizes[0], sizes[1])
+        assert.ok(sizes[0][1] >= 44)
+        assert.ok(await p.locator('.prev-question span').isVisible())
+        assert.ok(await controls.evaluateAll(buttons => buttons.every(b => b.scrollWidth <= b.clientWidth)))
+      }
+      await checkNavigation()
       await shot('question')
       await click('.foot-right .solid')
       await p.getByText('恭喜，完成本轮练习！').waitFor()
@@ -119,6 +129,12 @@ try {
       assert.equal(await p.locator('.feedback').count(), 0)
       await click('.submit')
       await p.locator('.feedback').waitFor()
+      await checkNavigation()
+      if (width === 390) {
+        await p.setViewportSize({ width: 320, height: 660 })
+        await checkNavigation()
+        await p.setViewportSize({ width, height: 844 })
+      }
       // Recreate the phone feedback in a disposable browser profile, including the long chapter title.
       if (width === 390) {
         await p.evaluate(async () => {

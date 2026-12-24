@@ -1,5 +1,5 @@
 type Host = {
-  ExamPass?: { send: (message: string) => void }
+  ExamPass?: { send: (message: string) => void; tap?: () => void }
   chrome?: {
     webview?: {
       postMessage: (message: string) => void
@@ -9,6 +9,16 @@ type Host = {
   examReply?: (id: number, status: number, body: string) => void
 }
 const host = globalThis as Host
+// Listen for completed taps so scrolling past buttons does not trigger haptics.
+if (host.ExamPass?.tap && typeof document !== 'undefined') {
+  document.addEventListener('click', (event) => {
+    if (!event.isTrusted || !event.detail || !(event.target instanceof Element)) return
+    const button = event.target.closest('button:enabled:not([aria-disabled="true"])')
+    if (button && (button.closest('.mark-selection') || !document.getSelection()?.toString())) {
+      host.ExamPass?.tap?.()
+    }
+  }, true)
+}
 const webview = host.chrome?.webview
 export const native = Boolean(host.ExamPass || webview)
 const waiting = new Map<number, (result: { status: number; body: string }) => void>()

@@ -108,11 +108,11 @@ function initialPopoverPos(rect: Rect, width: number, approxHeight: number) {
   return { left, top, width: w }
 }
 
-function pillPos(rect: Rect): CSSProperties {
+function pillPos(rect: Rect, withLookup: boolean): CSSProperties {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
   const pad = 12
-  const estWidth = 170
+  const estWidth = withLookup ? 226 : 170
   const center = (rect.left + rect.right) / 2
   const left = Math.max(pad, Math.min(vw - estWidth - pad, center - estWidth / 2))
   const above = rect.top > 72
@@ -123,10 +123,12 @@ function pillPos(rect: Rect): CSSProperties {
 export function StudyScope({
   items = [],
   onSave,
+  onLookup,
   children,
 }: {
   items?: Annotation[]
   onSave: (items: Annotation[]) => void
+  onLookup?: (text: string) => void
   children: ReactNode
 }) {
   const owner = useId()
@@ -384,16 +386,19 @@ export function StudyScope({
           </div>
         )}
         {picked && !draft && (
-          <button
-            type="button"
-            className="solid mark-selection"
-            style={pillPos(picked.rect)}
+          <div
+            className="mark-selection"
+            style={pillPos(picked.rect, !!onLookup)}
             onPointerDown={(e) => e.preventDefault()}
-            onClick={() => begin(picked.anchor, undefined, picked.rect)}
           >
-            <Highlighter size={16} />
-            标注选中文字
-          </button>
+            <button type="button" className="solid" onClick={() => begin(picked.anchor, undefined, picked.rect)}>
+              <Highlighter size={16} />
+              标注选中文字
+            </button>
+            {onLookup && (
+              <button type="button" className="outline" onClick={() => onLookup(picked.anchor.quote)}>查词</button>
+            )}
+          </div>
         )}
         {draft?.rect ? (
           <>

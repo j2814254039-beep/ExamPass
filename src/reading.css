@@ -117,12 +117,17 @@
 .study-tools .mark-selection {
   position: fixed;
   z-index: 60;
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: 13px;
-  border-radius: 999px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--paper);
   box-shadow: 0 6px 20px #10204038;
-  white-space: nowrap;
+}
+.mark-selection button {
+  min-height: 40px;
+  padding-inline: 12px;
+  font-size: 14px;
 }
 .popover-backdrop {
   position: fixed;

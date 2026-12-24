@@ -67,6 +67,7 @@ label[for='secret'] {
   gap: 10px;
 }
 button {
+  touch-action: manipulation;
   cursor: pointer;
   border: none;
   background: none;
@@ -80,10 +81,12 @@ button {
     color 0.14s,
     border-color 0.14s;
 }
-button:hover:not(:disabled) {
-  color: var(--accent);
+@media (hover: hover) {
+  button:hover:not(:disabled):where(:not([aria-disabled="true"])) {
+    color: var(--accent);
+  }
 }
-button:active:not(:disabled) {
+button:active:not(:disabled):not([aria-disabled="true"]) {
   opacity: 0.75;
 }
 :focus-visible,
@@ -2574,11 +2577,13 @@ dialog,
     background-color 0.14s,
     border-color 0.14s;
 }
-:is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
-  background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
-  color: var(--btn-fg);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgb(var(--shade) / 0.2);
+@media (hover: hover) {
+  :is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
+    background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
+    color: var(--btn-fg);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgb(var(--shade) / 0.2);
+  }
 }
 :is(.solid, .outline, .danger, .ask):active:not(:disabled) {
   background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
@@ -2590,9 +2595,11 @@ dialog,
   border: 2px solid var(--ink);
   box-shadow: 2.5px 2.5px 0 var(--ink);
 }
-:root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0 var(--ink);
+@media (hover: hover) {
+  :root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
 }
 :root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):active:not(:disabled) {
   transform: translate(2px, 2px);
@@ -2707,10 +2714,12 @@ dialog,
   background: white;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.options > button:hover:not(:disabled) {
-  background: #fffbe6;
-  transform: translate(-1px, -1px);
-  box-shadow: 3.5px 3.5px 0 var(--ink);
+@media (hover: hover) {
+  .options > button:hover:not(:disabled):where(:not([aria-disabled="true"])) {
+    background: #fffbe6;
+    transform: translate(-1px, -1px);
+    box-shadow: 3.5px 3.5px 0 var(--ink);
+  }
 }
 .options > button[aria-pressed='true'] {
   background: var(--wash);
@@ -3148,9 +3157,11 @@ dialog,
   box-shadow: 2px 2px 0 color-mix(in srgb, var(--border-color) 65%, transparent);
   color: var(--ink);
 }
-:root:not([data-theme='manga']) .options > button:hover:not(:disabled) {
-  background: var(--surface-tint);
-  border-color: var(--accent);
+@media (hover: hover) {
+  :root:not([data-theme='manga']) .options > button:hover:not(:disabled):where(:not([aria-disabled="true"])) {
+    background: var(--surface-tint);
+    border-color: var(--accent);
+  }
 }
 :root:not([data-theme='manga']) .options > button[aria-pressed='true'] {
   background: var(--accent-soft);
@@ -3805,7 +3816,11 @@ dialog,
 /* A short, non-blocking response between views; no movement when reduced motion is requested. */
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .14s, color .14s, border-color .14s, transform .12s ease, opacity .12s ease; }
-  button:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(.975); opacity:.82; }
+  :root button:active:enabled:not([aria-disabled="true"]) {
+    transform: translateY(1px) scale(.98);
+    opacity: .83;
+    transition-duration: 35ms;
+  }
   .page-view { animation: exam-page-in .16s ease-out both; }
   .workspace .paper .stem { animation: exam-page-in .13s ease-out both; }
   @keyframes exam-page-in { from { opacity:.72; translate:0 3px; } to { opacity:1; translate:0 0; } }

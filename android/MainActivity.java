@@ -254,6 +254,14 @@ public final class MainActivity extends Activity {
         private final ArrayList<Uri> folderFiles=new ArrayList<>();
         private InputStream stream;
         private int current=-1, consumed;
+        @JavascriptInterface public void tap() {
+            runOnUiThread(() -> {
+                if (view != null && view.hasWindowFocus()) {
+                    view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                }
+            });
+        }
+
         @JavascriptInterface public void chooseFolder(){
             runOnUiThread(()->{
                 try {

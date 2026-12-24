@@ -7,6 +7,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BookOpen,
+  Languages,
   Home,
   Layers,
   FolderOpen,
@@ -300,10 +301,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setMatFocus({bankId:b.id,file:'',pageIds,section,chapter:true})
     setModal(null);setView('资料库');window.scrollTo(0,0)
   }
-  function returnFromSource(){
-    const prev=fromSource.current
-    navigate(prev.view)
-    requestAnimationFrame(()=>window.scrollTo(0,prev.y))
+  const restoreSourceY = useRef<number | null>(null)
+  function returnFromSource() {
+    if (busy) return
+    restoreSourceY.current = fromSource.current.y
+    navigate(fromSource.current.view)
   }
   function openModal(target: Modal) {
     if (!busy) setModal(target)
@@ -420,12 +422,28 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     }
   }, [view, modal, busy, ledger, matFocus,bank,guiding,step])
 
+  function alignQuestion() {
+    const paper = card.current
+    if (!paper) return
+    paper.scrollIntoView({ block: 'start', behavior: 'instant' })
+    paper.querySelector<HTMLElement>('.stem')?.focus({ preventScroll: true })
+  }
+  // Only enter at the card for a new question. A citation round-trip restores its own scroll offset.
+  useLayoutEffect(() => {
+    if (restoreSourceY.current !== null) {
+      window.scrollTo(0, restoreSourceY.current)
+      restoreSourceY.current = null
+    } else if (view === '练习' && !guiding && activeScope && window.matchMedia('(max-width: 900px)').matches) {
+      alignQuestion()
+    }
+  }, [view, activeScope?.id, guiding])
+
   function go(i:number) {
     if(busy||!allowed.includes(i))return
     edit(b=>({index:i,run:b.run&&{...b.run,cursor:i}}))
     setModal(null)
     setError('')
-    requestAnimationFrame(()=>card.current?.scrollIntoView({block:'start'}))
+    requestAnimationFrame(alignQuestion)
   }
   function begin(b:Bank,ids:number[],label:string,section='all',config?:SessionConfig,batchUsed?:string[]){
     if(!ids.length)return
@@ -476,11 +494,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   },[view,index,activeScope?.id,answered,ledger,busy])
   function jumpToTutor() {
     setTutorOpen(true)
-    setTimeout(() => {
-      const input=ready ? tutorInput.current : tutorWrap.current?.querySelector<HTMLInputElement>('#secret')
-      input?.scrollIntoView({block:'center',behavior:'smooth'})
-      input?.focus({preventScroll:true})
-    }, 80)
+    requestAnimationFrame(() => {
+      const input = ready ? tutorInput.current : tutorWrap.current?.querySelector<HTMLInputElement>('#secret')
+      input?.focus({ preventScroll: true })
+      input?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    })
+  }
+  function lookupSelection(text: string) {
+    if (busy) return
+    setWord(text.trim().slice(0, 80))
+    document.getSelection()?.removeAllRanges()
+    openModal('单词查询')
   }
   function choose(value: string) {
     if (!q)return
@@ -525,6 +549,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setError('')
     finish({ values: ['不会'], correct: false, feedback: '已标记不会并加入本库错题本' })
   }
+  function readFeedback() {
+    const feedback = card.current?.querySelector<HTMLElement>('.feedback')
+    feedback?.focus({ preventScroll: true })
+    feedback?.scrollIntoView({ block: 'start' })
+  }
   function advance() {
     if (done === allowed.length) complete()
     else if (next !== undefined && next !== index) go(next)
@@ -546,17 +575,27 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        e.repeat ||
-        (e.target as HTMLElement).matches('input, textarea, select')
+        e.repeat || e.isComposing || e.defaultPrevented ||
+        (e.target as HTMLElement).closest('input, textarea, select, [contenteditable], .note-editor, .tutor-card') ||
+        document.getSelection()?.isCollapsed === false
       )
         return
       if (e.key === 'Escape') setFocus(false)
-      if (e.key === 'ArrowLeft' && pos > 0) go(allowed[pos - 1])
-      if (e.key === 'ArrowRight' && pos < allowed.length - 1) go(allowed[pos + 1])
-      if (e.key === 'Enter' && !(e.target as HTMLElement).matches('button')) answered ? advance() : submit()
-      if (/^[a-z]$/i.test(e.key)) {
-        const option = options.find((o) => o.id.toUpperCase() === e.key.toUpperCase())
-        if (option) choose(option.id)
+      const target = e.target as HTMLElement
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        const destination = allowed[pos + (e.key === 'ArrowLeft' ? -1 : 1)]
+        if (destination !== undefined) go(destination)
+      } else if (e.key === 'Enter' && !selfCheck && (!target.closest('button') || (answered && target.closest('.options')))) {
+        e.preventDefault()
+        answered ? advance() : submit()
+      } else if (!answered && /^[a-z]$/i.test(e.key)) {
+        const option = options.find((o, i) => (q.type === 'true_false' ? 'AB'[i] : o.id.toUpperCase()) === e.key.toUpperCase())
+        if (option) {
+          e.preventDefault()
+          card.current?.querySelector<HTMLElement>('.stem')?.focus({ preventScroll: true })
+          choose(option.id)
+        }
       }
     }
     window.addEventListener('keydown', key)
@@ -1111,10 +1150,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   {focus ? <Minimize /> : <Expand />}
                   {focus ? '退出专注' : '专注模式'}
                 </button>
-                <button className="link mobile" onClick={() => openModal('答题卡')}>
-                  <LayoutGrid />
-                  答题卡
-                </button>
               </div>
             </div>
             {activeScope && (
@@ -1136,17 +1171,34 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <span className="number">
                         <b>{String(pos + 1).padStart(2, '0')}</b> / {allowed.length}
                       </span>
-                      <span className="section-tag">{sectionOf(q, bank.pages)}</span>
+                      <span className="section-tag" title={sectionOf(q, bank.pages)}>{sectionOf(q, bank.pages)}</span>
                       <span className="type">{types[q.type]}</span>
                       <button
                         className={isOriginal ? 'origin' : 'origin derived'}
                         aria-label="查看题目出处"
                         onClick={() => openSourceInMaterials(bank, q, showExplanation)}
                       >
-                        {isOriginal ? '课件原题' : '非原题 · 依据资料新编'}
+                        {isOriginal ? '课件原题' : <span>非原题<span className="desktop-detail"> · 依据资料新编</span></span>}
+                      </button>
+                      <button className="sheet-toggle mobile" disabled={busy} onClick={() => openModal('答题卡')}>
+                        <LayoutGrid />答题卡
                       </button>
                     </div>
+                  </div>
+                  <div className="question-tools row">
+                    {(q.type === 'single_choice' || q.type === 'true_false') && (
+                      <label className="row instant-switch">
+                        <input type="checkbox" checked={data.instant !== false} aria-label="点选后立即判题"
+                          onChange={e => update({ instant: e.target.checked })} />
+                        即时判题
+                      </label>
+                    )}
                     <div className="row tools">
+                      <button className="link lookup" aria-label="查单词" title="查单词"
+                        onPointerDown={e => e.preventDefault()}
+                        onClick={() => lookupSelection(document.getSelection()?.toString() ?? '')}>
+                        <Languages />查词
+                      </button>
                       <button
                         data-pose="love"
                         className="icon"
@@ -1162,13 +1214,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </button>
                     </div>
                   </div>
-                  {(q.type==='single_choice'||q.type==='true_false') && <label className="row check-row instant-switch">
-                    <input type="checkbox" checked={data.instant!==false} onChange={e=>update({instant:e.target.checked})} />
-                    点选后立即判题
-                  </label>}
-                  <button className="link" onClick={()=>{setWord(document.getSelection()?.toString().trim().slice(0,80)||'');openModal('单词查询')}}>查单词</button>
-                  <StudyScope key={bank.id+":"+index} items={entry.annotations} onSave={annotations=>change({annotations})}>
-                  <h2 className="stem"><StudyText field="stem" text={q.stem}/></h2>
+                  <StudyScope key={bank.id+":"+index} items={entry.annotations} onSave={annotations=>change({annotations})} onLookup={lookupSelection}>
+                  <h2 className="stem" tabIndex={-1}><StudyText field="stem" text={q.stem}/></h2>
                   {many && <small>可选择多个选项</small>}
                   {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
                   <div className="options">
@@ -1224,7 +1271,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                             {q.type === 'true_false' ? 'AB'[i] : o.id}
                           </span>
                           <StudyText field={"option-"+o.id} text={o.text}/>
-                          {right ? <Check /> : answered && !missing && selected ? <XCircle /> : selected ? <Check /> : null}
+                          <span className="choice-state">
+                            {right ? <Check /> : answered && !missing && selected ? <XCircle /> : selected ? <Check /> : null}
+                          </span>
                         </button>
                       )
                     })}
@@ -1235,7 +1284,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           aria-label={`第 ${i + 1} 空`}
                           placeholder={`请输入第 ${i + 1} 空的答案`}
                           value={draft[i] || ''}
-                          disabled={answered}
+                          disabled={answered || busy}
                           onChange={(e) => {
                             const values = [...draft]
                             values[i] = e.target.value
@@ -1254,11 +1303,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       />
                     )}
                   </div>
-                  <div className="foot between">
-                    <button className="outline" disabled={pos === 0 || busy} onClick={() => go(allowed[pos - 1])}>
+                  <div className="foot between" data-answered={answered} data-missing={missing}>
+                    <button className="outline prev-question" aria-label="上一题" disabled={pos === 0 || busy} onClick={() => go(allowed[pos - 1])}>
                       <ChevronLeft />
-                      上一题
+                      <span>上一题</span>
                     </button>
+                    {result && (
+                      <button className="link jump-feedback" aria-label="查看解析"
+                        onClick={readFeedback}>
+                        查看解析 <ChevronDown />
+                      </button>
+                    )}
                     <div className="row foot-right">
                       {!answered && (
                         <button className="link" disabled={busy} onClick={markUnknown}>
@@ -1266,15 +1321,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </button>
                       )}
                       {!answered && short && !missing && !selfCheck && (
-                        <button className="link" disabled={!canSubmit || busy} onClick={() => setSelfCheck(true)}>
+                        <button className="link" disabled={!canSubmit || busy} onClick={() => {
+                          setSelfCheck(true)
+                          requestAnimationFrame(readFeedback)
+                        }}>
                           自行核对
                         </button>
                       )}
                       {!answered && missing && (
                         <button className="outline" disabled={!canSubmit || busy} onClick={deferGrade}>暂存待判定</button>
                       )}
-                      {!answered && !short && pos < allowed.length - 1 && (
-                        <button className="link" onClick={advance}>
+                      {!answered && !short && next !== undefined && next !== index && (
+                        <button className="link" disabled={busy} onClick={advance}>
                           跳过
                         </button>
                       )}
@@ -1288,11 +1346,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           {short || missing ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
                         </button>
                       ) : !answered ? (
-                        <button className="outline" onClick={() => setSelfCheck(false)}>
+                        <button className="outline" onClick={() => { setSelfCheck(false); requestAnimationFrame(alignQuestion) }}>
                           修改作答
                         </button>
                       ) : (
-                        <button data-pose="go" className="solid" onClick={advance}>
+                        <button className={done < allowed.length && pos === allowed.length - 1 ? 'solid return-skipped' : 'solid'} onClick={advance}>
                           {done === allowed.length
                             ? '查看结果'
                             : pos < allowed.length - 1
@@ -1305,7 +1363,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   </div>
                   {error && <p role="alert">{error}</p>}
                   {showExplanation && (
-                    <div className="feedback" aria-live="polite">
+                    <div className="feedback" aria-live="polite" tabIndex={-1}>
                       {result && (
                         <h3
                           className={result.correct===null ? 'muted' : result.correct ? 'good' : 'bad'}
@@ -1317,7 +1375,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       )}
                       {result?.feedback && <p><StudyText field="feedback" text={result.feedback}/></p>}
                       <p>
-                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}　</b>
+                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}</b>
                         {missing && '暂无参考答案，可在题库管理中补充。'}
                         <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
                       </p>
@@ -1328,7 +1386,6 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                             : q.explanation.origin === 'ai'
                               ? 'AI 解析'
                               : '文字解析'}
-                          　
                         </b>
                         <StudyText field="explanation" text={q.explanation.text}/>
                       </p>
@@ -1356,6 +1413,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                               elapsed.current.delete(index)
                               change({ draft: [], result: undefined })
                               setSelfCheck(false)
+                              requestAnimationFrame(alignQuestion)
                             }}
                           >
                             <RotateCcw />
@@ -1380,9 +1438,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 </div>
 
                 <div className="keys desktop">
-                  {options.length > 0 && q.type !== 'true_false' && (
+                  {options.length > 0 && (
                     <span>
-                      <kbd>A</kbd>–<kbd>{options.at(-1)?.id}</kbd> 选择选项
+                      <kbd>A</kbd>–<kbd>{q.type === 'true_false' ? 'B' : options.at(-1)?.id}</kbd> 选择选项
                     </span>
                   )}
                   <span>
@@ -1398,12 +1456,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     <kbd>
                       <CornerDownLeft />
                     </kbd>{' '}
-                    {answered ? '下一题' : '提交答案'}
+                    {answered ? (done === allowed.length ? '查看结果' : '下一题') : '提交答案'}
                   </span>
                 </div>
 
                 <div ref={tutorWrap}>
                   <Tutor
+                    key={bank.id + ":" + index}
                     keys={keys}
                     data={data}
                     q={q}
