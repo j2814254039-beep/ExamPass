@@ -47,3 +47,38 @@ test('pickSessionIds limits batch size and balances across chapters', () => {
   const sections = new Set(balanced.map((i) => bank.questions[i].section))
   assert.equal(sections.size, 3)
 })
+
+test('39 题，已做 37，剩两题，先新题再补错，不从其他章节补齐', () => {
+  const bank = example()
+  bank.questions = Array.from({length:450}, (_,i)=>({...bank.questions[0],section:i<39?'第一章':'第二章'}))
+  for(let i=0;i<37;i++){
+    const result = {correct:i>=3,values:['A']}
+    bank.entries[i]={result,history:[result],wrong:i<3}
+  }
+  for(const [repeat,count] of [['unseen',2],['skip_correct',5],['wrong_only',3],['all',20]]){
+    const ids=pickSessionIds(bank,{...DEFAULT_SESSION_CONFIG,section:'第一章',repeat,order:'ordered'})
+    assert.equal(ids.length,count)
+    assert.equal(new Set(ids).size,count)
+    assert.ok(ids.every(i=>i<39))
+    if(repeat==='skip_correct')assert.deepEqual(ids,[37,38,0,1,2])
+  }
+})
+
+import {newRun,progress,record,summary} from '../src/progress.ts'
+test('a new round clears drafts, keeps history and notes, and counts repeats only as volume',()=>{
+  const bank=example()
+  const wrong={correct:false,values:['A']}
+  bank.entries[0]={result:wrong,draft:['A'],wrong:true,saved:true}
+  const b=newRun(bank,[0,0],'测试')
+  assert.equal(b.entries[0].result,undefined)
+  assert.equal(b.entries[0].saved,true)
+  assert.deepEqual(b.entries[0].draft,[])
+  assert.equal(progress(b).done,1)
+  assert.equal(progress(b).rate,'0%')
+  Object.assign(b,record(b,0,{correct:true,values:['B']},1400,10,'q',b.run.id))
+  assert.equal(progress(b).rate,'100%')
+  assert.equal(b.entries[0].history.length,2)
+  assert.equal(b.rounds[0].ended,10)
+  assert.equal(summary(b.rounds[0].items).ms,1400)
+  assert.throws(()=>newRun(b,[],'空'))
+})

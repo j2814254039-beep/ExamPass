@@ -26,8 +26,9 @@ export type Question = {
   rubric: null | (Evidence & { criteria: { criterion: string; points: number }[] })
 }
 export type DialogMessage = { role: 'user' | 'assistant'; content: string }
-export type Attempt = { values: string[]; correct: boolean; feedback?: string }
+export type Attempt = { at?: number; ms?: number; values: string[]; correct: boolean; feedback?: string }
 export type Entry = {
+  uid?:string
   annotations?: Annotation[]
   draft?: string[]
   result?: Attempt
@@ -47,6 +48,8 @@ export type ChapterNote = {
   refs: string[]
 }
 export type Bank = {
+  rounds?: import('./progress.ts').Round[]
+  run?: import('./progress.ts').Run
   annotations?: Annotations
   usageId?: string
   id: string
@@ -120,6 +123,8 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   model: 'deepseek-flash',
 }
 export type Data = {
+  practice?:import('./session.ts').SessionConfig
+  instant?:boolean
   schemaVersion?: number
   reading?: ReadingPrefs
   usage?: Usage[]

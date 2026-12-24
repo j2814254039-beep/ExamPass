@@ -1,3 +1,4 @@
+import { lastAnswer } from './progress.ts'
 import { sectionOf, type Bank, type Question } from './quiz.ts'
 
 export type SessionOrder = 'balanced' | 'random' | 'ordered'
@@ -28,7 +29,7 @@ export const ORDER_LABELS: Record<SessionOrder, string> = {
 }
 
 export const REPEAT_LABELS: Record<SessionRepeat, string> = {
-  skip_correct: '跳过已做对的题（未做 + 错题）',
+  skip_correct: '新题优先，不足时补待复习错题',
   unseen: '仅未做过的新题',
   wrong_only: '仅刷错题本中的题',
   all: '允许所有题（含已做对）',
@@ -41,11 +42,9 @@ export function filterPool(bank: Bank, config: SessionConfig): number[] {
     if (config.section !== 'all' && sectionOf(q, bank.pages) !== config.section) return
     if (config.type !== 'all' && q.type !== config.type) return
     if (config.origin !== 'all' && q.source.kind !== config.origin) return
-    const hasResult = !!e?.result
-    const isCorrect = !!e?.result?.correct
-    const hasAttempted = hasResult || (e?.history?.length || 0) > 0
-    if (config.repeat === 'skip_correct' && isCorrect) return
-    if (config.repeat === 'unseen' && hasAttempted) return
+    const last=lastAnswer(e)
+    if(config.repeat==='skip_correct' && last && (!e?.wrong || last.correct))return
+    if(config.repeat==='unseen' && last) return
     if (config.repeat === 'wrong_only' && !e?.wrong) return
     out.push(i)
   })
@@ -68,6 +67,13 @@ export function pickSessionIds(bank: Bank, config: SessionConfig, rand = Math.ra
   const pool = filterPool(bank, config)
   if (!pool.length) return []
   const target = config.count === 'all' ? pool.length : Math.min(config.count, pool.length)
+  if (config.repeat === 'skip_correct') {
+    const fresh=pickSessionIds(bank,{...config,repeat:'unseen'},rand)
+    if(fresh.length>=target)return fresh
+    const candidates=new Set(pool.filter(i=>!!lastAnswer(bank.entries[i])))
+    const wrong=pickSessionIds(bank,{...config,repeat:'wrong_only',count:'all'},rand)
+    return [...fresh,...wrong.filter(i=>candidates.has(i)).slice(0,target-fresh.length)]
+  }
   if (config.order === 'ordered') return pool.slice(0, target)
   if (config.order === 'random') return shuffle(pool, rand).slice(0, target)
 
