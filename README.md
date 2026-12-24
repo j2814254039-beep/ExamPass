@@ -1,6 +1,7 @@
 # ExamPass
 
 [0.5.0 章节复习重构计划与验收场景](docs/refactor-0.5.md)
+[从真实体验到验收的 Vibe 开发指南与提示词](docs/vibe-development.md)
 
 **0.4.0 预览版** · Android / Windows x64 / 免安装 HTML
 
