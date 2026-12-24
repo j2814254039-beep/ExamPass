@@ -148,7 +148,49 @@
     justify-self: end;
   }
 }
-.source-back{position:sticky;z-index:6;top:75px;width:fit-content;box-shadow:0 3px 12px #0002;border-radius:12px}
-@media(max-width:800px),(pointer:coarse){
- .study-tools .mark-selection{top:auto!important;bottom:calc(90px + env(safe-area-inset-bottom));left:50%!important;transform:translateX(-50%);min-height:44px}
+.source-back {
+  position: sticky;
+  z-index: 6;
+  top: 75px;
+  width: fit-content;
+  box-shadow: 0 3px 12px #0002;
+  border-radius: 12px;
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .study-tools .mark-selection {
+    top: auto !important;
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    left: 50% !important;
+    transform: translateX(-50%);
+    min-height: 44px;
+  }
+}
+.study-actions,
+.study-actions.row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.study-actions button {
+  flex: 1 0 auto;
+}
+:root .chapter-progress progress,
+.study-bank progress {
+  margin: 4px 0;
+  flex-basis: 100%;
+}
+:root .chapter-progress small {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+:root .chapter-progress small span {
+  white-space: nowrap;
+}
+.home-hero .hero-light svg.lucide-history {
+  fill: none;
+}
+:root .chapter-body strong {
+  overflow: visible;
+  display: block;
+  white-space: normal;
 }

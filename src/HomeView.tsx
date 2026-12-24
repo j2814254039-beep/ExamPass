@@ -109,8 +109,12 @@ export function HomeView({
                   <div className="chapter-progress">
                     <progress value={secDone} max={Math.max(1, total)} />
                     <small>
-                      已练 {secDone}/{total} 题 · 剩余 {total - secDone} 题 · 正确率 {rate} · 待复习{' '}
-                      {secWrong}
+                      <span>
+                        已练 {secDone}/{total} 题
+                      </span>
+                      <span>剩余 {total - secDone} 题</span>
+                      <span>正确率 {rate}</span>
+                      <span>待复习 {secWrong}</span>
                     </small>
                   </div>
                 </div>

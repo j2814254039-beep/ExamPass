@@ -1,256 +1,145 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  ChevronDown,
-  Check,
-  FileUp,
-  KeyRound,
-  List,
-  Play,
-} from 'lucide-react'
-import type { Bank } from './quiz.ts'
-import { serviceOrigin } from './ApiGuide.tsx'
-import type { KeyProps } from './Panels.tsx'
+import { useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
-const topics = ['首页', '练习', '资料库', '题库', '收藏', '设置', '导入资料', '助手'] as const
-export type IntroPage = (typeof topics)[number]
-export function isIntroPage(page: unknown): page is IntroPage {
-  return topics.some((name) => name === page)
-}
-
-type Props = {
-  page: IntroPage
-  bank?: Bank
-  keys: KeyProps
-  go: (page: IntroPage) => void
-  openSetup: (action: 'guide' | 'secret' | 'guide-check') => void
-  dismiss: () => void
-  answered: boolean
-  canSubmit: boolean
-  short: boolean
-  cited: boolean
-}
-
-const titles: Record<IntroPage, string> = {
-  首页: '选择起点',
-  练习: '做题与解析',
-  资料库: '原文与笔记',
-  题库: '错题重练',
-  收藏: '收藏与回顾',
-  设置: '配置 API',
-  导入资料: '导入与合并',
-  助手: 'AI 助手',
-}
+// Interactive targets use the real controls. Read-only steps never dispatch a request.
+export const steps = [
+  [
+    '.bank-link',
+    '选一个题库',
+    '首页汇总练习进度。点亮起的示例题库，试做一题。示例不会影响学习记录。',
+    '点题库',
+  ],
+  ['.chapter-card', '选择章节', '每章都能看到剩余题数和正确率。点开这一章。', '点章节'],
+  [
+    '.setup-foot .solid',
+    '开始练习',
+    '这里可筛选题型、来源和数量。先用 1 道新题体验，题量不足也不会跨章补题。',
+    '点开始',
+  ],
+  ['.options', '选一个答案', '点任意选项即可判题。多选、填空和问答题需要手动提交。', '点选项'],
+  ['.feedback', '核对答案', '提交按钮下方会显示判定和文字解析。答错的题会进入错题本。'],
+  ['.study-tools', '留下自己的思路', '长按选中文字可以标注，点「写笔记」还能记录想法。题目和资料都支持。'],
+  ['.paper .ask', '有疑问时再问 AI', '配置密钥后可在题目下方追问。这里仅介绍入口，不发送请求。'],
+  ['[aria-label="查看题目出处"]', '查课件原文', '点题目出处，直接核对对应的课件页。', '点出处'],
+  ['.source-back button', '回到这道题', '原文可以逐页阅读。点返回按钮，刚才的答案仍然保留。', '点返回'],
+  ['.foot-right .solid', '结束本轮', '点「查看结果」，看看这轮答得怎么样。', '点结果'],
+  ['.page-view .study-stats', '查看成绩', '每轮都会记录正确率和用时。以后可从「记录」按日期回看。'],
+  ['[aria-label="资料库视图"]', '认识资料库', '这里可以切换章节总结和原始文件，搜索考点、阅读笔记。'],
+  [
+    '.page-view > .api-guide .guide-launch',
+    '配置 AI',
+    '在设置中打开图解，到 DeepSeek 官网创建密钥。完整密钥只显示一次，请立即复制。',
+  ],
+  ['#secret', '粘贴 API Key', '将密钥粘贴在这里并保存。没有密钥也可以离线练习。引导中无需填写。'],
+  ['.upload-btns', '导入自己的资料', '选择文件或文件夹，提取原题后可新建或合并题库。建议先试一个小文件。'],
+] as const
 
 export function QuickStart({
-  page,
-  bank,
-  keys,
-  go,
-  openSetup,
-  dismiss,
-  answered,
-  canSubmit,
-  short,
-  cited,
-}: Props) {
-  const [expanded, setExpanded] = useState(false)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const route = useRef<IntroPage[]>([])
-  useEffect(() => {
-    const history = route.current
-    if (page === '首页') route.current = ['首页']
-    else if (history.at(-2) === page) history.pop()
-    else if (history.at(-1) !== page) history.push(page)
-    setExpanded(false)
-    heading.current?.focus({ preventScroll: true })
-  }, [page])
-  const official = serviceOrigin(keys.apiUrl) === 'https://api.deepseek.com'
-  const home = page === '首页'
-  const title = page === '资料库' ? '资料' : page === '设置' ? 'API' : page === '导入资料' ? '导入' : page
-  const steps: Record<IntroPage, [string, string, IntroPage?, string?]> = {
-    首页: [
-      bank ? '从一道题开始复习' : '从一份练习资料开始',
-      bank
-        ? '先试试「' + bank.name + '」，做完就能看解析、查原文。无需密钥，也不花钱。'
-        : '可以导入自己的资料，或在下方恢复示例题库，离线试做。',
-    ],
-    练习: !bank
-      ? ['还没有练习题', '导入资料或恢复示例题库后，就能做题、查原文。', '导入资料', '导入我的资料']
-      : [
-          answered
-            ? '读完解析，回到原文核对'
-            : canSubmit
-              ? short
-                ? '选一种判题方式'
-                : '提交后就能看到解析'
-              : '先试着回答下面这道题',
-          answered
-            ? '点「查看题目出处」定位课件。想再练一次，点书签收藏这道题。'
-            : short
-              ? '写下答案后可自行核对，或使用已配置的 AI 判题。点「不会」会将题目加入错题本。'
-              : canSubmit
-                ? '点「提交答案」查看结果和文字解析。想追问时，点题目右上角的「问 AI」。'
-                : '选出或填入答案，点「提交答案」。拿不准时可以点「不会」，这道题会进入错题本。',
-          '资料库',
-          '下一步，查资料',
-        ],
-    资料库: [
-      cited ? '找到这道题的原文了' : '看考点，也能记下自己的理解',
-      cited
-        ? '找到标有「当前题出处」的原文，长按或拖选一段文字就能标注。点「返回当前题」继续做题。'
-        : '切换到「原始文件与出处页」查看课件。长按或拖选文字添加标注，也可以直接写笔记。',
-      '题库',
-      '下一步，看题库',
-    ],
-    题库: [
-      '把错过的题集中再练一次',
-      '在题库下点「错题本」重练错题。点「管理题库」按章节、题型整理，也能查看每个题库的 AI 费用。',
-      '收藏',
-      '下一步，看收藏',
-    ],
-    收藏: [
-      '考前回看收藏的题',
-      '做题时点书签收藏，再点一次就能取消。这里可以按题库或题干搜索，直接回到练习。',
-      '设置',
-      '下一步，配置 API',
-    ],
-    设置: [
-      keys.ready ? '密钥已保存，可以检查连接' : official ? '用 DeepSeek 出题和讲题' : '连接当前 AI 服务',
-      keys.ready
-        ? '校验只查询可用模型，不会发送课件。想了解每次用了多少钱，可以打开「AI 消费明细」。'
-        : official
-          ? 'API Key 是软件调用 AI 的专用密钥。创建后立即复制，关闭窗口就无法再次查看。AI 按用量计费，离线刷题可以跳过。'
-          : '请填写当前服务商的密钥。离线练习无需配置。',
-      '导入资料',
-      keys.ready ? '下一步，导入资料' : '暂不配置，去导入',
-    ],
-    导入资料: [
-      '先用一份小文件试试',
-      '选文件、文件夹或粘贴文字。选择新建或合并到已有题库，再提取原题。生成后还可以改选题库，AI 去重由你决定。' +
-        (keys.ready ? '' : ' 有标准答案时可用下方的离线提取。'),
-    ],
-    助手: [
-      '给每门课开一个会话',
-      '可以向助手提问或制定复习计划。想针对原题追问，在练习页点「问 AI」。在设置中管理助手使用的密钥、记忆与人设。',
-      '设置',
-      '配置 API',
-    ],
-  }
-  const [headline, copy, next, label] = steps[page]
-  return (
-    <section
-      className={'card quick-start' + (home ? ' intro-home' : '')}
-      aria-label="新手引导"
-      data-guide={page}
-      data-state={answered ? 'answered' : canSubmit ? 'ready' : 'start'}
-    >
-      <div className="intro-top">
-        <button
-          type="button"
-          className="intro-topics"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <List />
-          新手引导 <span aria-current="step">{title}</span>
-          <ChevronDown />
-        </button>
-        <button type="button" className="link" onClick={dismiss}>
-          跳过引导
-        </button>
-      </div>
-      {expanded && (
-        <div className="intro-list" role="group" aria-label="选择引导步骤">
-          {topics.map((topic, i) => (
-            <button
-              key={topic}
-              type="button"
-              aria-pressed={topic === page}
-              aria-label={'引导第 ' + (i + 1) + ' 步，' + topic}
-              onClick={() => {
-                setExpanded(false)
-                go(topic)
-              }}
-            >
-              {titles[topic]}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="intro-copy">
-        <h2 ref={heading} tabIndex={-1} aria-live="polite">
-          {headline}
-        </h2>
-        <p>{copy}</p>
-      </div>
-      {home ? (
-        <div className="intro-routes">
-          {bank && (
-            <button type="button" className="solid" onClick={() => go('练习')}>
-              <Play />
-              先做一道题
-              <ArrowRight />
-            </button>
-          )}
-          <button type="button" className={bank ? 'outline' : 'solid'} onClick={() => go('导入资料')}>
-            <FileUp />
-            导入我的资料
-          </button>
-          <button type="button" className="outline" onClick={() => go('设置')}>
-            <KeyRound />
-            配置 API
+  step,
+  move,
+  exit,
+}: {
+  step: number
+  move: (delta: number) => void
+  exit: () => void
+}) {
+  const [selector, title, hint, action] = steps[step]
+  const ring = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = document.querySelector<HTMLElement>(selector)
+    const card = box.current!
+    const frame = ring.current!
+    function position() {
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      Object.assign(frame.style, {
+        left: r.left - 4 + 'px',
+        top: r.top - 4 + 'px',
+        width: r.width + 8 + 'px',
+        height: r.height + 8 + 'px',
+      })
+      card.style.top = r.top > innerHeight - r.bottom ? '12px' : 'auto'
+      card.style.bottom = r.top > innerHeight - r.bottom ? 'auto' : '12px'
+    }
+    el?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    position()
+    const watcher = new ResizeObserver(position)
+    watcher.observe(document.body)
+    if (el) watcher.observe(el)
+    function block(e: Event) {
+      const node = e.target as Node
+      if (card.contains(node)) return
+      if (action && el?.contains(node) && (step !== 3 || (node as Element).closest('button'))) {
+        if (e.type === 'click') setTimeout(() => move(1), 0)
+        return
+      }
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+    function keys(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        exit()
+        return
+      }
+      if (e.key === 'Tab') {
+        const buttons = Array.from(card.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+        const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
+        buttons[(idx + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus()
+        e.preventDefault()
+      } else if (!card.contains(e.target as Node)) block(e)
+    }
+    card.focus({ preventScroll: true })
+    const events = [
+      'pointerdown',
+      'click',
+      'contextmenu',
+      'mousedown',
+      'drop',
+      'dragstart',
+      'touchstart',
+      'wheel',
+    ]
+    for (const event of events) window.addEventListener(event, block, { capture: true, passive: false })
+    window.addEventListener('keydown', keys, true)
+    window.addEventListener('scroll', position, true)
+    window.addEventListener('resize', position)
+    return () => {
+      watcher.disconnect()
+      for (const event of events) window.removeEventListener(event, block, true)
+      window.removeEventListener('keydown', keys, true)
+      window.removeEventListener('scroll', position, true)
+      window.removeEventListener('resize', position)
+    }
+  }, [step])
+  return createPortal(
+    <>
+      <div className="tour-ring" ref={ring} />
+      <section tabIndex={-1} ref={box} className="quick-start" aria-label="新手引导" data-step={step}>
+        <div className="between">
+          <small aria-current="step">
+            {step + 1} / {steps.length}　示例练习
+          </small>
+          <button className="link" onClick={exit}>
+            跳过引导
           </button>
         </div>
-      ) : (
-        <div className="intro-actions">
-          <button
-            type="button"
-            className="link intro-prev"
-            aria-label="引导上一步"
-            onClick={() => go(route.current.at(-2) ?? '首页')}
-          >
-            <ArrowLeft />
+        <h2>{title}</h2>
+        <p>{hint}</p>
+        <div className="between">
+          <button className="link" disabled={!step} aria-label="引导上一步" onClick={() => move(-1)}>
             上一步
           </button>
-          {page === '设置' && (
-            <>
-              {!keys.ready && official && (
-                <button type="button" className="outline" onClick={() => openSetup('guide')}>
-                  <BookOpen />
-                  看图获取密钥
-                </button>
-              )}
-              <button
-                type="button"
-                className="solid"
-                onClick={() => openSetup(keys.ready ? 'guide-check' : 'secret')}
-              >
-                {keys.ready ? '去校验' : '已有密钥，去填写'}
-              </button>
-            </>
-          )}
-          {page === '导入资料' && (
-            <button type="button" className="link" onClick={() => go('助手')}>
-              认识 AI 助手
-            </button>
-          )}
-          {next && (
-            <button type="button" className={page === '设置' ? 'link' : 'outline'} onClick={() => go(next)}>
-              {label}
-              <ArrowRight />
-            </button>
-          )}
-          {(!next || page === '助手' || (page === '资料库' && cited)) && (
-            <button type="button" className="solid" onClick={dismiss}>
-              完成引导
-              <Check />
+          {action ? (
+            <span>{action}继续</span>
+          ) : (
+            <button className="solid" onClick={() => (step === steps.length - 1 ? exit() : move(1))}>
+              {step === steps.length - 1 ? '完成引导' : '下一步'}
             </button>
           )}
         </div>
-      )}
-    </section>
+      </section>
+    </>,
+    document.body,
   )
 }

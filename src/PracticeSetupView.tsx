@@ -45,7 +45,7 @@ export function PracticeSetupView({
   onOpenBanks: () => void
   instant: boolean
   toggle: (v: boolean) => void
-  onRead: (sec: string) => void
+  onRead: (config: SessionConfig) => void
   onStart: (config: SessionConfig, ids: number[]) => void
 }) {
   const [config, setConfig] = useState<SessionConfig>(initialConfig)
@@ -88,7 +88,7 @@ export function PracticeSetupView({
               {note.summary}
             </details>
           )}
-          <button className="link" onClick={() => onRead(config.section)}>
+          <button className="link" onClick={() => onRead(config)}>
             查看本章原文
             <ArrowLeft style={{ transform: 'rotate(180deg)' }} />
           </button>

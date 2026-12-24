@@ -211,7 +211,7 @@ export function BankManageView({
         <div className="row">
           <button className="outline" onClick={onBack}>
             <ArrowLeft />
-            题库列表
+            章节列表
           </button>
           <div>
             {editingBankName ? (

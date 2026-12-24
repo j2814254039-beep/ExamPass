@@ -42,7 +42,7 @@ import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
 import { UpdateNotice, UpdateSettings, useUpdates } from './UpdateNotice.tsx'
-import { QuickStart, isIntroPage, type IntroPage } from './QuickStart.tsx'
+import { QuickStart } from './QuickStart.tsx'
 import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
 import { MaterialsView, type MaterialFocus } from './MaterialsView.tsx'
 import { PracticeSetupView } from './PracticeSetupView.tsx'
@@ -67,27 +67,30 @@ const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['助手', MessageCircle, 'chat'],
   ['收藏', Bookmark, 'love'],
 ]
-type PageView = IntroPage | '记录' | '完成' | '核对题目' | '题库管理' | '刷题设置'
+type PageView = Tab | '题库' | '导入资料' | '设置' | '记录' | '完成' | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '评分设置' | null
 const empty: Entry = {}
 const icons = __APP_ICONS__
 
 function App({ data: initial, save }: { data: Data; save?: (value: Data) => Promise<void> }) {
   useStudySelection()
-  const [data, setData] = useState(initial)
+  const [stored,setStored]=useState(initial)
+  const guiding=!stored.introDismissed
+  const [step,setStep]=useState(0)
+  function sample(){
+    const demo=initialData()
+    demo.banks[0].questions=demo.banks[0].questions.slice(0,1)
+    demo.banks[0].practice={...DEFAULT_SESSION_CONFIG,count:1}
+    return demo
+  }
+  const [demo,setDemo]=useState(sample)
+  const data=guiding?{...demo,theme:stored.theme,decorations:stored.decorations}:stored
+  const setData=guiding?setDemo:setStored
   const assistantRequests = useAssistantRequests(data.assistant)
   const updates = useUpdates()
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
-  const [view, setView] = useState<PageView>(
-    !initial.introDismissed && isIntroPage(initial.introPage) ? initial.introPage : '首页',
-  )
-  const guiding = !data.introDismissed
-  useEffect(() => {
-    if (guiding && isIntroPage(view) && view !== (data.introPage ?? '首页')) {
-      setData((d) => ({ ...d, introPage: view }))
-    }
-  }, [guiding, view, data.introPage])
+  const [view,setView]=useState<PageView>('首页')
   const [ledger, setLedger] = useState<string | null>(null)
   const ledgerScroll = useRef(0)
   const usage = data.usage ?? []
@@ -135,7 +138,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const showGuide = useRef<() => void>(null)
 
   useEffect(() => onUsage((item) => {
-    setData((d) => ({ ...d, usage: updateUsage(d.usage ?? [], item) }))
+    setStored((d) => ({ ...d, usage: updateUsage(d.usage ?? [], item) }))
   }), [])
   useEffect(() => {
     loadAllFontBinaries()
@@ -154,8 +157,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     return () => { current = false }
   }, [activeSlot])
   useLayoutEffect(() => {
-    if (data !== initial) save?.(data).catch(() => setStorageError(true))
-  }, [data])
+    if (stored !== initial) save?.(stored).catch(() => setStorageError(true))
+  }, [stored])
   const currentTheme: ThemeId = data.theme || 'minimal-light'
   const icon = icons[currentTheme] ?? icons['minimal-light']
   useEffect(() => {
@@ -219,10 +222,32 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     el?.focus({preventScroll:true})
     el?.scrollIntoView({block:'center'})
   }
-  function replayIntro() {
+  const snapshots=useRef<Array<{data:Data,view:PageView,focus:MaterialFocus|null}>>([])
+  function resetTour(dismissed:boolean){
     setFocus(false)
-    update({ introDismissed: false, introPage: '首页' })
+    setStep(0)
+    setDemo(sample())
+    setStored(d=>({...d,introDismissed:dismissed,introPage:undefined}))
+    snapshots.current=[]
+    setReport(undefined)
+    setSessionConfig(DEFAULT_SESSION_CONFIG)
     navigate('首页')
+  }
+  function replayIntro(){resetTour(false)}
+  function tourMove(delta:number){
+    if(delta<0){
+      const prev=snapshots.current.pop()
+      if(!prev)return
+      setDemo(prev.data)
+      setView(prev.view)
+      setMatFocus(prev.focus)
+    }else{
+      snapshots.current.push({data:demo,view,focus:matFocus})
+      if(step===10)navigate('资料库')
+      if(step===11)navigate('设置')
+      if(step===13)navigate('导入资料')
+    }
+    setStep(step+delta)
   }
   function navigate(target: PageView) {
     if (busy) return
@@ -260,7 +285,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setModal(null)
   }
   function openBankSetup(targetBank:Bank,section='all',type?:SessionConfig['type']) {
-    setSessionConfig({...DEFAULT_SESSION_CONFIG,...data.practice,section,type:type??data.practice?.type??'all'})
+    const saved=targetBank.practice
+    const selected=type??saved?.type??'all'
+    setSessionConfig({...DEFAULT_SESSION_CONFIG,...saved,section,type:targetBank.questions.some(q=>q.type===selected)?selected:'all'})
     if (busy) return
     if (targetBank.id !== bank?.id) {
       update({ active: targetBank.id })
@@ -340,6 +367,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useEffect(() => {
     const win = window as Window & { examBack?: () => boolean }
     win.examBack = () => {
+      if(guiding){if(step)tourMove(-1);else resetTour(true);return true}
       if (ledger !== null) {
         closeLedger()
         return true
@@ -363,7 +391,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     return () => {
       delete win.examBack
     }
-  }, [view, modal, busy, ledger, matFocus,bank,data.practice])
+  }, [view, modal, busy, ledger, matFocus,bank,guiding,step])
 
   function go(i:number) {
     if(busy||!allowed.includes(i))return
@@ -375,7 +403,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function begin(b:Bank,ids:number[],label:string,section='all',config?:SessionConfig){
     if(!ids.length)return
     const target=newRun(b,ids,label,section)
-    setData(d=>({...d,practice:config??d.practice,active:b.id,banks:d.banks.map(t=>t.id===b.id?target:t)}))
+    if(config)target.practice=config
+    setData(d=>({...d,active:b.id,banks:d.banks.map(t=>t.id===b.id?target:t)}))
     setModal(null)
     setView('练习')
     setSelfCheck(false)
@@ -476,7 +505,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     function key(e: KeyboardEvent) {
       if (
         ledger !== null ||
-        view !== '练习' ||
+        guiding || view !== '练习' ||
         !q ||
         modal ||
         busy ||
@@ -683,23 +712,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
         {view === '首页' && <UpdateNotice updates={updates} />}
-        {guiding && isIntroPage(view) && !focused && (
-          <QuickStart
-            page={view}
-            bank={bank}
-            keys={keys}
-            go={(target) => {
-              if (target === '资料库' && view === '练习' && bank && q) openSourceInMaterials(bank, q, showExplanation)
-              else {setFocus(false);navigate(target)}
-            }}
-            openSetup={openSetup}
-            answered={showExplanation}
-            canSubmit={canSubmit}
-            short={short}
-            cited={!!matFocus}
-            dismiss={() => update({ introDismissed: true, introPage: undefined })}
-          />
-        )}
+        {guiding&&<QuickStart step={step} move={tourMove} exit={()=>resetTour(true)}/>}
         {!bank && (view === '首页' || view === '练习' || view === '题库') && (
           <section className="page-view">
             <div className="card empty-state empty-banks stack" data-pose="books">
@@ -793,7 +806,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 </div>
               </div>
             </div>
-            <ApiGuide key={(guiding ? 'guided' : 'normal') + activeSlot} apiUrl={keys.apiUrl} startOpen={guiding && !ready} showGuide={showGuide}>
+            <ApiGuide key={(guiding ? 'guided' : 'normal') + activeSlot} apiUrl={keys.apiUrl} startOpen={false} showGuide={showGuide}>
               <button className="outline billing-shortcut" onClick={() => openLedger()}>
                 <Wallet />AI 消费明细 · {money(usage)}
               </button>
@@ -850,7 +863,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onOpenBanks={() => navigate('题库')}
             instant={data.instant!==false}
             toggle={instant=>update({instant})}
-            onRead={section=>{
+            onRead={config=>{
+              setSessionConfig(config)
+              const section=config.section
               const item=bank.questions.find(q=>sectionOf(q,bank.pages)===section)
               if(item)openSourceInMaterials(bank,item,true)
             }}
@@ -872,7 +887,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onBack={() => navigate('题库')}
             onPractice={(scope, start=managedBank.index) => {
               if(scope?.ids)begin(managedBank,scope.ids,scope.label,scope.section)
-              else if(scope?.onlyWrong)select(managedBank,start)
+              else if(scope?.onlyWrong)begin(managedBank,[start],'错题重练',sectionOf(managedBank.questions[start],managedBank.pages))
               else openBankSetup(managedBank,scope?.section,scope?.type)
             }}
             onViewSource={(idx) => {

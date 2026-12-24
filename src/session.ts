@@ -29,7 +29,7 @@ export const ORDER_LABELS: Record<SessionOrder, string> = {
 }
 
 export const REPEAT_LABELS: Record<SessionRepeat, string> = {
-  skip_correct: '新题优先，不足时补待复习错题',
+  skip_correct: '新题优先，不足时补未订正的错题',
   unseen: '仅未做过的新题',
   wrong_only: '仅刷错题本中的题',
   all: '允许所有题（含已做对）',
@@ -121,7 +121,7 @@ export function sessionSummary(config: SessionConfig, pickedCount: number): stri
       : config.repeat === 'unseen'
         ? '仅新题'
         : config.repeat === 'skip_correct'
-          ? '跳过已做对'
+          ? '新题优先'
           : '全量复习',
     config.order === 'ordered' ? '顺序' : config.order === 'random' ? '乱序' : '均衡抽题',
   ].filter(Boolean)

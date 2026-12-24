@@ -208,7 +208,7 @@ export function TaskDock({
                         <button type="button" className="outline" onClick={() => onReview(task, true)}>合并到已有题库</button>
                       )}
                       <button data-pose="go" type="button" className="solid" onClick={() => onSave(task)}>
-                        {task.plan.merge && !missing ? '合并并练习' : '保存并练习'}
+                        {task.plan.merge && !missing ? '合并到题库' : '保存到题库'}
                         <ChevronRight size={16} />
                       </button>
                     </>

@@ -48,6 +48,7 @@ export type ChapterNote = {
   refs: string[]
 }
 export type Bank = {
+  practice?:import('./session.ts').SessionConfig
   rounds?: import('./progress.ts').Round[]
   run?: import('./progress.ts').Run
   annotations?: Annotations
@@ -123,7 +124,6 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   model: 'deepseek-flash',
 }
 export type Data = {
-  practice?:import('./session.ts').SessionConfig
   instant?:boolean
   schemaVersion?: number
   reading?: ReadingPrefs

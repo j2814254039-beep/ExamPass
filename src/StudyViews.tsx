@@ -161,7 +161,7 @@ export function LearningHistory({ banks, open }: { banks: Bank[]; open: (b: Bank
   return (
     <div className="page-view">
       <h1>学习记录</h1>
-      <div className="row">
+      <div className="row study-actions">
         {['今日', '本周', '本月', '全部'].map((p) => (
           <button
             key={p}
@@ -263,7 +263,7 @@ export function RoundDetail({
         <div>
           今日已练 {daily.count} 题 · 正确率 {daily.rate}
         </div>
-        <div className="row">
+        <div className="row study-actions">
           {!!wrong.length && (
             <button className="solid" onClick={() => retry(wrong)}>
               重练本轮错题（{wrong.length}）

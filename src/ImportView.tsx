@@ -117,7 +117,7 @@ export function ReviewView({
           </div>
         </div>
         <button data-pose="go" className="solid" disabled={check.busy || (merging && !target)} onClick={save}>
-          {merging ? '合并并练习' : '保存并练习'}
+          {merging ? '合并到题库' : '保存到题库'}
           <ChevronRight />
         </button>
       </div>
@@ -243,7 +243,7 @@ export function ReviewView({
           {backLabel}
         </button>
         <button data-pose="go" className="solid" disabled={check.busy || (merging && !target)} onClick={save}>
-          {merging ? '合并并练习' : '保存并练习'}
+          {merging ? '合并到题库' : '保存到题库'}
           <ChevronRight />
         </button>
       </div>
