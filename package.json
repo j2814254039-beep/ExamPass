@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc --noEmit && node scripts/build.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:ui": "node tests/flow-browser.mjs && node tests/browser.mjs && node tests/study-browser.mjs && node tests/lab-browser.mjs && node tests/update-browser.mjs && node tests/pending-browser.mjs",
+    "test:ui": "node tests/flow-browser.mjs && node tests/browser.mjs && node tests/study-browser.mjs && node tests/lab-browser.mjs && node tests/update-browser.mjs && node tests/pending-browser.mjs && node tests/backup-browser.mjs",
     "android": "bash scripts/android.sh",
     "release": "bash scripts/release.sh",
     "windows": "bash scripts/windows.sh"

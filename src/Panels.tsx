@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload, Plus, SlidersHorizontal } from 'lucide-react'
 import { defaultProfileFromConfig, type AiProfile, type AssistantState, type MemoryItem } from './assistant.ts'
 import { exportBackupJson, parseBackupJson } from './storage.ts'
+import { saveBackupFile } from './backup.ts'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { RateSettings, RequestCost } from './UsageView.tsx'
 import { accountOf } from './usage.ts'
@@ -182,6 +183,7 @@ export function Settings({
   const [checkErr, setCheckErr] = useState('')
   const [backupMsg, setBackupMsg] = useState('')
   const [backupErr, setBackupErr] = useState('')
+  const [backupBusy,setBackupBusy]=useState(false)
   const [newProfileName, setNewProfileName] = useState('')
   const [newMemText, setNewMemText] = useState('')
   const [memBusy, setMemBusy] = useState(false)
@@ -289,17 +291,20 @@ export function Settings({
     }
   }
 
-  function downloadBackup() {
+  async function downloadBackup() {
+    if(backupBusy)return
     setBackupErr('')
-    const blob = new Blob([exportBackupJson(data)], { type: 'application/json;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-    a.href = url
-    a.download = `ExamPass-backup-${stamp}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setBackupMsg(`已导出备份（${data.banks.length} 个题库，不含 API Key）`)
+    setBackupMsg(native?'请选择系统保存位置…':'正在准备数据备份…')
+    setBackupBusy(true)
+    try {
+      const result=await saveBackupFile(exportBackupJson(data))
+      if(result.status==='cancelled') setBackupMsg('已取消导出，数据未修改。')
+      else if(result.status==='saved') setBackupMsg(`已保存 ${result.fileName}（${data.banks.length} 个题库，不含 API Key）`)
+      else setBackupMsg(`已发起下载 ${result.fileName}，请到浏览器下载列表查看（不含 API Key）。`)
+    } catch(e) {
+      setBackupMsg('')
+      setBackupErr(message(e))
+    } finally {setBackupBusy(false)}
   }
 
   async function importBackup(file?: File) {
@@ -974,12 +979,12 @@ export function Settings({
           数据备份与版本迁移
         </h3>
         <small>
-          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再一键导入迁移（不含 API Key）。
+          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再一键导入迁移（不含 API Key）。安装版会弹出系统文件保存位置选择。
         </small>
         <div className="row">
-          <button type="button" className="outline" onClick={downloadBackup}>
+          <button type="button" className="outline" disabled={backupBusy} onClick={downloadBackup}>
             <Download size={15} />
-            导出全部数据备份
+            {backupBusy?'等待保存…':'导出全部数据备份'}
           </button>
           <label className="outline picker-btn">
             <Upload size={15} />

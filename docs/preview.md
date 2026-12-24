@@ -81,3 +81,9 @@ ANDROID_PLATFORM=android-36 EXAMPASS_PREVIEW=1 npm run android
 生成 `release/ExamPass-0.5.0-android-preview.apk`，独立包名 `app.exampass.local.preview`，应用名称「ExamPass 验收版」。默认使用独立开发签名（`build/acceptance-preview.keystore`），可用 `EXAMPASS_KEYSTORE` 指向私有、持续保留的验收签名。签名文件不提交、不上传。每次预览采用递增时间戳 versionCode（可通过 `EXAMPASS_PREVIEW_CODE` 指定），同签名验收包可覆盖升级；原有正式版保持独立。验收版首次安装需重新配资料与 AI Key，正式版更新及发布流程不变。
 
 浏览器测试可用 `CHROME=/path/to/chrome UI_TIMEOUT_MS=15000 npm run test:ui` 指定 Chromium 和超时，适合较慢的构建机器。
+
+### 数据备份导出
+
+Android / Windows 安装版使用系统「另存为」对话框选择 JSON 备份文件。Android 通过 Storage Access Framework 保存，Windows 使用保存文件对话框；选择取消不会改动数据，只有写入并关闭文件完成后才显示实际保存名称。浏览器预览仍使用下载，提示在下载列表检查。默认文件名包含本地日期和时间；安装版单次备份上限 32 MiB，超过上限显示明确错误而非静默截断。备份不包含 API Key，不发送到 AI 服务。
+
+验收：点击导出 → 选择「下载」并保存 → 检查生成的 JSON → 在同一独立验收版中导入并核对题库、记录与标注。另测取消和保存失败的反馈。
