@@ -3797,3 +3797,17 @@ dialog,
   max-width: calc(100vw - 24px);
   text-align: center;
 }
+
+/* Keep navigation glyphs equal at all viewport sizes. */
+.paper .foot .lucide { width: 18px; height: 18px; flex: 0 0 18px; }
+.instant-switch { margin: 8px 0; }
+
+/* A short, non-blocking response between views; no movement when reduced motion is requested. */
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color .14s, color .14s, border-color .14s, transform .12s ease, opacity .12s ease; }
+  button:active:not(:disabled):not([aria-disabled="true"]) { transform: scale(.975); opacity:.82; }
+  .page-view { animation: exam-page-in .16s ease-out both; }
+  .workspace .paper .stem { animation: exam-page-in .13s ease-out both; }
+  @keyframes exam-page-in { from { opacity:.72; translate:0 3px; } to { opacity:1; translate:0 0; } }
+}
+.scope-banner { flex-wrap:wrap; }

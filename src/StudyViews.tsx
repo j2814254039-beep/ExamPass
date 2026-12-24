@@ -1,3 +1,5 @@
+import {StudyAiPanel} from './StudyAiPanel.tsx'
+import { nextChapterBatch, type SessionConfig } from './session.ts'
 import { useState } from 'react'
 import { ChevronRight, ChevronLeft, History } from 'lucide-react'
 import { LabMeter, WorldLines } from './LabMeter.tsx'
@@ -139,7 +141,7 @@ export function Dashboard({
     </div>
   )
 }
-export function LearningHistory({ banks, open }: { banks: Bank[]; open: (b: Bank, r: Round) => void }) {
+export function LearningHistory({ banks, open,ready,openSettings }: { banks: Bank[]; open: (b: Bank, r: Round) => void;ready:boolean;openSettings:()=>void }) {
   const [period, choose] = useState('全部')
   const start = new Date()
   start.setHours(0, 0, 0, 0)
@@ -174,6 +176,7 @@ export function LearningHistory({ banks, open }: { banks: Bank[]; open: (b: Bank
         ))}
       </div>
       <Stats values={{ 刷题量: sum.count, 答对: sum.correct, 正确率: sum.rate, 用时: duration(sum.ms) }} />
+      {!!sum.count && <StudyAiPanel key={period} context={JSON.stringify({范围:period,统计:sum,近期作答:rows.flatMap(({bank,round})=>round.items.filter(i=>period==='全部'||i.at>=start.getTime()).map(i=>({题库:bank.name,章节:round.section,题干:i.stem,正确:i.attempt.correct,反馈:i.attempt.feedback}))).slice(0,40)})} purpose="学习总结" ready={ready} openSettings={openSettings}/>}
       {!sum.count ? (
         <p>这段时间还没有答题记录。旧版没有时间的答题只计入题库进度。</p>
       ) : (
@@ -221,6 +224,8 @@ export function RoundDetail({
   round: r,
   retry,
   next,
+  continueBatch,
+  ready,openSettings,
   history,
   back,
 }: {
@@ -229,6 +234,9 @@ export function RoundDetail({
   round: Round
   retry: (ids: number[]) => void
   next: (sec: string) => void
+  continueBatch: (config:SessionConfig,ids:number[],used:string[])=>void
+  ready:boolean
+  openSettings:()=>void
   history: () => void
   back: () => void
 }) {
@@ -237,6 +245,7 @@ export function RoundDetail({
     daily = today(banks)
   const chapters = sortSections(b.questions.map((q) => sectionOf(q, b.pages)))
   const idx = chapters.indexOf(r.section)
+  const batch=nextChapterBatch(b,r)
   const byUid = new Map(Object.entries(b.entries).map(([i, e]) => [e.uid, Number(i)]))
   const wrong = [
     ...new Set(
@@ -267,8 +276,9 @@ export function RoundDetail({
           今日已练 {daily.count} 题 · 正确率 {daily.rate}
         </div>
         <div className="row study-actions">
+          {!!batch?.ids.length && <button className="solid" onClick={()=>continueBatch(batch.config,batch.ids,batch.used)}>继续本章下一批（{batch.ids.length} 题）</button>}
           {!!wrong.length && (
-            <button className="solid" onClick={() => retry(wrong)}>
+            <button className={batch?.ids.length?'outline':'solid'} onClick={() => retry(wrong)}>
               重练本轮错题（{wrong.length}）
             </button>
           )}
@@ -285,6 +295,7 @@ export function RoundDetail({
           </button>
         </div>
       </section>
+      <StudyAiPanel key={r.id} context={JSON.stringify({题库:b.name,章节:r.section,本轮:s,本章:p,本轮作答:r.items.slice(0,50).map(i=>({题干:i.stem,正确:i.attempt.correct,反馈:i.attempt.feedback}))})} purpose="学习总结" ready={ready} openSettings={openSettings} bankId={b.usageId??b.id}/>
       <h2>本轮详情</h2>
       {page.items.map((i, n) => (
         <article className="card stack" key={n}>

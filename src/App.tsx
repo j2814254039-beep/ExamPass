@@ -1,3 +1,4 @@
+import {WordLookup} from './WordLookup.tsx'
 import {Dashboard, LearningHistory, RoundDetail, usePage} from './StudyViews.tsx'
 import {newRun, record,type Round} from './progress.ts'
 import { HighlightPaletteContext, StudyScope, useStudySelection } from './Annotations.tsx'
@@ -84,7 +85,7 @@ function activeTab(view: PageView): Tab {
       return view
   }
 }
-type Modal = '答题卡' | '重置进度' | '删除题库' | '评分设置' | null
+type Modal = '单词查询' | '答题卡' | '重置进度' | '删除题库' | '评分设置' | null
 const empty: Entry = {}
 const icons = __APP_ICONS__
 
@@ -151,6 +152,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const card = useRef<HTMLDivElement>(null)
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
+  const [word,setWord]=useState('')
   const showGuide = useRef<() => void>(null)
 
   useEffect(() => onUsage((item) => {
@@ -290,6 +292,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setView('资料库')
     window.scrollTo(0, 0)
   }
+  function openChapterMaterials(b:Bank,section:string) {
+    if(busy)return
+    fromSource.current={view,y:window.scrollY}
+    const qs=b.questions.filter(q=>sectionOf(q,b.pages)===section)
+    const pageIds=[...new Set([...qs.flatMap(q=>citations(q,b.pages,true).map(p=>p.id)),...(b.notes?.find(n=>n.section===section)?.refs??[])])]
+    setMatFocus({bankId:b.id,file:'',pageIds,section,chapter:true})
+    setModal(null);setView('资料库');window.scrollTo(0,0)
+  }
   function returnFromSource(){
     const prev=fromSource.current
     navigate(prev.view)
@@ -417,9 +427,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setError('')
     requestAnimationFrame(()=>card.current?.scrollIntoView({block:'start'}))
   }
-  function begin(b:Bank,ids:number[],label:string,section='all',config?:SessionConfig){
+  function begin(b:Bank,ids:number[],label:string,section='all',config?:SessionConfig,batchUsed?:string[]){
     if(!ids.length)return
-    const target=newRun(b,ids,label,section)
+    const target=newRun(b,ids,label,section,config,batchUsed)
     if(config)target.practice=config
     setData(d=>({...d,active:b.id,banks:d.banks.map(t=>t.id===b.id?target:t)}))
     setModal(null)
@@ -467,8 +477,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function jumpToTutor() {
     setTutorOpen(true)
     setTimeout(() => {
-      if (ready) tutorInput.current?.focus({ preventScroll: true })
-      else (tutorWrap.current?.querySelector('#secret') as HTMLInputElement | null)?.focus({ preventScroll: true })
+      const input=ready ? tutorInput.current : tutorWrap.current?.querySelector<HTMLInputElement>('#secret')
+      input?.scrollIntoView({block:'center',behavior:'smooth'})
+      input?.focus({preventScroll:true})
     }, 80)
   }
   function choose(value: string) {
@@ -767,10 +778,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           actions={b=><div className="between"><button className="bank-cost link" onClick={()=>openLedger(accountOf(b))}><Wallet/>本库消费 · {money(usage.filter(r=>r.bankId===accountOf(b)))}</button>
             <button className="link" onClick={()=>{update({active:b.id});openBankManage(b.id)}}>管理题库</button></div>}
           replay={replayIntro} restore={restoreExample} history={()=>navigate('记录')}/>}
-        {view==='记录'&&<LearningHistory banks={data.banks} open={showReport}/>}
+        {view==='记录'&&<LearningHistory banks={data.banks} open={showReport} ready={ready} openSettings={()=>navigate('设置')}/>}
         {view==='完成'&&report&&reporting&&<RoundDetail bank={reporting} banks={data.banks} round={report.round}
           retry={ids=>begin(reporting,ids,'重练错题',report.round.section)}
-          history={()=>navigate('记录')} next={sec=>openBankSetup(reporting,sec)}
+          ready={ready} openSettings={()=>navigate('设置')} history={()=>navigate('记录')} next={sec=>openBankSetup(reporting,sec)}
+          continueBatch={(config,ids,used)=>begin(reporting,ids,sessionSummary(config,ids.length),config.section,config,used)}
           back={()=>{update({active:reporting.id});navigate('题库')}}/>}
         {view === '题库' && bank && (
           <HomeView
@@ -872,6 +884,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             }}
             onOpenQuestion={(b, qi) => select(b,qi)}
             onOpenSettings={() => navigate('设置')}
+            onLookup={()=>{setWord(document.getSelection()?.toString().trim().slice(0,80)||'');openModal('单词查询')}}
           />
         )}
 
@@ -886,13 +899,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             onResume={() => navigate('练习')}
             onOpenManage={() => openBankManage(bank.id, 'chapters')}
             onOpenBanks={() => navigate('题库')}
+            ready={ready} openSettings={()=>navigate('设置')}
             instant={data.instant!==false}
             toggle={instant=>update({instant})}
             onRead={config=>{
               setSessionConfig(config)
               const section=config.section
-              const item=bank.questions.find(q=>sectionOf(q,bank.pages)===section)
-              if(item)openSourceInMaterials(bank,item,true)
+              openChapterMaterials(bank,section)
             }}
             onStart={(config, ids) => {
               setSessionConfig(config)
@@ -1112,6 +1125,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                 <button className="link" onClick={() => navigate('题库')}>
                   章节列表
                 </button>
+                <button className="link" onClick={()=>openChapterMaterials(bank,sectionOf(q,bank.pages))}>本章资料</button>
               </div>
             )}
             <div className="workspace">
@@ -1148,6 +1162,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </button>
                     </div>
                   </div>
+                  {(q.type==='single_choice'||q.type==='true_false') && <label className="row check-row instant-switch">
+                    <input type="checkbox" checked={data.instant!==false} onChange={e=>update({instant:e.target.checked})} />
+                    点选后立即判题
+                  </label>}
+                  <button className="link" onClick={()=>{setWord(document.getSelection()?.toString().trim().slice(0,80)||'');openModal('单词查询')}}>查单词</button>
                   <StudyScope key={bank.id+":"+index} items={entry.annotations} onSave={annotations=>change({annotations})}>
                   <h2 className="stem"><StudyText field="stem" text={q.stem}/></h2>
                   {many && <small>可选择多个选项</small>}
@@ -1437,6 +1456,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
       {modal && (
         <Panel key={modal} title={modal} close={closeModal}>
+          {modal === '单词查询' && <WordLookup ready={ready} bankId={bank&&accountOf(bank)} initial={word}/>}
           {modal === '答题卡' && <div className="sheet">{sheet}</div>}
           {modal === '评分设置' && (
             <>

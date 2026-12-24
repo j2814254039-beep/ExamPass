@@ -1,3 +1,4 @@
+import {MarkdownText} from './MarkdownText.tsx'
 import { ReadingSettings, StudyText } from './Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload, Plus, SlidersHorizontal } from 'lucide-react'
@@ -6,7 +7,7 @@ import { exportBackupJson, parseBackupJson } from './storage.ts'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { RateSettings, RequestCost } from './UsageView.tsx'
 import { accountOf } from './usage.ts'
-import { citations, DEFAULT_AI_CONFIG, THEMES, ANSWER_MATCHES, type AnswerMatch, type AiConfig, type ThemeId } from './quiz.ts'
+import { citations, DEFAULT_AI_CONFIG, THEMES, ANSWER_MATCHES, DEFAULT_TUTOR_TEMPLATES, type TutorTemplate, type AnswerMatch, type AiConfig, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
 import { saveKey, hasKey, ask, native, setAiConfig, setActiveKeySlot, testAndFetchModels, createEmbedding } from './ai.ts'
 
@@ -447,6 +448,19 @@ export function Settings({
           </select>
         </label>
         <small>仅影响文本填空；选择、判断、配对仍按正确选项判题。首字母模式仅忽略第一个英文字母的大小写。</small>
+      </section>
+      <section className="card stack">
+        <div className="between"><h3>快捷 AI 问答模板</h3><button className="link" onClick={()=>update({tutorTemplates:undefined})}>恢复默认</button></div>
+        {(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).map(t=>{
+          const edit=(patch:Partial<TutorTemplate>)=>update({tutorTemplates:(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).map(x=>x.id===t.id?{...x,...patch}:x)})
+          return <div key={t.id} className="card stack">
+            <label className="field">按钮名称<input value={t.label} maxLength={30} onChange={e=>edit({label:e.target.value})}/></label>
+            <label className="field">提问内容<textarea value={t.prompt} maxLength={1500} onChange={e=>edit({prompt:e.target.value})}/></label>
+            <label className="field">显示时机<select value={t.phase} onChange={e=>edit({phase:e.target.value as TutorTemplate['phase']})}><option value="before">答题前</option><option value="after">答题后</option><option value="all">任何时候</option></select></label>
+            <button className="link" onClick={()=>update({tutorTemplates:(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).filter(x=>x.id!==t.id)})}>删除模板</button>
+          </div>
+        })}
+        <button className="outline" onClick={()=>update({tutorTemplates:[...(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES),{id:crypto.randomUUID(),label:'新模板',prompt:'',phase:'all'}]})}>添加快捷问答模板</button>
       </section>
       <ReadingSettings theme={currentTheme} prefs={data.reading} save={reading=>update({reading})}/>
       <div className="settings-grid">
@@ -1130,7 +1144,7 @@ export function Tutor({
               {messages.map((m, i) => (
                 <div key={i} className={`msg ${m.role}`}>
                   <small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>
-                  <p>{m.content}</p>
+                  <p>{m.role==='assistant'?<MarkdownText text={m.content}/>:m.content}</p>
                 </div>
               ))}
               {busy && (
@@ -1142,28 +1156,11 @@ export function Tutor({
             </div>
           )}
 
-          {!messages.length && (
-            <div className="row tutor-chips">
-              <button
-                type="button"
-                className="outline"
-                onClick={() =>
-                  setInput(entry.result ? '我的思路哪里可以改进？' : '给我一点提示，先不要说答案。')
-                }
-              >
-                {entry.result ? '分析我的思路' : '给我一点提示'}
-              </button>
-              <button
-                type="button"
-                className="outline"
-                onClick={() =>
-                  setInput(entry.result ? '这道题对应的核心考点是什么？' : '帮我拆解一下题干的关键条件。')
-                }
-              >
-                {entry.result ? '梳理核心考点' : '拆解题干条件'}
-              </button>
-            </div>
-          )}
+          <div className="row tutor-chips">
+            {(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).filter(t=>t.label.trim()&&t.prompt.trim()&&(t.phase==='all'||t.phase===(entry.result?'after':'before'))).map(t=>(
+              <button key={t.id} type="button" className="outline" disabled={busy} onClick={()=>{setInput(t.prompt);inputRef?.current?.focus()}}>{t.label}</button>
+            ))}
+          </div>
 
           {error && <p role="alert">{error}</p>}
 

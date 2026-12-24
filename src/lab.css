@@ -350,3 +350,8 @@
     display: none;
   }
 }
+
+/* Nixie-tube grille and copper contacts, vector/CSS only. */
+.lab-tubes span:not(.separator) { position:relative; isolation:isolate; overflow:hidden; border-radius:45% 45% 24% 24%; }
+.lab-tubes span:not(.separator)::before { content:""; position:absolute; inset:2px 1px 3px; z-index:-1; border-radius:inherit; background:repeating-linear-gradient(90deg,#ffb56518 0 1px,transparent 1px 3px); box-shadow:inset 0 0 7px #f80a; }
+.lab-tubes span:not(.separator)::after { content:""; position:absolute; bottom:1px; left:22%; right:22%; height:2px; border-radius:2px; background:#d98142; box-shadow:0 0 3px #ff9837; }

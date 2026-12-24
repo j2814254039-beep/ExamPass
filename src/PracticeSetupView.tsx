@@ -1,3 +1,4 @@
+import {StudyAiPanel} from './StudyAiPanel.tsx'
 import { progress } from './progress.ts'
 import { Stats } from './StudyViews.tsx'
 import { useState } from 'react'
@@ -36,6 +37,7 @@ export function PracticeSetupView({
   instant,
   toggle,
   onRead,
+  ready,openSettings,
 }: {
   bank: Bank
   initialConfig?: SessionConfig
@@ -45,6 +47,8 @@ export function PracticeSetupView({
   onOpenBanks: () => void
   instant: boolean
   toggle: (v: boolean) => void
+  ready:boolean
+  openSettings:()=>void
   onRead: (config: SessionConfig) => void
   onStart: (config: SessionConfig, ids: number[]) => void
 }) {
@@ -88,8 +92,9 @@ export function PracticeSetupView({
               {note.summary}
             </details>
           )}
+          <StudyAiPanel key={config.section} context={JSON.stringify({题库:bank.name,章节:config.section,进度:p,最近作答:(bank.rounds??[]).filter(r=>r.section===config.section).flatMap(r=>r.items).slice(0,40).map(i=>({题干:i.stem,正确:i.attempt.correct,反馈:i.attempt.feedback}))})} purpose="学习总结" ready={ready} openSettings={openSettings} bankId={bank.usageId??bank.id}/>
           <button className="link" onClick={() => onRead(config)}>
-            查看本章原文
+            查看本章资料
             <ArrowLeft style={{ transform: 'rotate(180deg)' }} />
           </button>
         </div>

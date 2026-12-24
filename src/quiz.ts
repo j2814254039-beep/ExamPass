@@ -125,7 +125,15 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
 }
 export const ANSWER_MATCHES = { strict: '严格匹配', ignore_case: '忽略大小写', initial_case: '允许首字母大小写不同' } as const
 export type AnswerMatch = keyof typeof ANSWER_MATCHES
+export type TutorTemplate = {id:string;label:string;prompt:string;phase:'before'|'after'|'all'}
+export const DEFAULT_TUTOR_TEMPLATES:TutorTemplate[]=[
+  {id:'hint',label:'给我一点提示',prompt:'给我一点提示，先不要说答案。',phase:'before'},
+  {id:'conditions',label:'拆解题干条件',prompt:'帮我拆解一下题干的关键条件。',phase:'before'},
+  {id:'reasoning',label:'分析我的思路',prompt:'我的思路哪里可以改进？',phase:'after'},
+  {id:'concepts',label:'梳理核心考点',prompt:'这道题对应的核心考点是什么？',phase:'after'},
+]
 export type Data = {
+  tutorTemplates?:TutorTemplate[]
   answerMatch?: AnswerMatch
   instant?:boolean
   schemaVersion?: number

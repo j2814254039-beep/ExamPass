@@ -356,3 +356,10 @@
 .options button[aria-disabled='true'] {
   cursor: default;
 }
+
+.markdown-text { white-space: pre-wrap; overflow-wrap:anywhere; }
+.md-code, .md-block { font-family: ui-monospace, monospace; background: color-mix(in srgb,var(--ink) 7%, var(--paper)); border-radius:4px; }
+.md-code { padding:1px 4px; }
+.md-block { display:block; padding:10px; margin:6px 0; white-space:pre-wrap; font-size:.94em; overflow-wrap:anywhere; }
+.md-bold, .md-heading { font-weight:bold; }
+.md-heading { font-size:1.05em; }

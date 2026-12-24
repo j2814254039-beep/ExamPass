@@ -1,4 +1,4 @@
-import { lastAnswer } from './progress.ts'
+import { lastAnswer, type Round } from './progress.ts'
 import { sectionOf, type Bank, type Question } from './quiz.ts'
 
 export type SessionOrder = 'balanced' | 'random' | 'ordered'
@@ -63,15 +63,15 @@ function shuffle<T>(arr: T[], rand = Math.random): T[] {
 /**
  * Balanced sampling spreads selected questions evenly across chapters and question types.
  */
-export function pickSessionIds(bank: Bank, config: SessionConfig, rand = Math.random): number[] {
-  const pool = filterPool(bank, config)
+export function pickSessionIds(bank: Bank, config: SessionConfig, rand = Math.random, excluded = new Set<number>()): number[] {
+  const pool = filterPool(bank, config).filter(i=>!excluded.has(i))
   if (!pool.length) return []
   const target = config.count === 'all' ? pool.length : Math.min(config.count, pool.length)
   if (config.repeat === 'skip_correct') {
-    const fresh=pickSessionIds(bank,{...config,repeat:'unseen'},rand)
+    const fresh=pickSessionIds(bank,{...config,repeat:'unseen'},rand,excluded)
     if(fresh.length>=target)return fresh
     const candidates=new Set(pool.filter(i=>!!lastAnswer(bank.entries[i])))
-    const wrong=pickSessionIds(bank,{...config,repeat:'wrong_only',count:'all'},rand)
+    const wrong=pickSessionIds(bank,{...config,repeat:'wrong_only',count:'all'},rand,excluded)
     return [...fresh,...wrong.filter(i=>candidates.has(i)).slice(0,target-fresh.length)]
   }
   if (config.order === 'ordered') return pool.slice(0, target)
@@ -126,4 +126,15 @@ export function sessionSummary(config: SessionConfig, pickedCount: number): stri
     config.order === 'ordered' ? '顺序' : config.order === 'random' ? '乱序' : '均衡抽题',
   ].filter(Boolean)
   return `${parts.join(' · ')}（${pickedCount} 题）`
+}
+
+// Continue a chapter with the original limits and no repeated questions in
+// the current batch chain. UIDs survive question reordering and deletion.
+export function nextChapterBatch(bank:Bank, round:Round, rand=Math.random) {
+  if (!round.ended || round.section==='all' || !round.config) return
+  const config={...round.config,section:round.section}
+  const used=[...new Set([...(round.batchUsed??[]),...round.items.map(i=>i.uid)])]
+  const usedSet=new Set(used)
+  const excluded=new Set(Object.entries(bank.entries).filter(([,e])=>e.uid && usedSet.has(e.uid)).map(([i])=>Number(i)))
+  return {config,used,ids:pickSessionIds(bank,config,rand,excluded)}
 }

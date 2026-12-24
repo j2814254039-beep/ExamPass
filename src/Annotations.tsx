@@ -49,9 +49,22 @@ export function useStudySelection() {
       const prefix = document.createRange()
       prefix.selectNodeContents(el)
       prefix.setEnd(range.startContainer, range.startOffset)
+      let start=prefix.toString().length, anchoredQuote=quote
+      const raw=el.dataset.studyRaw
+      if(raw!==undefined){
+        const offset=(node:Node,n:number)=>{
+          const token=(node instanceof Element?node:node.parentElement)?.closest<HTMLElement>('[data-raw-start]')
+          if(!token||!el.contains(token))return undefined
+          const part=document.createRange();part.selectNodeContents(token);part.setEnd(node,n)
+          return Number(token.dataset.rawStart)+part.toString().length
+        }
+        const a=offset(range.startContainer,range.startOffset),b=offset(range.endContainer,range.endOffset)
+        if(a===undefined||b===undefined||a>=b)return notify?.()
+        start=a;anchoredQuote=raw.slice(a,b)
+      }
       const r = range.getBoundingClientRect()
       notify?.({
-        anchor: { field: el.dataset.studyField!, start: prefix.toString().length, quote },
+        anchor: { field: el.dataset.studyField!, start, quote:anchoredQuote },
         rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
       })
     }

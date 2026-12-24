@@ -8,8 +8,10 @@ export type Round = {
   total: number
   items: ResponseRecord[]
   ended?: number
+  config?: import('./session.ts').SessionConfig
+  batchUsed?: string[]
 }
-export type Run = { id: string; section: string; label: string; ids: number[]; cursor: number }
+export type Run = { id: string; section: string; label: string; ids: number[]; cursor: number; config?: import('./session.ts').SessionConfig; batchUsed?: string[] }
 export const lastAnswer = (e?: Entry) => e?.result ?? e?.history?.at(-1)
 export function progress(b: Bank, section = 'all') {
   let done = 0,
@@ -29,7 +31,7 @@ export function progress(b: Bank, section = 'all') {
   return { total, done, wrong, correct, left: total - done, pending, rate: rate(correct, done - pending) }
 }
 export const rate = (correct: number, done: number) => (done ? Math.round((correct * 100) / done) + '%' : '—')
-export function newRun(b: Bank, ids: number[], label: string, section = 'all'): Bank {
+export function newRun(b: Bank, ids: number[], label: string, section = 'all', config?: import('./session.ts').SessionConfig, batchUsed?: string[]): Bank {
   const unique = [...new Set(ids)].filter((i) => b.questions[i])
   if (!unique.length) throw Error('没有符合条件的题目')
   const entries = { ...b.entries }
@@ -48,7 +50,7 @@ export function newRun(b: Bank, ids: number[], label: string, section = 'all'): 
     onlyOriginal: false,
     index: unique[0],
     entries,
-    run: { id: crypto.randomUUID(), label, section, ids: unique, cursor: unique[0] },
+    run: { id: crypto.randomUUID(), label, section, ids: unique, cursor: unique[0], config, batchUsed },
   }
 }
 export function record(
@@ -83,6 +85,8 @@ export function record(
         label: run?.label ?? section,
         section,
         total: run?.ids.length ?? 1,
+        config: run?.config,
+        batchUsed: run?.batchUsed,
       }
   const entries = { ...b.entries, [i]: entry }
   if (!run || run.ids.every((x) => entries[x]?.result)) round.ended = at

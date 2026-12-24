@@ -1,3 +1,5 @@
+import {MarkdownText} from './MarkdownText.tsx'
+import {markdownParts} from './markdown.ts'
 import { HighlightPaletteContext, StudyContext, highlightAttrs } from './Annotations.tsx'
 import {
   fragments,
@@ -74,6 +76,14 @@ export function StudyText({ text, field, keywords }: { text: string; field: stri
   const { owner, items } = useContext(StudyContext)
   const { customColors } = useContext(HighlightPaletteContext)
   const parts = fragments(text, field, items, keywords)
+  const formatted=markdownParts(text).some(p=>p.kind!=='text')
+  if(formatted) return <span className="study-text" data-study-owner={owner} data-study-field={field} data-study-raw={text}>
+    <MarkdownText text={text} render={(start,end)=>parts ? parts.filter(p=>p.start<end&&p.start+p.text.length>start).map(p=>{
+      const content=text.slice(Math.max(start,p.start),Math.min(end,p.start+p.text.length))
+      const attrs=p.color?highlightAttrs(p.color,customColors,p.style):undefined
+      return p.kind?<mark key={p.start} data-kind={p.kind} {...attrs}>{content}</mark>:attrs?<span key={p.start} {...attrs}>{content}</span>:content
+    }):text.slice(start,end)}/>
+  </span>
   return (
     <span className="study-text" data-study-owner={owner} data-study-field={field}>
       {parts

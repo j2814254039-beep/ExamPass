@@ -94,3 +94,15 @@ test('pending grades count as answered, not wrong or graded', async()=>{
   assert.equal(result.pending,1)
   assert.equal(result.rate,'—')
 })
+test('continuing a chapter preserves size and filters and excludes prior batches',async()=>{
+  const {nextChapterBatch,DEFAULT_SESSION_CONFIG}=await import('../src/session.ts')
+  const b=example()
+  const section='test chapter'
+  b.questions=b.questions.slice(0,4).map(q=>({...q,section,type:'single_choice'}))
+  b.entries={0:{uid:'old',result:{correct:true,values:['A']}},1:{uid:'first',result:{correct:false,values:['B']}}}
+  const r={id:'round',label:'test',section,ended:5,at:1,total:1,batchUsed:['old'],config:{...DEFAULT_SESSION_CONFIG,section,order:'ordered',repeat:'all',count:1,type:'single_choice'},items:[{uid:'first',stem:'x',attempt:{correct:false,values:['B']},at:1,ms:1}]}
+  const next=nextChapterBatch(b,r)
+  assert.deepEqual(next.ids,[2])
+  assert.deepEqual(next.used,['old','first'])
+  assert.equal(next.config.count,1)
+})
