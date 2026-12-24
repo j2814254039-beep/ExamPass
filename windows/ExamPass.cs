@@ -61,7 +61,7 @@ internal sealed class ExamPass : Form {
                 if (e.Uri == Home) return;
                 e.Cancel = true;
                 const string KeysPage = "https://platform.deepseek.com/api_keys";
-                if (e.IsUserInitiated && core.Source == Home && (e.Uri == KeysPage || e.Uri == DownloadPage)) {
+                if (e.IsUserInitiated && core.Source == Home && (e.Uri == KeysPage || e.Uri == "https://www.deepseek.com/" || e.Uri == DownloadPage)) {
                     try {
                         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri) {
                             UseShellExecute = true

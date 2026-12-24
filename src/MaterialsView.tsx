@@ -1,3 +1,4 @@
+import {usePage} from './StudyViews.tsx'
 import { StudyScope } from './Annotations.tsx'
 import type { Annotation, Annotations } from './annotations.ts'
 import { StudyText } from './Reading.tsx'
@@ -77,6 +78,7 @@ export function MaterialsView({
   const [mode, setMode] = useState<'notes' | 'files'>(focus || !banks.length ? 'files' : 'notes')
   const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
   const [search, setSearch] = useState('')
+  const [jump,setJump]=useState({id:'',seq:0})
   const [selectedKey, setSelectedKey] = useState('')
   const [reading, setReading] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -94,7 +96,7 @@ export function MaterialsView({
   const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0]
 
   const entries = useMemo<DocEntry[]>(() => {
-    const standalone: DocEntry[] = materials
+    const standalone: DocEntry[] = (focus?[]:materials)
       .map((m) => ({
         key: `mat::${m.id}`,
         kind: 'standalone' as const,
@@ -108,9 +110,11 @@ export function MaterialsView({
 
     const bankDocs: DocEntry[] = []
     for (const bank of banks) {
+      if(focus&&bank.id!==focus.bankId)continue
       const byFile = new Map<string, Page[]>()
       for (const p of bank.pages) {
         const f = p.file || bank.file || '课件资料'
+        if(focus&&focus.file&&f!==focus.file&&!focus.pageIds.includes(p.id))continue
         if (!byFile.has(f)) byFile.set(f, [])
         byFile.get(f)!.push(p)
       }
@@ -128,16 +132,17 @@ export function MaterialsView({
       }
     }
     return [...standalone, ...bankDocs]
-  }, [banks, materials])
+  }, [banks, materials, focus])
 
+  const directory=usePage(entries,'directory')
   const groupedEntries = useMemo(() => {
     const groups = new Map<string, DocEntry[]>()
-    for (const e of entries) {
+    for (const e of directory.items) {
       if (!groups.has(e.groupLabel)) groups.set(e.groupLabel, [])
       groups.get(e.groupLabel)!.push(e)
     }
     return Array.from(groups.entries())
-  }, [entries])
+  }, [entries,directory.start])
 
   const sortedActiveNotes = useMemo(
     () => (activeBank?.notes ? [...activeBank.notes].sort((a, b) => compareNatural(a.section, b.section)) : []),
@@ -198,7 +203,6 @@ export function MaterialsView({
           doc.groupLabel.toLowerCase().includes(query)
         ) {
           hits.push({ doc, page: p })
-          if (hits.length >= 40) return hits
         }
       }
     }
@@ -278,24 +282,22 @@ export function MaterialsView({
     }
   }
 
+  const files=usePage(fileHits,query)
+  const notes=usePage(noteHits,query)
+  const chapters=usePage(sortedActiveNotes,activeBank?.id+':'+jump.seq+focus?.section,1,
+    Math.max(0,sortedActiveNotes.findIndex(n=>n.section===(focus?.section||jump.id))))
+  const reader=usePage(activeDoc?.pages??[],activeKey+':'+jump.seq+focus?.pageIds[0],1,
+    Math.max(0,activeDoc?.pages.findIndex(p=>p.id===(focus?.pageIds[0]||jump.id))??0))
   const totalNotes = banks.reduce((s, b) => s + (b.notes?.length || 0), 0)
   const totalPages = entries.reduce((s, e) => s + e.pages.length, 0)
 
   return (
     <div className="page-view">
-      <div className="page-head between">
+      {!focus&&<div className="page-head between">
         <div className="row">
-          {focus ? (
-            <button className="solid" onClick={onReturnToQuestion}>
-              <ArrowLeft />
-              返回当前题
-            </button>
-          ) : (
-            <button className="outline" onClick={onReturnToQuestion}>
-              <ArrowLeft />
-              {banks.length ? '返回练习' : '返回首页'}
-            </button>
-          )}
+          <button className="outline" onClick={onReturnToQuestion}>
+            <ArrowLeft />{banks.length?'返回练习':'返回首页'}
+          </button>
           <div>
             <h1 data-pose="read">资料库</h1>
             <p className="muted">
@@ -340,12 +342,12 @@ export function MaterialsView({
             </label>
           )}
         </div>
-      </div>
-
+      </div>}
+      {focus&&<div className="source-back"><button className="solid" onClick={onReturnToQuestion}><ArrowLeft/>返回当前题</button></div>}
       {focus && (
         <div className="scope-banner between">
           <span>
-            <Link2 size={15} /> 已连锁定位到出处：<b>{focus.file.split('/').pop()}</b>
+            <Link2 size={15} /> 题目出处 · <b>{focus.file.split('/').pop()}</b>
             {focus.section ? ` · ${focus.section}` : ''}
           </span>
           <div className="row">
@@ -362,7 +364,7 @@ export function MaterialsView({
         </div>
       )}
 
-      <div className="mode manage-tabs" role="tablist" aria-label="资料库视图">
+      {!focus&&<><div className="mode manage-tabs" role="tablist" aria-label="资料库视图">
         <button
           role="tab"
           data-pose="chat"
@@ -417,12 +419,14 @@ export function MaterialsView({
         )}
       </div>
 
+      </>}
       {query ? (
         <div className="stack">
           {noteHits.length > 0 && (
             <section className="card stack">
               <h3>章节考点资料命中（{noteHits.length} 章）</h3>
-              {noteHits.map(({ bank, note }, idx) => (
+              {notes.controls}
+              {notes.items.map(({ bank, note }, idx) => (
                 <div key={bank.id + note.section + idx} className="q-row stack">
                   <div className="between">
                     <div className="row">
@@ -433,6 +437,7 @@ export function MaterialsView({
                       className="link"
                       onClick={() => {
                         setSearch('')
+                        setJump({id:note.section,seq:jump.seq+1})
                         setSelectedBankId(bank.id)
                         setMode('notes')
                       }}
@@ -447,10 +452,11 @@ export function MaterialsView({
           )}
           <section className="card stack">
             <h3>原始文档页命中（{fileHits.length} 处）</h3>
+            {files.controls}
             {!fileHits.length ? (
               <p className="muted">没有找到包含「{search}」的原始资料片段。</p>
             ) : (
-              fileHits.map(({ doc, page }, idx) => (
+              files.items.map(({ doc, page }, idx) => (
                 <div key={doc.key + page.id + idx} className="q-row stack">
                   <div className="between">
                     <div className="row">
@@ -463,6 +469,7 @@ export function MaterialsView({
                       onClick={() => {
                         setSearch('')
                         onClearFocus()
+                        setJump({id:page.id,seq:jump.seq+1})
                         setSelectedKey(doc.key)
                         setMode('files')
                       }}
@@ -482,8 +489,8 @@ export function MaterialsView({
       ) : mode === 'notes' && !banks.length ? (
         <p className="card empty-state">还没有题库。导入题库后可按章节查看笔记，独立保存的资料仍可在「原始文件与出处页」中查看。</p>
       ) : mode === 'notes' ? (
-        <div className="materials-grid">
-          <aside className="card stack mat-sidebar">
+        <div className={focus?"stack":"materials-grid"}>
+          {!focus&&<aside className="card stack mat-sidebar">
             <div className="between">
               <h3>按题库查看</h3>
               <small>{banks.length} 个题库</small>
@@ -512,7 +519,7 @@ export function MaterialsView({
                 </div>
               ))}
             </div>
-          </aside>
+          </aside>}
 
           <section className="stack">
             {activeBank && (
@@ -541,8 +548,9 @@ export function MaterialsView({
                   </button>
                 </div>
 
+                {chapters.controls}
                 {sortedActiveNotes.length ? (
-                  sortedActiveNotes.map((note, idx) => {
+                  chapters.items.map((note, idx) => {
                     const secQuestions = activeBank.questions
                       .map((q, qi) => ({ q, qi }))
                       .filter(({ q }) => sectionOf(q, activeBank.pages) === note.section)
@@ -555,7 +563,7 @@ export function MaterialsView({
                       >
                         <div className="between">
                           <div className="row">
-                            <span className="badge active-badge">第 {idx + 1} 章</span>
+                            <span className="badge active-badge">第 {chapters.start + 1} 章</span>
                             <h3>{note.section}</h3>
                           </div>
                           <small>{secQuestions.length} 道关联题</small>
@@ -619,13 +627,14 @@ export function MaterialsView({
           </section>
         </div>
       ) : (
-        <div className="materials-grid">
-          <aside className="card stack mat-sidebar">
+        <div className={focus?"stack":"materials-grid"}>
+          {!focus&&<aside className="card stack mat-sidebar">
             <div className="between">
               <h3>原始资料目录（{entries.length}）</h3>
               <small>{totalPages} 页</small>
             </div>
             <div className="stack">
+              {directory.controls}
               {groupedEntries.map(([groupName, list]) => (
                 <div key={groupName} className="mat-group stack">
                   <small className="mat-group-title">
@@ -675,7 +684,7 @@ export function MaterialsView({
                 </div>
               ))}
             </div>
-          </aside>
+          </aside>}
 
           <section className="card stack mat-reader">
             {activeDoc ? (
@@ -689,7 +698,8 @@ export function MaterialsView({
                   </div>
                 </div>
                 <div className="stack">
-                  {activeDoc.pages.map((p, idx) => {
+                  {reader.controls}
+                  {reader.items.map((p, idx) => {
                     const isCited = citedSet.has(p.id)
                     const slot='page:'+p.id
                     const linkedQuestions = activeDoc.bank
@@ -722,7 +732,7 @@ export function MaterialsView({
                         <StudyScope items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
                           <p><StudyText field="page" text={p.text}/></p>
                         </StudyScope>
-                        {linkedQuestions.length > 0 && activeDoc.bank && (
+                        {!focus && linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>
                               <BookOpen size={13} /> 关联题目（{linkedQuestions.length}）：

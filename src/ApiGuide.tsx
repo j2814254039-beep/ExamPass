@@ -113,6 +113,7 @@ export function ApiGuide({
               电脑图解
             </button>
           </div>
+          <a href="https://www.deepseek.com/" target={native?'_self':'_blank'} rel="noopener noreferrer">打开 DeepSeek 官网 ↗</a>
           <a
             href="https://platform.deepseek.com/api_keys"
             target={native ? '_self' : '_blank'}

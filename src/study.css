@@ -148,3 +148,7 @@
     justify-self: end;
   }
 }
+.source-back{position:sticky;z-index:6;top:75px;width:fit-content;box-shadow:0 3px 12px #0002;border-radius:12px}
+@media(max-width:800px),(pointer:coarse){
+ .study-tools .mark-selection{top:auto!important;bottom:calc(90px + env(safe-area-inset-bottom));left:50%!important;transform:translateX(-50%);min-height:44px}
+}

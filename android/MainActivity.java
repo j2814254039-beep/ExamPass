@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.hasGesture() && START.equals(v.getUrl())
-                        && (DOWNLOAD.equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString()))) {
+                        && (DOWNLOAD.equals(r.getUrl().toString()) || "https://www.deepseek.com/".equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
                     catch (android.content.ActivityNotFoundException ignored) {
                         android.widget.Toast.makeText(MainActivity.this, "请在浏览器打开 " + r.getUrl(),
