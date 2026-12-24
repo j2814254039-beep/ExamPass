@@ -12,10 +12,16 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import android.view.Display;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -40,6 +46,9 @@ public final class MainActivity extends Activity {
     private WebView view;
     private ValueCallback<Uri[]> chooser;
     private final Bridge bridge = new Bridge();
+    private static final long INTERACTIVE_REFRESH_MS = 1500L;
+    private final Handler refreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable resetWindowRefresh = () -> setWindowRefreshRate(0f);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -47,6 +56,11 @@ public final class MainActivity extends Activity {
         view = new WebView(this);
         root.addView(view);
         setContentView(root);
+        // Android 15+ votes only while this view is drawing; static pages can idle.
+        if (Build.VERSION.SDK_INT >= 35) {
+            view.setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+        }
+        view.setOnScrollChangeListener((v, x, y, oldX, oldY) -> requestInteractiveRefresh());
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v, w) -> {
@@ -101,6 +115,69 @@ public final class MainActivity extends Activity {
         view.addJavascriptInterface(bridge, "ExamPass");
         if (Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::onBackPressed);
         view.loadUrl(START);
+    }
+
+    // Give older and non-ARR displays a temporary window-level preference as well.
+    // The system still decides the actual rate, including user and battery policies.
+    private void requestInteractiveRefresh() {
+        if (view == null || !view.hasWindowFocus()) return;
+        if (getWindow().getAttributes().preferredRefreshRate > 60.5f) {
+            deferRefreshReset();
+            return;
+        }
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power != null && power.isPowerSaveMode()) {
+            clearInteractiveRefresh();
+            return;
+        }
+        Display display = view.getDisplay();
+        if (display == null) return;
+        Display.Mode current = display.getMode();
+        float preferred = current.getRefreshRate();
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+                    && mode.getPhysicalHeight() == current.getPhysicalHeight()) {
+                preferred = Math.max(preferred, mode.getRefreshRate());
+            }
+        }
+        if (preferred <= 60.5f) return;
+        setWindowRefreshRate(preferred);
+        deferRefreshReset();
+    }
+
+    private void deferRefreshReset() {
+        refreshHandler.removeCallbacks(resetWindowRefresh);
+        refreshHandler.postDelayed(resetWindowRefresh, INTERACTIVE_REFRESH_MS);
+    }
+
+    private void setWindowRefreshRate(float rate) {
+        WindowManager.LayoutParams attrs = getWindow().getAttributes();
+        if (attrs.preferredRefreshRate == rate) return;
+        attrs.preferredRefreshRate = rate;
+        getWindow().setAttributes(attrs);
+    }
+
+    private void clearInteractiveRefresh() {
+        refreshHandler.removeCallbacks(resetWindowRefresh);
+        setWindowRefreshRate(0f);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE
+                || action == MotionEvent.ACTION_UP) requestInteractiveRefresh();
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) requestInteractiveRefresh();
+        else clearInteractiveRefresh();
+    }
+
+    @Override protected void onPause() {
+        clearInteractiveRefresh();
+        super.onPause();
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
@@ -346,6 +423,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy(){
+        clearInteractiveRefresh();
         worker.shutdownNow();
         bridge.releaseFolder();
         view.destroy();

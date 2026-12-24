@@ -80,4 +80,8 @@ ANDROID_PLATFORM=android-36 EXAMPASS_PREVIEW=1 npm run android
 
 生成 `release/ExamPass-0.5.0-android-preview.apk`，独立包名 `app.exampass.local.preview`，应用名称「ExamPass 验收版」。默认使用独立开发签名（`build/acceptance-preview.keystore`），可用 `EXAMPASS_KEYSTORE` 指向私有、持续保留的验收签名。签名文件不提交、不上传。每次预览采用递增时间戳 versionCode（可通过 `EXAMPASS_PREVIEW_CODE` 指定），同签名验收包可覆盖升级；原有正式版保持独立。验收版首次安装需重新配资料与 AI Key，正式版更新及发布流程不变。
 
+### Android 高刷新率验收
+
+在支持 90/120 Hz 的真机上，关闭省电模式并在系统显示设置中允许应用使用高刷新率。开启开发者选项的「显示刷新率」，进入 ExamPass 后滚动题目、资料库和首页，确认交互期间刷新率可回升到设备允许的高刷新率；静止后降频正常。对照 60 Hz 设备检查显示、点击和返回正常。刷新率请求是系统提示，不保证覆盖厂商按应用限帧、用户设置或温控策略。系统刷新率与 WebView 实际绘制 FPS 是两个指标。
+
 浏览器测试可用 `CHROME=/path/to/chrome UI_TIMEOUT_MS=15000 npm run test:ui` 指定 Chromium 和超时，适合较慢的构建机器。
