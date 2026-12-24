@@ -1,3 +1,4 @@
+import { manualAnswer } from './quiz.ts'
 import {lastAnswer} from './progress.ts'
 import {usePage} from './StudyViews.tsx'
 import { useState } from 'react'
@@ -134,7 +135,8 @@ export function BankManageView({
   const answered = items.filter((x) => lastAnswer(x.e))
   const correctCount = answered.filter((x) => lastAnswer(x.e)?.correct).length
   const wrongItems = items.filter((x) => x.e?.wrong)
-  const rate = answered.length ? Math.round((correctCount / answered.length) * 100) : 0
+  const gradedCount = answered.filter(x=>lastAnswer(x.e)?.correct !== null).length
+  const rate = gradedCount ? Math.round((correctCount / gradedCount) * 100) : 0
 
   const matchFilters = (x: (typeof items)[number]) =>
     (sectionFilter === 'all' || x.section === sectionFilter) &&
@@ -562,6 +564,8 @@ export function BankManageView({
                           </div>
                         </div>
                         <p className="q-row-stem">{q.stem}</p>
+                        {q.source.kind==='original' && (q.answer.origin==='missing'||q.answer.origin==='ai'||q.answer.origin==='user') &&
+                          <AnswerEditor key={q.answer.values.join('、')} q={q} save={next=>onUpdateBank(b=>({questions:b.questions.map((x,j)=>i===j?next:x)}))}/>}
                         <small className="muted">出处：{originSummary(q, bank)}</small>
                       </article>
                     ))}
@@ -661,8 +665,8 @@ export function BankManageView({
                         <summary>历史作答记录（{e.history.length} 次）</summary>
                         <div className="stack">
                           {e.history.map((a, n) => (
-                            <p key={n} className={a.correct ? 'good' : 'bad'}>
-                              第 {n + 1} 次：{a.correct ? '正确' : '有误'}　作答：{a.values.join('、')}
+                            <p key={n} className={a.correct===null ? 'muted' : a.correct ? 'good' : 'bad'}>
+                              第 {n + 1} 次：{a.correct===null ? '待判定' : a.correct ? '正确' : '有误'}　作答：{a.values.join('、')}
                             </p>
                           ))}
                         </div>
@@ -776,4 +780,22 @@ export function BankManageView({
       )}
     </div>
   )
+}
+
+function AnswerEditor({q,save}:{q:Question;save:(q:Question)=>void}) {
+  const [value,setValue]=useState(q.answer.values.join('、'))
+  const [error,setError]=useState('')
+  return <details>
+    <summary>{q.answer.origin==='missing'?'暂无答案 · 补充参考答案':q.answer.origin==='ai'?'AI 参考答案 · 人工修正':'手动参考答案 · 编辑'}</summary>
+    <form className="stack" onSubmit={e=>{
+      e.preventDefault()
+      try { save(manualAnswer(q,value));setError('') } catch(e) { setError(e instanceof Error?e.message:String(e)) }
+    }}>
+      <small>选择与配对题填选项编号，多项用顿号或换行分隔；填空按顺序填写；判断题填正确或错误。保存后可重新练习，历史作答不会被改写。</small>
+      {q.options.length>0&&<p>{q.options.map(o=>o.id+'. '+o.text).join('；')}</p>}
+      <textarea aria-label="参考答案" value={value} onChange={e=>setValue(e.target.value)}/>
+      <button className="outline" type="submit">保存参考答案</button>
+      {error&&<p role="alert">{error}</p>}
+    </form>
+  </details>
 }

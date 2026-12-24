@@ -43,7 +43,7 @@ export function filterPool(bank: Bank, config: SessionConfig): number[] {
     if (config.type !== 'all' && q.type !== config.type) return
     if (config.origin !== 'all' && q.source.kind !== config.origin) return
     const last=lastAnswer(e)
-    if(config.repeat==='skip_correct' && last && (!e?.wrong || last.correct))return
+    if(config.repeat==='skip_correct' && last && last.correct !== null && (!e?.wrong || last.correct))return
     if(config.repeat==='unseen' && last) return
     if (config.repeat === 'wrong_only' && !e?.wrong) return
     out.push(i)

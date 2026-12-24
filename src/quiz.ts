@@ -21,12 +21,12 @@ export type Question = {
   options: Item[]
   left?: Item[]
   source: { kind: 'original' | 'derived'; refs: string[] }
-  answer: Evidence & { values: string[] }
+  answer: { origin: Evidence['origin'] | 'missing' | 'user'; refs: string[]; values: string[] }
   explanation: Evidence & { text: string; comparison?: boolean }
   rubric: null | (Evidence & { criteria: { criterion: string; points: number }[] })
 }
 export type DialogMessage = { role: 'user' | 'assistant'; content: string }
-export type Attempt = { at?: number; ms?: number; values: string[]; correct: boolean; feedback?: string }
+export type Attempt = { at?: number; ms?: number; values: string[]; correct: boolean | null; feedback?: string }
 export type Entry = {
   uid?:string
   annotations?: Annotation[]
@@ -123,7 +123,10 @@ export const DEFAULT_AI_CONFIG: AiConfig = {
   apiUrl: 'https://api.deepseek.com/chat/completions',
   model: 'deepseek-flash',
 }
+export const ANSWER_MATCHES = { strict: '严格匹配', ignore_case: '忽略大小写', initial_case: '允许首字母大小写不同' } as const
+export type AnswerMatch = keyof typeof ANSWER_MATCHES
 export type Data = {
+  answerMatch?: AnswerMatch
   instant?:boolean
   schemaVersion?: number
   reading?: ReadingPrefs
@@ -211,13 +214,36 @@ export function compareNatural(a: string, b: string): number {
 export function sortSections(list: Iterable<string>): string[] {
   return Array.from(new Set(list)).sort(compareNatural)
 }
-export function correctAnswer(q: Question, values: string[]) {
+export const hasAnswer = (q: Question) => q.answer.values.length > 0
+export function responseCount(q: Question) {
+  if (q.type === 'matching') return q.left?.length || 1
+  if (q.type === 'fill_blank') return q.answer.values.length || Math.max(1, (q.stem.match(/_{2,}|[（(]\s*[）)]/g) || []).length)
+  return 1
+}
+export function manualAnswer(q: Question, raw: string): Question {
+  const lines = (q.type==='fill_blank' && responseCount(q)===1 ? [raw.trim()] : raw.trim().split(/[、,，\n]+/)).map(v=>v.trim()).filter(Boolean)
+  if (!lines.length) throw Error('请输入参考答案。')
+  const values = q.type === 'short_answer' ? [raw.trim()] : lines
+  const ids = new Set(q.options.map(o=>o.id))
+  if (['single_choice','multiple_choice','matching'].includes(q.type) && (new Set(values).size !== values.length || !values.every(v=>ids.has(v)))) throw Error('请填写有效的选项编号。')
+  if (q.type === 'true_false' && !['正确','错误'].includes(values[0])) throw Error('请输入正确或错误。')
+  if (q.type !== 'multiple_choice' && values.length !== responseCount(q)) throw Error('答案数量不匹配。')
+  return {...q, answer: {origin:'user', refs:[], values}, explanation:{origin:'material',refs:q.source.refs,text:''},rubric:null}
+}
+export function correctAnswer(q: Question, values: string[], mode: AnswerMatch = 'strict') {
   const expected = q.answer.values
+  const normalize = (value: string) => {
+    const s = value.trim()
+    if (q.type !== 'fill_blank') return s
+    if (mode === 'ignore_case') return s.toLowerCase()
+    if (mode === 'initial_case') return s.replace(/^[A-Z]/, c => c.toLowerCase())
+    return s
+  }
   return (
-    values.length === expected.length &&
+    expected.length > 0 && values.length === expected.length &&
     (q.type === 'multiple_choice'
       ? expected.every((x) => values.includes(x))
-      : expected.every((x, i) => x.trim() === values[i].trim()))
+      : expected.every((x, i) => normalize(x) === normalize(values[i])))
   )
 }
 export function citations(q: Question, pages: Page[], full = true) {
@@ -242,10 +268,14 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
     return '题干或题型不完整'
   if (q.source?.kind !== 'original' && !(allowNew && q.source?.kind === 'derived'))
     return '题目来源不符合本次出题范围'
-  if (!refsOk(q.source.refs) || !evidence(q.answer) || !evidence(q.explanation)) return '缺少可查证的引用'
-  if (!nonempty(q.explanation.text)) return '缺少文字解析'
+  if (!refsOk(q.source.refs) || !q.answer || !evidence(q.explanation)) return '缺少可查证的引用'
   const values = q.answer.values
-  if (!Array.isArray(values) || !values.length || !values.every(nonempty)) return '答案缺失'
+  const missing = q.answer.origin === 'missing' && q.source.kind === 'original'
+  const manual = q.answer.origin === 'user' && q.source.kind === 'original'
+  if (!Array.isArray(values) || (missing ? values.length !== 0 : !values.length || !values.every(nonempty))) return '答案缺失'
+  if (!missing && !manual && !evidence(q.answer as Evidence)) return '缺少可查证的答案引用'
+  if ((missing || manual) && (!Array.isArray(q.answer.refs) || q.answer.refs.length)) return '答案来源无效'
+  if (!missing && !manual && !nonempty(q.explanation.text)) return '缺少文字解析'
   const choice = q.type === 'single_choice' || q.type === 'multiple_choice'
   const validList = (items: Item[] | undefined) =>
     Array.isArray(items) &&
@@ -256,7 +286,7 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
     if (
       !validList(q.left) ||
       !validList(q.options) ||
-      q.left!.length !== values.length ||
+      (!missing && q.left!.length !== values.length) ||
       new Set(values).size !== values.length ||
       !values.every((v) => q.options.some((o) => o.id === v))
     )
@@ -272,10 +302,10 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
     )
       return '答案与选项不匹配'
   } else if (q.options.length) return '题型和选项不符'
-  if (q.type === 'true_false' && !['正确', '错误'].includes(values[0])) return '判断题答案不明确'
-  if (!['multiple_choice', 'fill_blank', 'matching'].includes(q.type) && values.length !== 1)
+  if (!missing && q.type === 'true_false' && !['正确', '错误'].includes(values[0])) return '判断题答案不明确'
+  if (!missing && !['multiple_choice', 'fill_blank', 'matching'].includes(q.type) && values.length !== 1)
     return '答案数量不符'
-  if (q.type === 'short_answer') {
+  if (q.type === 'short_answer' && !(missing || manual)) {
     const rubric = q.rubric
     if (
       !rubric ||
@@ -336,8 +366,11 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
     if (!prior) {
       unique.set(key, questions.length)
       questions.push(normalized)
-    } else if (prior.source.kind === q.source.kind)
-      prior.source.refs = [...new Set([...prior.source.refs, ...q.source.refs])]
+    } else if (prior.source.kind === q.source.kind) {
+      const refs = [...new Set([...prior.source.refs, ...q.source.refs])]
+      if (!hasAnswer(prior) && hasAnswer(q)) questions[idx!] = {...normalized,source:{...normalized.source,refs}}
+      else prior.source.refs = refs
+    }
     else if (q.source.kind === 'original') questions[idx!] = normalized
   }
   return { questions, review, notice: batch.notice }
@@ -378,14 +411,59 @@ function matchTable(lines: string[]) {
   return { stem: lines[start - 1], left, options, values }
 }
 
+// A trailing answer sheet is accepted only after an explicit heading, within
+// the same document, and for question numbers unique in that document.
+export const answerHeading = /^(?:#{1,6}\s*)?(?:参考答案|正确答案|答案汇总|答案|answer\s*key|answers)\s*[：:]?\s*$/i
+const numbered = /^\s*(\d+)[.、．)]\s*/
+const splitQuestions = (text: string) => text.split(/\n(?=[ \t]*(?![^\n]*\t)(?:\d+[.、．)]|题目[：:]))/)
+function separateAnswerSheets(pages: Page[]) {
+  const groups = new Map<string, Page[]>()
+  for (const page of pages) {
+    const key = page.file ?? ''
+    groups.set(key, [...(groups.get(key) ?? []), page])
+  }
+  const heads = new Map<string, string>()
+  const keys = new Map<string, Map<string, { value: string; ref: string } | null>>()
+  const questionCounts = new Map<string, Map<string, number>>()
+  for (const [file, items] of groups) {
+    let inAnswers = false
+    const answers = new Map<string, { value: string; ref: string } | null>()
+    const counts = new Map<string, number>()
+    for (const page of items) {
+      const body: string[] = []
+      for (const line of page.text.split('\n')) {
+        if (answerHeading.test(line.trim())) { inAnswers = true; continue }
+        if (!inAnswers) { body.push(line); continue }
+        // Numbered entries need an explicit delimiter; never infer a key
+        // from its position or borrow one from a different file.
+        const matches = [...line.matchAll(/(?:^|[ \t]+)(\d+)[.、．)：:]\s*(.+?)(?=[ \t]+\d+[.、．)：:]|$)/g)]
+        for (const match of matches) {
+          const n = String(Number(match[1]))
+          const value = match[2].trim()
+          if (value) answers.set(n, answers.has(n) ? null : { value, ref: page.id })
+        }
+      }
+      const text = body.join('\n')
+      heads.set(page.id, text)
+      for (const part of splitQuestions(text)) {
+        const n = part.match(numbered)?.[1]
+        if (n) counts.set(String(Number(n)), (counts.get(String(Number(n))) ?? 0) + 1)
+      }
+    }
+    keys.set(file, answers)
+    questionCounts.set(file, counts)
+  }
+  return { heads, keys, questionCounts }
+}
 export function localExtract(pages: Page[]) {
   const questions: Question[] = []
   const review: Review[] = []
+  const sheets = separateAnswerSheets(pages)
   for (const page of pages) {
     const info = { origin: 'material' as const, refs: [page.id] }
     const source = { kind: 'original' as const, refs: info.refs }
     const section = fileSection(page.file) || undefined
-    for (const part of page.text.split(/\n(?=[ \t]*(?![^\n]*\t)(?:\d+[.、．)]|题目[：:]))/)) {
+    for (const part of splitQuestions(sheets.heads.get(page.id) ?? page.text)) {
       const lines = part
         .split(/\n/)
         .map((s) => s.trim())
@@ -409,10 +487,16 @@ export function localExtract(pages: Page[]) {
         })
         continue
       }
-      const a = lines.findIndex((l) => /^(?:(?:正确|参考)?答案|answer)\s*[:：]/i.test(l))
-      if (a < 1) continue
-      const key = lines[a].replace(/^[^：:]*[：:]\s*/, '').trim()
-      const expl = lines[a + 1]?.match(/^(?:解析|explanation)\s*[:：]\s*(.*)/i)?.[1]
+      const inline = lines.findIndex((l) => /^(?:(?:正确|参考)?答案|answer)\s*[:：]/i.test(l))
+      const number = lines[0]?.match(numbered)?.[1]
+      const file = page.file ?? ''
+      const n = number ? String(Number(number)) : ''
+      const tail = n && sheets.questionCounts.get(file)?.get(n) === 1 ? sheets.keys.get(file)?.get(n) : null
+      if (inline === 0) continue
+      const a = inline > 0 ? inline : lines.length
+      const key = inline > 0 ? lines[a].replace(/^[^：:]*[：:]\s*/, '').trim() : tail?.value || ''
+      const answerInfo = inline > 0 ? info : tail ? { ...info, refs: [tail.ref] } : info
+      const expl = inline > 0 ? lines[a + 1]?.match(/^(?:解析|explanation)\s*[:：]\s*(.*)/i)?.[1] : undefined
       const from = lines.slice(0, a).findIndex((l) => /^[A-Z][.、．:：)]\s*.+$/.test(l))
       const stem = lines
         .slice(0, from > 0 ? from : a)
@@ -422,6 +506,24 @@ export function localExtract(pages: Page[]) {
         values: string[],
         options: Item[] = []
       let text = ''
+      if (!key) {
+        // Only keep unmistakable numbered questions offline; prose still
+        // requires intelligent extraction, and ambiguous answer keys stay pending.
+        if (!number || !stem.trim()) continue
+        if (from > 0) {
+          const choices = lines.slice(from, a).map(oneItem)
+          if (choices.length < 2 || choices.some(c=>!c)) continue
+          options = choices as Item[]
+          type = /多选|multiple choice/i.test(stem) ? 'multiple_choice' : 'single_choice'
+        } else if (/_{2,}/.test(stem)) type = 'fill_blank'
+        else if (/判断题|true\s*[/／]\s*false/i.test(stem)) type = 'true_false'
+        else if (/[？?]$/.test(stem) || /^(?:简述|说明|解释|论述|请回答)/.test(stem)) type = 'short_answer'
+        else continue
+        questions.push({ section, stem, type, options, source,
+          answer: { origin:'missing', refs:[], values:[] },
+          explanation:{...info,text:''}, rubric:null })
+        continue
+      }
       if (from > 0) {
         const choices = lines.slice(from, a).map(oneItem)
         if (choices.some((c) => !c)) {
@@ -458,8 +560,8 @@ export function localExtract(pages: Page[]) {
         type,
         options,
         source,
-        answer: { ...info, values },
-        explanation: { ...info, text: expl || text, comparison: !expl },
+        answer: { ...answerInfo, values },
+        explanation: { ...(expl ? info : { ...info, refs: [...new Set([...info.refs, ...answerInfo.refs])] }), text: expl || text, comparison: !expl },
         rubric: null,
       })
     }

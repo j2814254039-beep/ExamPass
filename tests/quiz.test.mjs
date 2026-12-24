@@ -84,3 +84,38 @@ test('natural chapter and filename sorting orders 1, 2, ..., 10 properly', () =>
     ['CN-PPT_Flutter_CH01.pptx', 'PPT_Flutter_CH02_A.pptx', 'PPT_Flutter_CH02_B.pptx', 'PPT_Flutter_CH10.pptx'],
   )
 })
+test('configurable fill-blank matching preserves strict matching for choice ids', () => {
+  const q = { ...questions[0], type: 'fill_blank', answer: { ...questions[0].answer, values: ['HelloWorld'] } }
+  assert.equal(correctAnswer(q, ['helloWorld']), false)
+  assert.equal(correctAnswer(q, ['helloWorld'], 'initial_case'), true)
+  assert.equal(correctAnswer(q, ['helloworld'], 'initial_case'), false)
+  assert.equal(correctAnswer(q, ['helloworld'], 'ignore_case'), true)
+  assert.equal(correctAnswer(questions[0], [questions[0].answer.values[0].toLowerCase()], 'ignore_case'), false)
+})
+test('offline extracts a trailing answer sheet across pages and cites the answer page', () => {
+  const p = [
+    { id:'P1', label:'1', file:'exam.txt', text:'1. Stack?\nA. LIFO\nB. FIFO\n2. Name ____' },
+    { id:'P2', label:'2', file:'exam.txt', text:'参考答案\n1. A\n2. Jane' },
+  ]
+  const { questions } = localExtract(p)
+  assert.equal(questions.length, 2)
+  assert.deepEqual(questions.map(q=>q.answer.values), [['A'],['Jane']])
+  assert.deepEqual(questions[0].source.refs,['P1'])
+  assert.deepEqual(questions[0].answer.refs,['P2'])
+  assert.ok(localExtract([{...p[0],file:'different.txt'},p[1]]).questions.every(q=>q.answer.origin==='missing'))
+  assert.ok(localExtract([p[0],{...p[1],text:'参考答案\n1. A\n1. B'}]).questions.every(q=>q.answer.origin==='missing'))
+})
+test('complete unanswered originals survive validation and reference answers can be manually supplied', async () => {
+  const {manualAnswer,responseCount} = await import('../src/quiz.ts')
+  const p=[{id:'P1',label:'1',text:'1. What is ____ plus ____?\n2. Choose?\nA. Yes\nB. No'}]
+  const {questions} = localExtract(p)
+  assert.equal(questions.length,2)
+  assert.ok(questions.every(q=>q.answer.origin==='missing'))
+  assert.equal(responseCount(questions[0]),2)
+  assert.equal(correctAnswer(questions[0],[]),false)
+  assert.throws(()=>manualAnswer(questions[1],'C'))
+  const filled=manualAnswer(questions[1],'A')
+  assert.equal(filled.answer.origin,'user')
+  assert.equal(correctAnswer(filled,['A']),true)
+  assert.equal(validate({questions:[questions[1],filled],review:[],notice:''},p).questions[0].answer.origin,'user')
+})
