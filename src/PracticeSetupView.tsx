@@ -1,3 +1,5 @@
+import { progress } from './progress.ts'
+import { Stats } from './StudyViews.tsx'
 import { useState } from 'react'
 import { ArrowLeft, Play, Shuffle, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { sectionOf, sortSections, types, type Bank, type Question } from './quiz.ts'
@@ -13,6 +15,7 @@ import {
 } from './session.ts'
 
 const COUNT_OPTIONS: { value: number | 'all'; label: string }[] = [
+  { value: 1, label: '1 题' },
   { value: 5, label: '5 题（快速热身）' },
   { value: 10, label: '10 题' },
   { value: 20, label: '20 题（推荐）' },
@@ -30,6 +33,9 @@ export function PracticeSetupView({
   onOpenManage,
   onOpenBanks,
   onStart,
+  instant,
+  toggle,
+  onRead,
 }: {
   bank: Bank
   initialConfig?: SessionConfig
@@ -37,7 +43,10 @@ export function PracticeSetupView({
   onResume?: () => void
   onOpenManage: () => void
   onOpenBanks: () => void
-  onStart: (config: SessionConfig, ids: number[], clearPreviousResults: boolean) => void
+  instant: boolean
+  toggle: (v: boolean) => void
+  onRead: (sec: string) => void
+  onStart: (config: SessionConfig, ids: number[]) => void
 }) {
   const [config, setConfig] = useState<SessionConfig>(initialConfig)
 
@@ -48,141 +57,52 @@ export function PracticeSetupView({
 
   const pool = filterPool(bank, config)
   const targetCount = config.count === 'all' ? pool.length : Math.min(config.count, pool.length)
-  const answeredCount = Object.values(bank.entries).filter((e) => e.result).length
-  const correctCount = Object.values(bank.entries).filter((e) => e.result?.correct).length
-  const wrongCount = Object.values(bank.entries).filter((e) => e.wrong).length
-  const unseenCount = bank.questions.filter(
-    (_, i) => !bank.entries[i]?.result && !(bank.entries[i]?.history?.length || 0),
-  ).length
-
-  function launch(nextConfig: SessionConfig) {
-    const ids = pickSessionIds(bank, nextConfig)
-    if (!ids.length) return
-    const shouldClear = nextConfig.repeat === 'all' || nextConfig.repeat === 'wrong_only'
-    onStart(nextConfig, ids, shouldClear)
+  const p = progress(bank, config.section)
+  const fresh = Math.min(targetCount, filterPool(bank, { ...config, repeat: 'unseen' }).length)
+  const note = bank.notes?.find((n) => n.section === config.section)
+  function launch(config: SessionConfig) {
+    const ids = pickSessionIds(bank, config)
+    if (ids.length) onStart(config, ids)
   }
-
   return (
     <div className="page-view">
-      <div className="page-head between">
-        <div className="row">
-          <button className="outline" onClick={onOpenBanks}>
-            <ArrowLeft />
-            题库列表
-          </button>
-          <div>
-            <h1 data-pose="write">开始练习 · {bank.name}</h1>
-            <p className="muted">先设置本轮题量、刷法与是否跳过已做对的题，再开始答题</p>
-          </div>
-        </div>
-        <div className="row manage-head-actions">
-          {onResume && (
-            <button data-pose="go" className="outline tinted" onClick={onResume}>
-              <Play size={15} />
-              继续当前答题
-            </button>
-          )}
-          <button data-pose="hint" className="outline" onClick={onOpenManage}>
-            <SlidersHorizontal size={16} />
-            管理本题库
-          </button>
-        </div>
+      <div className="between">
+        <button className="outline" onClick={onOpenBanks}>
+          <ArrowLeft />
+          章节列表
+        </button>
+        <button className="link" onClick={onOpenManage}>
+          管理本题库
+        </button>
       </div>
-
-      {activeSessionSummary && onResume && (
-        <div className="scope-banner between">
-          <span>
-            当前已有进行中的练习：<b>{activeSessionSummary}</b>
-          </span>
-          <button className="solid compact-btn" onClick={onResume}>
-            继续上次练习
+      <div>
+        <small>{bank.name}</small>
+        <h1>{config.section === 'all' ? '跨章节综合练习' : config.section}</h1>
+      </div>
+      <Stats values={{ 已练: p.done + '/' + p.total, 未做新题: p.left, 正确率: p.rate, 待复习: p.wrong }} />
+      {config.section !== 'all' && (
+        <div className="stack">
+          {note && (
+            <details className="card">
+              <summary>本章总结</summary>
+              {note.summary}
+            </details>
+          )}
+          <button className="link" onClick={() => onRead(config.section)}>
+            查看本章原文
+            <ArrowLeft style={{ transform: 'rotate(180deg)' }} />
           </button>
         </div>
       )}
-
-      <div className="stat-grid">
-        <div className="card stat">
-          <span className="muted">题库总题数</span>
-          <strong>{bank.questions.length}</strong>
-        </div>
-        <div className="card stat">
-          <span className="muted">未做新题</span>
-          <strong>{unseenCount}</strong>
-        </div>
-        <div className="card stat">
-          <span className="muted">已做对</span>
-          <strong className="good">{correctCount}</strong>
-        </div>
-        <div className="card stat">
-          <span className="muted">待复习错题</span>
-          <strong className={wrongCount ? 'bad' : ''}>{wrongCount}</strong>
-        </div>
-      </div>
-
-      <section className="card stack">
-        <h3>
-          <Sparkles size={18} />
-          快捷开刷
-        </h3>
-        <div className="preset-grid">
-          <button
-            type="button"
-            className="preset-card"
-            data-pose="go"
-            disabled={unseenCount === 0}
-            onClick={() =>
-              launch({
-                ...DEFAULT_SESSION_CONFIG,
-                count: 20,
-                order: 'balanced',
-                repeat: 'unseen',
-              })
-            }
-          >
-            <strong>随机 20 道新题</strong>
-            <small>跨章节均衡抽题，仅从未做过的新题中抽取（剩余 {unseenCount} 题）</small>
-          </button>
-          <button
-            type="button"
-            className="preset-card"
-            data-pose="write"
-            disabled={bank.questions.length - correctCount === 0}
-            onClick={() =>
-              launch({
-                ...DEFAULT_SESSION_CONFIG,
-                count: 20,
-                order: 'balanced',
-                repeat: 'skip_correct',
-              })
-            }
-          >
-            <strong>跳过已做对 · 20 题</strong>
-            <small>专注未做题与错题，不重复刷已答对的题（可选 {bank.questions.length - correctCount} 题）</small>
-          </button>
-          <button
-            type="button"
-            className="preset-card"
-            data-pose="hint"
-            disabled={wrongCount === 0}
-            onClick={() =>
-              launch({
-                ...DEFAULT_SESSION_CONFIG,
-                count: 20,
-                order: 'random',
-                repeat: 'wrong_only',
-              })
-            }
-          >
-            <strong>错题冲刺（最多 20 题）</strong>
-            <small>乱序重练本题库错题本中的题目（当前 {wrongCount} 道错题）</small>
-          </button>
-        </div>
-      </section>
-
+      {activeSessionSummary && (
+        <button className="outline" onClick={onResume}>
+          继续当前答题 · {activeSessionSummary}
+        </button>
+      )}
       <section className="card stack">
         <h3>
           <Shuffle size={18} />
-          自定义本轮练习
+          本轮练习
         </h3>
         <div className="setup-grid">
           <label className="field">
@@ -263,7 +183,7 @@ export function PracticeSetupView({
           </label>
 
           <label className="field">
-            已做题目过滤（是否允许已做对）
+            选题范围
             <select
               aria-label="已做题目过滤"
               value={config.repeat}
@@ -278,6 +198,10 @@ export function PracticeSetupView({
           </label>
         </div>
 
+        <label className="row">
+          <input type="checkbox" checked={instant} onChange={(e) => toggle(e.target.checked)} />
+          单选题和判断题点选后立即判题
+        </label>
         <div className="between setup-foot">
           <div className="stack" style={{ gap: 2 }}>
             <span>
@@ -288,7 +212,7 @@ export function PracticeSetupView({
                 ? '当前筛选下没有可选题目，可将「已做题目过滤」切换为「允许所有题（含已做对）」。'
                 : config.repeat === 'all' || config.repeat === 'wrong_only'
                   ? '开始本轮时将重置抽中题目的当前作答状态以便重刷（历史记录与错题标记会保留）。'
-                  : `本题库累计已答 ${answeredCount} / ${bank.questions.length} 题。`}
+                  : `新题 ${fresh} 道，补充错题 ${targetCount - fresh} 道。`}
             </small>
           </div>
           <button

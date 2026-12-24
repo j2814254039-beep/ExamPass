@@ -1,0 +1,303 @@
+import { useState } from 'react'
+import { ChevronRight, ChevronLeft, History } from 'lucide-react'
+import { LabMeter, WorldLines } from './LabMeter.tsx'
+import { type Bank, type ThemeId, sectionOf, sortSections } from './quiz.ts'
+import { day, duration, summary, progress, type Round, type ResponseRecord } from './progress.ts'
+
+export function usePage<T>(list: T[], key: string, size = 20, initial = 0) {
+  const [position, set] = useState({ key, page: initial })
+  const pages = Math.ceil(list.length / size)
+  const page = Math.max(0, Math.min(pages - 1, position.key === key ? position.page : initial))
+  if (position.key !== key || position.page !== page) set({ key, page })
+  const start = page * size
+  const controls = pages > 1 && (
+    <div className="pager">
+      <button className="outline" disabled={!page} onClick={() => set({ key, page: page - 1 })}>
+        <ChevronLeft />
+        上一页
+      </button>
+      <span aria-live="polite">
+        {page + 1} / {pages}
+      </span>
+      <button className="outline" disabled={page + 1 >= pages} onClick={() => set({ key, page: page + 1 })}>
+        下一页
+        <ChevronRight />
+      </button>
+    </div>
+  )
+  return { items: list.slice(start, start + size), controls, start }
+}
+export function Stats({ values }: { values: Record<string, string | number> }) {
+  return (
+    <dl className="study-stats">
+      {Object.entries(values).map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+function sessions(banks: Bank[]) {
+  return banks
+    .flatMap((bank) => (bank.rounds ?? []).map((round) => ({ bank, round })))
+    .sort((a, b) => b.round.at - a.round.at)
+}
+function today(banks: Bank[]) {
+  const now = day(Date.now())
+  return summary(sessions(banks).flatMap((x) => x.round.items.filter((i) => day(i.at) === now)))
+}
+export function Dashboard({
+  banks,
+  theme,
+  open,
+  resume,
+  history,
+  replay,
+  restore,
+  actions,
+}: {
+  actions: (b: Bank) => React.ReactNode
+  banks: Bank[]
+  theme: ThemeId
+  open: (b: Bank) => void
+  resume: (b: Bank) => void
+  history: () => void
+  replay: () => void
+  restore: () => void
+}) {
+  const lab = theme === 'steins-gate' || theme === 'steins-gate-light'
+  const daily = today(banks)
+  const totals = banks.map((b) => progress(b))
+  const page = usePage(banks, 'banks')
+  return (
+    <div className="page-view home-view">
+      <section className="home-hero">
+        {lab && <WorldLines />}
+        <div className="hero-copy stack">
+          {lab && <LabMeter day={theme === 'steins-gate-light'} />}
+          <h1>今日练习 {daily.count} 题</h1>
+          <p className="hero-meta">
+            正确率 {daily.rate}　·　用时 {duration(daily.ms)}
+          </p>
+          <div className="row hero-actions">
+            <button className="solid hero-light" onClick={history}>
+              <History />
+              学习记录
+            </button>
+            <button className="outline hero-ghost" onClick={replay}>
+              新手引导
+            </button>
+          </div>
+        </div>
+      </section>
+      <Stats
+        values={{
+          题库: banks.length,
+          总题数: totals.reduce((n, x) => n + x.total, 0),
+          累计已练: totals.reduce((n, x) => n + x.done, 0),
+          待复习: totals.reduce((n, x) => n + x.wrong, 0),
+        }}
+      />
+      <div className="between">
+        <h2>我的题库</h2>
+        {!banks.some((b) => b.id === 'sample') && (
+          <button className="link" onClick={restore}>
+            恢复示例题库
+          </button>
+        )}
+      </div>
+      <div className="chapter-grid">
+        {page.items.map((b, i) => {
+          const p = totals[page.start + i]
+          return (
+            <article key={b.id} className="card study-bank">
+              <button className="bank-link" onClick={() => open(b)}>
+                <strong>{b.name}</strong>
+                <ChevronRight />
+                <span>
+                  {new Set(b.questions.map((q) => sectionOf(q, b.pages))).size} 章 · 已练 {p.done}/{p.total}{' '}
+                  题
+                </span>
+                <progress value={p.done} max={p.total || 1} />
+                <small>
+                  正确率 {p.rate}　·　待复习 {p.wrong} 题
+                </small>
+              </button>
+              {b.run && (
+                <button className="outline" onClick={() => resume(b)}>
+                  继续当前答题
+                </button>
+              )}
+              {actions(b)}
+            </article>
+          )
+        })}
+      </div>
+      {page.controls}
+    </div>
+  )
+}
+export function LearningHistory({ banks, open }: { banks: Bank[]; open: (b: Bank, r: Round) => void }) {
+  const [period, choose] = useState('全部')
+  const start = new Date()
+  start.setHours(0, 0, 0, 0)
+  if (period === '本周') start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+  if (period === '本月') start.setDate(1)
+  const dates = new Map<string, ResponseRecord[]>()
+  const rows = sessions(banks).filter(({ round }) => {
+    const matches = round.items.filter((i) => period === '全部' || i.at >= start.getTime())
+    for (const i of matches) {
+      const d = day(i.at)
+      if (!dates.has(d)) dates.set(d, [])
+      dates.get(d)!.push(i)
+    }
+    return matches.length > 0
+  })
+  const sum = summary([...dates.values()].flat())
+  const page = usePage(rows, period)
+  const days = usePage([...dates.keys()].sort().reverse(), period, 7)
+  return (
+    <div className="page-view">
+      <h1>学习记录</h1>
+      <div className="row">
+        {['今日', '本周', '本月', '全部'].map((p) => (
+          <button
+            key={p}
+            className={period === p ? 'solid' : 'outline'}
+            aria-pressed={period === p}
+            onClick={() => choose(p)}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+      <Stats values={{ 刷题量: sum.count, 答对: sum.correct, 正确率: sum.rate, 用时: duration(sum.ms) }} />
+      {!sum.count ? (
+        <p>这段时间还没有答题记录。旧版没有时间的答题只计入题库进度。</p>
+      ) : (
+        <>
+          <section className="card stack">
+            <h2>每日练习</h2>
+            {days.items.map((d) => {
+              const s = summary(dates.get(d)!)
+              return (
+                <div key={d}>
+                  <div className="between">
+                    <strong>{d}</strong>
+                    <span>
+                      {s.count} 题 · {s.rate} · {duration(s.ms)}
+                    </span>
+                  </div>
+                  <progress aria-label={d + ' 正确率'} value={s.correct} max={s.count} />
+                </div>
+              )
+            })}
+            {days.controls}
+          </section>
+          <h2>练习场次</h2>
+          {page.items.map(({ bank: b, round: r }) => (
+            <button key={r.id} className="card bank-link" onClick={() => open(b, r)}>
+              <strong>
+                {b.name} · {r.label}
+              </strong>
+              <ChevronRight />
+              <span>
+                {new Date(r.at).toLocaleString()} · {r.items.length}/{r.total} 题 · {summary(r.items).rate}
+              </span>
+            </button>
+          ))}
+          {page.controls}
+        </>
+      )}
+    </div>
+  )
+}
+export function RoundDetail({
+  banks,
+  bank: b,
+  round: r,
+  retry,
+  next,
+  history,
+  back,
+}: {
+  banks: Bank[]
+  bank: Bank
+  round: Round
+  retry: (ids: number[]) => void
+  next: (sec: string) => void
+  history: () => void
+  back: () => void
+}) {
+  const s = summary(r.items),
+    p = progress(b, r.section),
+    daily = today(banks)
+  const chapters = sortSections(b.questions.map((q) => sectionOf(q, b.pages)))
+  const idx = chapters.indexOf(r.section)
+  const byUid = new Map(Object.entries(b.entries).map(([i, e]) => [e.uid, Number(i)]))
+  const wrong = [
+    ...new Set(
+      r.items
+        .filter((i) => !i.attempt.correct)
+        .map((i) => byUid.get(i.uid))
+        .filter((i): i is number => i !== undefined),
+    ),
+  ]
+  const page = usePage(r.items, r.id)
+  return (
+    <div className="page-view">
+      <section className="card stack">
+        <h1 data-pose="cheer">{r.ended ? '恭喜，完成本轮练习！' : '本轮练习记录'}</h1>
+        <p>
+          {b.name} · {r.label}
+        </p>
+        <Stats values={{ 已答: s.count + '/' + r.total, 答对: s.correct, 答错: s.wrong, 正确率: s.rate }} />
+        <div>
+          总用时 {duration(s.ms)}　·　平均每题 {duration(s.ms / s.count)}
+        </div>
+        <div>
+          {r.section === 'all' ? '全库' : '本章'}累计已练 {p.done}/{p.total} · 正确率 {p.rate}
+        </div>
+        <div>
+          今日已练 {daily.count} 题 · 正确率 {daily.rate}
+        </div>
+        <div className="row">
+          {!!wrong.length && (
+            <button className="solid" onClick={() => retry(wrong)}>
+              重练本轮错题（{wrong.length}）
+            </button>
+          )}
+          {idx >= 0 && chapters[idx + 1] && (
+            <button className="outline" onClick={() => next(chapters[idx + 1])}>
+              下一章
+            </button>
+          )}
+          <button className="outline" onClick={back}>
+            章节列表
+          </button>
+          <button className="outline" onClick={history}>
+            学习记录
+          </button>
+        </div>
+      </section>
+      <h2>本轮详情</h2>
+      {page.items.map((i, n) => (
+        <article className="card stack" key={n}>
+          <small>
+            {new Date(i.at).toLocaleString()} · {duration(i.ms)}
+          </small>
+          <strong>
+            {page.start + n + 1}. {i.stem}
+          </strong>
+          <p className={i.attempt.correct ? 'good' : 'bad'}>
+            {i.attempt.correct ? '正确' : '错误'} · 你的答案　{i.attempt.values.join('、')}
+          </p>
+          {i.attempt.feedback && <p>{i.attempt.feedback}</p>}
+        </article>
+      ))}
+      {page.controls}
+    </div>
+  )
+}

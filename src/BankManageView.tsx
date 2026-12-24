@@ -1,3 +1,5 @@
+import {lastAnswer} from './progress.ts'
+import {usePage} from './StudyViews.tsx'
 import { useState } from 'react'
 import {
   ArrowLeft,
@@ -39,7 +41,7 @@ function removeQuestionFromBank(bank: Bank, targetIdx: number): Partial<Bank> {
     else if (idx > targetIdx) entries[idx - 1] = v
   })
   const nextIndex = Math.max(0, Math.min(bank.index > targetIdx ? bank.index - 1 : bank.index, questions.length - 1))
-  return { questions, entries, index: nextIndex }
+  return { questions, entries, index: nextIndex,run:undefined }
 }
 
 export function BankManageView({
@@ -129,8 +131,8 @@ export function BankManageView({
   }))
 
   const sections = sortSections(items.map((x) => x.section))
-  const answered = items.filter((x) => x.e?.result)
-  const correctCount = answered.filter((x) => x.e?.result?.correct).length
+  const answered = items.filter((x) => lastAnswer(x.e))
+  const correctCount = answered.filter((x) => lastAnswer(x.e)?.correct).length
   const wrongItems = items.filter((x) => x.e?.wrong)
   const rate = answered.length ? Math.round((correctCount / answered.length) * 100) : 0
 
@@ -145,9 +147,10 @@ export function BankManageView({
   const filteredItems = items.filter(matchFilters)
   const filteredWrong = wrongItems.filter(matchFilters)
 
+  const pager=usePage(tab==='wrong'?filteredWrong:filteredItems,JSON.stringify([tab,sectionFilter,typeFilter,originFilter,search]))
   const grouped = new Map<string, typeof filteredItems>()
   for (const sec of sections) {
-    const list = filteredItems.filter((x) => x.section === sec)
+    const list = pager.items.filter((x) => x.section === sec)
     if (list.length) grouped.set(sec, list)
   }
 
@@ -158,7 +161,7 @@ export function BankManageView({
         key,
         label: types[key],
         count: list.length,
-        done: list.filter((x) => x.e?.result).length,
+        done: list.filter((x) => lastAnswer(x.e)).length,
         wrong: list.filter((x) => x.e?.wrong).length,
       }
     })
@@ -198,15 +201,7 @@ export function BankManageView({
       typeFilter !== 'all' ? types[typeFilter] : '',
       originFilter === 'original' ? '仅原题' : originFilter === 'derived' ? '仅非原题' : '',
     ].filter(Boolean)
-    const scope: PracticeScope | undefined = parts.length
-      ? {
-          bankId: bank.id,
-          section: sectionFilter !== 'all' ? sectionFilter : undefined,
-          type: typeFilter !== 'all' ? typeFilter : undefined,
-          origin: originFilter !== 'all' ? originFilter : undefined,
-          label: parts.join(' · '),
-        }
-      : undefined
+    const scope:PracticeScope={bankId:bank.id,ids:filteredItems.map(x=>x.i),section:sectionFilter,label:parts.join(' · ')||'筛选结果'}
     onPractice(scope, filteredItems[0].i)
   }
 
@@ -428,11 +423,12 @@ export function BankManageView({
         </div>
       )}
 
+      {tab!=='types'&&pager.controls}
       {tab === 'chapters' && (
         <div className="stack">
           <div className="between">
             <span className="muted">
-              当前匹配 {filteredItems.length} 题，分布在 {grouped.size} 个章节/模块中
+              当前匹配 {filteredItems.length} 题，分布在 {new Set(filteredItems.map(i=>i.section)).size} 个章节/模块中
             </span>
             {filteredItems.length > 0 &&
               (sectionFilter !== 'all' || typeFilter !== 'all' || originFilter !== 'all') && (
@@ -449,8 +445,9 @@ export function BankManageView({
             </div>
           ) : (
             Array.from(grouped.entries()).map(([sec, list]) => {
-              const secWrong = list.filter((x) => x.e?.wrong).length
-              const secDone = list.filter((x) => x.e?.result).length
+              const whole=filteredItems.filter(x=>x.section===sec)
+              const secWrong = whole.filter((x) => x.e?.wrong).length
+              const secDone = whole.filter((x) => lastAnswer(x.e)).length
               return (
                 <section key={sec} className="card section-group stack">
                   <div className="between section-group-head">
@@ -484,7 +481,7 @@ export function BankManageView({
                       <div className="row">
                         <BookOpen size={18} />
                         <h3>{sec}</h3>
-                        <span className="badge">{list.length} 题</span>
+                        <span className="badge">{whole.length} 题</span>
                         <small>
                           已答 {secDone} · 错题 {secWrong}
                         </small>
@@ -542,7 +539,7 @@ export function BankManageView({
                               className="link"
                               onClick={() =>
                                 onPractice(
-                                  { bankId: bank.id, section: sec, label: sec },
+                                  { bankId: bank.id, ids:[i], section: sec, label: sec },
                                   i,
                                 )
                               }
@@ -590,7 +587,7 @@ export function BankManageView({
                   onPractice(
                     {
                       bankId: bank.id,
-                      onlyWrong: true,
+                      onlyWrong: true,ids:filteredWrong.map(x=>x.i),
                       section: sectionFilter !== 'all' ? sectionFilter : undefined,
                       type: typeFilter !== 'all' ? typeFilter : undefined,
                       label: '本库错题专项',
@@ -616,7 +613,7 @@ export function BankManageView({
             </div>
           ) : (
             <div className="record-list stack">
-              {filteredWrong.map(({ i, q, e, section }) => {
+              {pager.items.map(({ i, q, e, section }) => {
                 const ansText = q.answer.values
                   .map((v, idx) => (q.type === 'matching' ? q.left![idx].id + ' → ' + v : v))
                   .join('、')
@@ -718,7 +715,7 @@ export function BankManageView({
                   <div className="between">
                     <div className="row">
                       <strong>{s.label}</strong>
-                      <span className="badge">{s.count} 题（{pct}%）</span>
+                      <span className="badge">{s.count} 题（占比 {pct}%）</span>
                     </div>
                     <button
                       data-pose="go"
@@ -732,9 +729,9 @@ export function BankManageView({
                       <ChevronRight size={15} />
                     </button>
                   </div>
-                  <progress value={s.count} max={bank.questions.length} />
+                  <progress value={s.done} max={s.count} />
                   <small>
-                    已答 {s.done} / {s.count} · 错题 {s.wrong}
+                    已答 {s.done} / {s.count} · 进度 {Math.round(1000*s.done/s.count)/10}% · 错题 {s.wrong}
                   </small>
                 </div>
               )

@@ -1,0 +1,150 @@
+.study-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--paper);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  margin: 0;
+  padding: 18px 0;
+  text-align: center;
+}
+.study-stats div + div {
+  border-left: 1px solid var(--border-color);
+}
+.study-stats dt,
+.bank-link span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.study-stats dd {
+  margin: 4px 0 0;
+  font-size: clamp(18px, 2vw, 25px);
+  font-weight: 750;
+  line-height: 1.3;
+}
+.study-bank {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+}
+.bank-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 20px;
+  white-space: normal;
+}
+.bank-link strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.bank-link :is(progress, small, span) {
+  grid-column: 1/-1;
+  width: 100%;
+}
+.bank-link:hover {
+  background: var(--wash);
+}
+.study-bank > .between {
+  margin: auto 18px 10px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.study-bank .outline {
+  margin: 0 16px 12px;
+}
+.pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.pager button {
+  padding-inline: 9px;
+}
+.paper {
+  scroll-margin-top: 86px;
+}
+:root .manage-tabs button[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: 10px;
+}
+:root .badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: 4.4em;
+  text-align: center;
+  justify-content: center;
+}
+:root .chapter-progress {
+  flex-wrap: wrap;
+}
+:root .chapter-progress small {
+  white-space: normal;
+}
+:root .chapter-progress progress {
+  width: 100%;
+}
+:root .chapter-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .study-stats {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 15px;
+    padding: 14px 0;
+  }
+  .study-stats div:nth-child(3) {
+    border: 0;
+  }
+  .bank-link {
+    padding: 16px;
+  }
+  .paper .foot .solid {
+    min-width: 108px;
+  }
+  .paper .foot {
+    align-items: center;
+  }
+  .foot .foot-right {
+    margin-left: auto;
+  }
+  :root .manage-tabs[aria-label='题库管理视图'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  :root .manage-tabs[aria-label='题库管理视图'] button {
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    min-width: 0;
+    padding: 8px 2px;
+    white-space: normal;
+  }
+}
+.type-stat-row > .between > .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 1;
+  min-width: 0;
+}
+.type-stat-row strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .type-stat-row > .between {
+    display: grid;
+    grid-template-columns: 100%;
+  }
+  .type-stat-row > .between button {
+    justify-self: end;
+  }
+}
