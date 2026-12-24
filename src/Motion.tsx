@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { Logo } from './Artwork.tsx'
 
 /** Decorative and non-blocking. The associated button or card keeps its status text. */
@@ -9,13 +10,13 @@ export function CharacterLoader({size=24,className=''}:{size?:number;className?:
 }
 
 export function LaunchMotion({logo}:{logo:string}){
-  return <div className="launch-motion" aria-hidden="true">
+  return createPortal(<div className="launch-motion" aria-hidden="true">
     <div className="launch-emblem"><Logo src={logo}/><strong>ExamPass</strong><small>YOUR STUDY SPACE</small><span className="launch-progress"/></div>
-  </div>
+  </div>, document.body)
 }
 
 export function WorldlineMotion(){
-  return <div className="worldline-motion" aria-hidden="true">
+  return createPortal(<div className="worldline-motion" aria-hidden="true">
     <span className="worldline-scan"/>
     <div className="worldline-center">
       <small>FUTURE GADGET LABORATORY</small>
@@ -27,5 +28,5 @@ export function WorldlineMotion(){
       <strong>WORLD LINE SHIFT</strong>
       <small>EL PSY KONGROO</small>
     </div>
-  </div>
+  </div>, document.body)
 }
