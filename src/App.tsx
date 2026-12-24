@@ -153,7 +153,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const card = useRef<HTMLDivElement>(null)
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
-  const [word,setWord]=useState('')
+  const [lookup, setLookup] = useState<{ initial: string; bankId?: string }>({ initial: '' })
   const showGuide = useRef<() => void>(null)
 
   useEffect(() => onUsage((item) => {
@@ -500,9 +500,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       input?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
     })
   }
-  function lookupSelection(text: string) {
+  function lookupSelection(text: string, owner = view === '练习' ? bank : undefined) {
     if (busy) return
-    setWord(text.trim().slice(0, 80))
+    setLookup({ initial: text.trim().slice(0, 80), bankId: owner ? accountOf(owner) : undefined })
     document.getSelection()?.removeAllRanges()
     openModal('单词查询')
   }
@@ -923,7 +923,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             }}
             onOpenQuestion={(b, qi) => select(b,qi)}
             onOpenSettings={() => navigate('设置')}
-            onLookup={()=>{setWord(document.getSelection()?.toString().trim().slice(0,80)||'');openModal('单词查询')}}
+            onLookup={lookupSelection}
           />
         )}
 
@@ -1515,7 +1515,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
       {modal && (
         <Panel key={modal} title={modal} close={closeModal}>
-          {modal === '单词查询' && <WordLookup ready={ready} bankId={bank&&accountOf(bank)} initial={word}/>}
+          {modal === '单词查询' && <WordLookup ready={ready} {...lookup}/>}
           {modal === '答题卡' && <div className="sheet">{sheet}</div>}
           {modal === '评分设置' && (
             <>

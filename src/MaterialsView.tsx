@@ -78,7 +78,7 @@ export function MaterialsView({
   onAnnotate: (owner:{bankId?:string;materialId?:string},slot:string,items:Annotation[])=>void
   onOpenQuestion: (bank: Bank, index: number) => void
   onOpenSettings: () => void
-  onLookup:()=>void
+  onLookup: (text: string, owner?: Bank) => void
 }) {
   const [mode, setMode] = useState<'notes' | 'files'>(focus?.chapter ? 'notes' : focus || !banks.length ? 'files' : 'notes')
   const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
@@ -168,6 +168,7 @@ export function MaterialsView({
   }, [entries, focus, selectedKey])
 
   const activeDoc = entries.find((e) => e.key === activeKey) || null
+  const lookup = (text: string) => onLookup(text, mode === 'notes' ? activeBank : activeDoc?.bank)
   const citedSet = new Set(focus && activeDoc?.bank?.id === focus.bankId ? focus.pageIds : [])
 
   useEffect(() => {
@@ -410,7 +411,7 @@ export function MaterialsView({
         </div>
       )}
 
-      <button className="link" onClick={onLookup}>查单词</button>
+      <button className="link" onPointerDown={e=>e.preventDefault()} onClick={() => lookup(document.getSelection()?.toString() ?? '')}>查单词</button>
       <div className="card mat-search-bar row">
         <Search size={18} className="muted" />
         <input
@@ -571,7 +572,7 @@ export function MaterialsView({
                           </div>
 
                         </div>
-                        <StudyScope items={activeBank.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeBank.id},slot,items)}>
+                        <StudyScope onLookup={lookup} items={activeBank.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeBank.id},slot,items)}>
                         <p className="muted"><StudyText field="summary" text={note.summary} keywords={note.keywords}/></p>
 
                         <div className="note-topics stack">
@@ -713,7 +714,7 @@ export function MaterialsView({
                           </strong>
                           <small>{p.id}</small>
                         </div>
-                        <StudyScope items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
+                        <StudyScope onLookup={lookup} items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
                           <p><StudyText field="page" text={p.text}/></p>
                         </StudyScope>
                         <StudyAiPanel key={activeDoc.key+':'+p.id} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id}/>

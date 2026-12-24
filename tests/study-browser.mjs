@@ -189,6 +189,12 @@ try {
   assert.equal(await stem.locator('[data-highlight=mint]').innerText(),excerpt)
   await click('标注与笔记 · 1')
   await note.getByText('复习时再看一遍').waitFor()
+  // HTML previews keep keys in memory only. Restore the test key after reload.
+  await click('助手')
+  if (await page.locator('.assistant-chat #secret').count()) {
+    await page.locator('.assistant-chat #secret').fill('test-only')
+    await click('保存', page.locator('.assistant-chat'))
+  }
   await click('资料库')
   const summary=page.locator('[data-study-field="summary"]').first()
   const quote=await selectText(summary,1,8)
@@ -227,12 +233,36 @@ try {
   await page.locator('.personal-note').waitFor({state:'hidden'})
   assert.equal(await raw.locator('[data-highlight]').count(),0)
   console.log('Highlights, offline notes, revision history and deletion on questions, chapters and files OK')
+  // Search never sends a word implicitly, even when a key is configured.
+  await page.evaluate(() => {
+    window.wordRequests = 0
+    window.fetch = async () => {
+      window.wordRequests++
+      return Response.json({usage:{prompt_tokens:12,completion_tokens:8},choices:[{message:{content:'一个测试例句'}}]})
+    }
+  })
+  await click('查单词')
+  const term = page.getByLabel('待查询单词')
+  await term.fill('example')
+  await term.press('Enter')
+  await button('用 AI 补充释义').waitFor()
+  assert.equal(await page.evaluate(() => window.wordRequests), 0)
+  await click('用 AI 补充释义')
+  await page.getByText('一个测试例句').waitFor()
+  await term.fill('anotherwordzzz')
+  assert.equal(await page.getByText('一个测试例句').count(), 0)
+  await click('关闭', page.locator('dialog'))
+  await click('查单词')
+  await term.fill('EXAMPLE')
+  await page.getByText('一个测试例句').waitFor()
+  assert.equal(await page.evaluate(() => window.wordRequests), 1)
+  await click('关闭', page.locator('dialog'))
+  const charge = (await state()).usage[0]
+  assert.equal(charge.purpose, '单词查询')
+  assert.ok(!charge.bankId, 'Standalone materials must not charge the selected bank')
+  console.log('Offline dictionary, opt-in AI, cached definitions and attribution OK')
   // Resolve concurrent chat requests out of order. The active session must stay selected.
   await click('助手')
-  if (await page.locator('.assistant-chat #secret').count()) {
-    await page.locator('.assistant-chat #secret').fill('test-only')
-    await click('保存', page.locator('.assistant-chat'))
-  }
   await page.evaluate(() => {
     window.answers = {}
     window.fetch = (_url, { body }) => new Promise((resolve) => {

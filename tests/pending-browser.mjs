@@ -5,7 +5,7 @@ import { startOrdered } from './practice-helper.mjs'
 
 const browser = await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,chromiumSandbox:true})
 try {
-  const page=await browser.newPage({viewport:{width:390,height:850},locale:'zh-CN'})
+  const page=await browser.newPage({viewport:{width:390,height:850},hasTouch:true,locale:'zh-CN'})
   const errors=[],requests=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
@@ -20,6 +20,40 @@ try {
   await page.getByText('暂无答案 · 待补充').waitFor()
   await click('保存到题库')
   await startOrdered(page)
+  const lookup = async (selector) => {
+    await page.locator(selector).first().evaluate(el => {
+      const node=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+      while (node.nextNode()) {
+        const start=node.currentNode.textContent.indexOf('Which')
+        if (start<0) continue
+        const selection=window.getSelection()
+        selection.setBaseAndExtent(node.currentNode,start,node.currentNode,start+5)
+        return
+      }
+      throw Error('Missing example word')
+    })
+    await page.locator('.mark-selection').getByRole('button',{name:'查词'}).tap()
+    assert.equal(await page.getByLabel('待查询单词').inputValue(),'Which')
+    assert.equal(await page.locator('.dictionary-entry strong').innerText(),'which')
+  }
+  await lookup('.stem')
+  const input=page.getByLabel('待查询单词')
+  await input.fill('Running!')
+  await click('原形 run')
+  assert.match(await page.locator('.dictionary-entry p').innerText(),/跑/)
+  await input.fill('unknownzzzz')
+  await input.press('Enter')
+  assert.equal(await page.locator('.dictionary-entry').count(),0)
+  await input.fill('stack')
+  assert.match(await page.locator('.dictionary-entry p').innerText(),/栈/)
+  await page.screenshot({path:'release/lookup.png',animations:'disabled'})
+  await click('关闭')
+  await click('查看题目出处')
+  await lookup('.extract.cited p')
+  await click('关闭')
+  await page.locator('.source-back button').first().click()
+  assert.match(await page.locator('.stem').innerText(),/Which/)
+  console.log('PASS: selection in question and source, offline inflections and return to practice')
   await page.locator('.options button').first().click()
   await click('暂存待判定')
   await page.locator('.feedback h3').filter({hasText:'待判定'}).waitFor()

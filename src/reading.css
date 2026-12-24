@@ -368,3 +368,32 @@
 .md-block { display:block; padding:10px; margin:6px 0; white-space:pre-wrap; font-size:.94em; overflow-wrap:anywhere; }
 .md-bold, .md-heading { font-weight:bold; }
 .md-heading { font-size:1.05em; }
+
+/* Keep the search field stationary as matches change length. */
+dialog:has(.dictionary) {
+  margin-block: min(10dvh, 80px) auto;
+  max-height: 86dvh;
+}
+.dictionary .row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.dictionary .row button {
+  min-height: 40px;
+  white-space: normal;
+}
+.dictionary {
+  overflow-wrap: anywhere;
+}
+.dictionary-entry strong {
+  font-size: 1.35em;
+  color: var(--accent);
+}
+.dictionary-entry span {
+  color: var(--muted);
+}
+.dictionary-entry p {
+  line-height: 1.7;
+  margin: 8px 0 0;
+  white-space: pre-line;
+}

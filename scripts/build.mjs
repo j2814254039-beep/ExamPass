@@ -31,6 +31,7 @@ const result = await build({
     __APP_VERSION__: JSON.stringify(JSON.parse(text('package.json')).version),
     __APP_ICONS__: JSON.stringify(icons),
     __API_GUIDE__: JSON.stringify(guide),
+    __DICTIONARY__: JSON.stringify(readFileSync('src/dictionary/ecdict.tsv.gz', 'base64')),
     __EXTRACTION_RULES__: JSON.stringify(rules),
     'import.meta.url': '"file:///index.html"',
   },
@@ -84,6 +85,7 @@ const licenses = [
 ]
   .map((file) => file + '\n' + text('node_modules/' + file))
   .join('\n\n')
+  + '\n\nECDICT (https://github.com/skywind3000/ECDICT)\n' + text('src/dictionary/LICENSE')
 mkdirSync('dist', { recursive: true })
 for (const native of [false, true]) {
   const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src ${native ? "'none'" : 'https://api.deepseek.com https://orzzz.ltd/exampass/version.json'}; base-uri 'none'; form-action 'none'`
