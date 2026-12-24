@@ -75,7 +75,7 @@
   color: var(--on-accent);
   border-radius: 10px;
 }
-:root .badge {
+:root :is(.type-stat-row, .section-group-head) .badge {
   white-space: nowrap;
   flex-shrink: 0;
   min-width: 4.4em;
@@ -193,4 +193,28 @@
   overflow: visible;
   display: block;
   white-space: normal;
+}
+
+@media (max-width: 620px) {
+  .section-group-head > .row:first-child {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .section-group-head > .row:first-child small {
+    grid-column: 2;
+  }
+  .section-group-head h3 {
+    overflow-wrap: anywhere;
+  }
+  :root .chapter-progress small {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    gap: 3px;
+  }
+  :root .chapter-progress small span {
+    white-space: normal;
+    word-break: keep-all;
+  }
 }

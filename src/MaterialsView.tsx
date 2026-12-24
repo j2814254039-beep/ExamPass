@@ -54,7 +54,7 @@ export function MaterialsView({
   focus,
   keyReady,
   onClearFocus,
-  onReturnToQuestion,
+  onReturnToQuestion,backLabel,
   onAddMaterials,
   onDeleteMaterial,
   onSaveNotes,
@@ -67,6 +67,7 @@ export function MaterialsView({
   focus: MaterialFocus | null
   keyReady: boolean
   onClearFocus: () => void
+  backLabel:string
   onReturnToQuestion: () => void
   onAddMaterials: (docs: MaterialDoc[]) => void
   onDeleteMaterial: (id: string) => void
@@ -296,7 +297,7 @@ export function MaterialsView({
       {!focus&&<div className="page-head between">
         <div className="row">
           <button className="outline" onClick={onReturnToQuestion}>
-            <ArrowLeft />{banks.length?'返回练习':'返回首页'}
+            <ArrowLeft />{backLabel}
           </button>
           <div>
             <h1 data-pose="read">资料库</h1>
@@ -343,7 +344,7 @@ export function MaterialsView({
           )}
         </div>
       </div>}
-      {focus&&<div className="source-back"><button className="solid" onClick={onReturnToQuestion}><ArrowLeft/>返回当前题</button></div>}
+      {focus&&<div className="source-back"><button className="solid" onClick={onReturnToQuestion}><ArrowLeft/>{backLabel}</button></div>}
       {focus && (
         <div className="scope-banner between">
           <span>

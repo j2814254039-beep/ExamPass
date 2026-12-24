@@ -204,7 +204,8 @@ export function LearningHistory({ banks, open }: { banks: Bank[]; open: (b: Bank
               </strong>
               <ChevronRight />
               <span>
-                {new Date(r.at).toLocaleString()} · {r.items.length}/{r.total} 题 · {summary(r.items).rate}
+                {new Date(r.at).toLocaleString()} · {new Set(r.items.map((i) => i.uid)).size}/{r.total} 题 ·{' '}
+                {summary(r.items).rate}
               </span>
             </button>
           ))}
@@ -246,6 +247,7 @@ export function RoundDetail({
     ),
   ]
   const page = usePage(r.items, r.id)
+  const distinct = new Set(r.items.map((i) => i.uid)).size
   return (
     <div className="page-view">
       <section className="card stack">
@@ -253,9 +255,10 @@ export function RoundDetail({
         <p>
           {b.name} · {r.label}
         </p>
-        <Stats values={{ 已答: s.count + '/' + r.total, 答对: s.correct, 答错: s.wrong, 正确率: s.rate }} />
+        <Stats values={{ 已答: distinct + '/' + r.total, 答对: s.correct, 答错: s.wrong, 正确率: s.rate }} />
         <div>
-          总用时 {duration(s.ms)}　·　平均每题 {duration(s.ms / s.count)}
+          {s.count !== distinct && <>共提交 {s.count} 次 · </>}总用时 {duration(s.ms)}　·　平均每题{' '}
+          {duration(s.ms / s.count)}
         </div>
         <div>
           {r.section === 'all' ? '全库' : '本章'}累计已练 {p.done}/{p.total} · 正确率 {p.rate}

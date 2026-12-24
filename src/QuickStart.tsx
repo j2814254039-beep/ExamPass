@@ -67,11 +67,18 @@ export function QuickStart({
     const watcher = new ResizeObserver(position)
     watcher.observe(document.body)
     if (el) watcher.observe(el)
+    let pending = false
     function block(e: Event) {
       const node = e.target as Node
       if (card.contains(node)) return
       if (action && el?.contains(node) && (step !== 3 || (node as Element).closest('button'))) {
-        if (e.type === 'click') setTimeout(() => move(1), 0)
+        if (e.type === 'click' && !pending) {
+          pending = true
+          // React must apply the actual target's click before measuring the next step.
+          setTimeout(() => {
+            if (card.isConnected) move(1)
+          }, 0)
+        }
         return
       }
       e.preventDefault()
@@ -84,6 +91,8 @@ export function QuickStart({
       }
       if (e.key === 'Tab') {
         const buttons = Array.from(card.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+        if (action && el)
+          buttons.push(...(el instanceof HTMLButtonElement ? [el] : el.querySelectorAll('button')))
         const idx = buttons.indexOf(document.activeElement as HTMLButtonElement)
         buttons[(idx + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus()
         e.preventDefault()

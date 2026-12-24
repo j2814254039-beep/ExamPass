@@ -20,7 +20,7 @@ try {
     })
     const shot = async (name) => {
       if (name !== 'error') assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth), name)
-      return p.screenshot({ path: 'release/flow-' + width + '-' + name + '.png' })
+      return p.screenshot({ animations: 'disabled', path: 'release/flow-' + width + '-' + name + '.png' })
     }
     const click = (selector) => p.locator(selector).first().click()
     const text = (name) => p.getByRole('button', { name, exact: true }).click()
@@ -100,6 +100,70 @@ try {
       assert.equal(await p.locator('.feedback').count(), 0)
       await click('.submit')
       await p.locator('.feedback').waitFor()
+      // Recreate the phone feedback in a disposable browser profile, including the long chapter title.
+      if (width === 390) {
+        await p.evaluate(async () => {
+          const db = await new Promise((resolve) => {
+            const open = indexedDB.open('exampass')
+            open.onsuccess = () => resolve(open.result)
+          })
+          const tx = db.transaction('study', 'readwrite'),
+            store = tx.objectStore('study'),
+            get = store.get('state')
+          get.onsuccess = () => {
+            const state = get.result,
+              bank = state.banks[0],
+              template = bank.questions[0]
+            bank.run = bank.practice = undefined
+            bank.rounds = []
+            bank.entries = {}
+            bank.name = 'Flutter Study material 等 17 份资料'
+            bank.questions = Array.from({ length: 450 }, (_, i) => {
+              if (i < 37) bank.entries[i] = { result: { correct: i >= 3, values: ['A'] }, wrong: i < 3 }
+              const section =
+                i < 39
+                  ? '第1章 Dart 与 Flutter 简介'
+                  : '第' + (2 + Math.floor((i - 39) / 46)) + '章 Flutter Widget'
+              return {
+                ...template,
+                section,
+                stem: '测试题 ' + i,
+                type: i < 21 || (i >= 39 && i < 298) ? 'single_choice' : 'true_false',
+              }
+            })
+            store.put(state, 'state')
+          }
+          await new Promise((resolve, reject) => {
+            tx.oncomplete = resolve
+            tx.onabort = reject
+          })
+          db.close()
+        })
+        await p.reload()
+        await click('.study-bank .bank-link')
+        assert.equal(await p.locator('.chapter-card').count(), 10)
+        await shot('450')
+        await click('.chapter-card')
+        for (const [mode, n] of [
+          ['unseen', 2],
+          ['skip_correct', 5],
+          ['wrong_only', 3],
+          ['all', 20],
+        ]) {
+          await p.selectOption('[aria-label="已做题目过滤"]', mode)
+          assert.match(await p.locator('.setup-foot .solid').innerText(), new RegExp('（' + n + ' 题）'))
+        }
+        await text('管理本题库')
+        assert.equal(await p.locator('.q-row').count(), 20)
+        await text('下一页')
+        assert.equal(await p.locator('.q-row').count(), 20)
+        await p.getByRole('tab', { name: /题型与结构/ }).click()
+        const row = p.locator('.type-stat-row').first()
+        assert.match(await row.innerText(), /62%/)
+        assert.equal(await row.locator('progress').getAttribute('value'), '21')
+        assert.match(await row.innerText(), /7.5%/)
+        await shot('manage')
+      }
       assert.deepEqual(errors, [])
     } catch (e) {
       await shot('error')

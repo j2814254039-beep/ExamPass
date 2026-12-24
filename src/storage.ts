@@ -1,7 +1,7 @@
 import type { Bank, Data } from './quiz.ts'
 import { initialData } from './example.ts'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 const CONFIG_STORAGE_KEY = 'exampass_config_v1'
 
 export type UserConfigSnapshot = Pick<
@@ -126,6 +126,18 @@ export function migrateData(raw: unknown): Data {
           annotations: b.annotations && typeof b.annotations === 'object' ? b.annotations : undefined,
         }))
     : fallback.banks
+
+  // Old versions stored a cursor and draft but no selected range. Recover only
+  // that unfinished question, without inventing a submission or a timestamp.
+  if((src.schemaVersion??1)<3){
+    for(const bank of banks){
+      const i=bank.index
+      const current=bank.entries[i]
+      if(!bank.run && bank.questions[i] && !current?.result && current?.draft?.some(Boolean)){
+        bank.run={id:crypto.randomUUID(),section:bank.questions[i].section||'all',label:'继续未提交的题目',cursor:i,ids:[i]}
+      }
+    }
+  }
 
   const active =
     typeof src.active === 'string' && (!banks.length || banks.some((b) => b.id === src.active))

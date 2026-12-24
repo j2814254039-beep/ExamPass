@@ -39,7 +39,6 @@ export function HomeView({
           <p className="hero-meta">
             共 {activeBank.questions.length} 题 · {activeSections.length} 章 · 已答 {activeDone} 题
             {activeDone > 0 ? `（正确率 ${rate}）` : ''}
-            {activeWrong > 0 ? ` · 错题 ${activeWrong}` : ''}
           </p>
           <div className="row hero-actions">
             <button className="solid hero-light" onClick={() => onOpenSetup(activeBank)}>

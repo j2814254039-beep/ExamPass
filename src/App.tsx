@@ -67,7 +67,7 @@ const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['助手', MessageCircle, 'chat'],
   ['收藏', Bookmark, 'love'],
 ]
-type PageView = Tab | '题库' | '导入资料' | '设置' | '记录' | '完成' | '核对题目' | '题库管理' | '刷题设置'
+type PageView = Tab | '题库' | '导入资料' | '设置' | '完成' | '核对题目' | '题库管理' | '刷题设置'
 type Modal = '答题卡' | '重置进度' | '删除题库' | '评分设置' | null
 const empty: Entry = {}
 const icons = __APP_ICONS__
@@ -176,8 +176,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const questions = bank?.questions ?? []
   const entries = bank?.entries ?? {}
   const pages = bank?.pages ?? []
-  const backLabel = bank ? '返回练习' : '返回首页'
-  const returnToStudy = () => navigate(bank ? '练习' : '首页')
+  const backLabel = bank?.run ? '返回练习' : '返回首页'
+  const returnToStudy = () => navigate(bank?.run ? '练习' : '首页')
   const activeScope=bank?.run
   const allowed=activeScope?.ids.filter(i=>questions[i])??[]
   const index = activeScope && allowed.includes(activeScope.cursor) ? activeScope.cursor : allowed[0] ?? bank?.index ?? 0
@@ -252,7 +252,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   function navigate(target: PageView) {
     if (busy) return
     setLedger(null)
-    if (target !== '资料库') setMatFocus(null)
+    setMatFocus(null)
     setModal(null)
     setView(target==='练习'&&!bank?.run?(bank?'题库':'首页'):target)
     window.scrollTo(0, 0)
@@ -434,16 +434,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     showReport(bank,ended)
   }
   const timer=useRef({key:'',ms:0,start:0})
+  const elapsed=useRef(new Map<number,number>())
+  useLayoutEffect(()=>{elapsed.current.clear()},[activeScope?.id])
   useLayoutEffect(()=>{
     const key=activeScope?.id+'-'+index
-    if(timer.current.key!==key)timer.current={key,ms:0,start:0}
+    if(timer.current.key!==key)timer.current={key,ms:elapsed.current.get(index)??0,start:0}
     if(view!=='练习'||answered||ledger!==null||busy||!activeScope)return
     const t=timer.current
     const stop=()=>{if(t.start)t.ms+=performance.now()-t.start;t.start=0}
     const tick=()=>{stop();if(!document.hidden)t.start=performance.now()}
     tick()
     document.addEventListener('visibilitychange',tick)
-    return ()=>{stop();document.removeEventListener('visibilitychange',tick)}
+    return ()=>{stop();elapsed.current.set(index,t.ms);document.removeEventListener('visibilitychange',tick)}
   },[view,index,activeScope?.id,answered,ledger,busy])
   function jumpToTutor() {
     setTutorOpen(true)
@@ -529,6 +531,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     return () => window.removeEventListener('keydown', key)
   })
 
+  const sheetPage=usePage(allowed,activeScope?.id+'-'+pos,20,Math.floor(pos/20))
   const sheet = bank && (
     <>
       <div className="between">
@@ -542,7 +545,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       </div>
       <progress aria-label="答题进度" value={done} max={allowed.length} />
       <div className="numbers">
-        {allowed.map((i, n) => {
+        {sheetPage.items.map((i, offset) => {
+          const n=sheetPage.start+offset
           const r = entries[i]?.result
           return (
             <button
@@ -559,6 +563,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           )
         })}
       </div>
+      {sheetPage.controls}
       <div className="legend">
         <span>当前</span>
         <span>正确</span>
@@ -828,6 +833,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             banks={data.banks}
             materials={data.materials || []}
             focus={matFocus}
+            backLabel={matFocus ? (fromSource.current.view==='练习'?'返回当前题':'返回上一页') : backLabel}
             keyReady={ready}
             onClearFocus={() => setMatFocus(null)}
             onReturnToQuestion={matFocus?returnFromSource:returnToStudy}
@@ -1304,6 +1310,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                             data-pose="write"
                             className="link"
                             onClick={() => {
+                              timer.current.ms=0
+                              elapsed.current.delete(index)
                               change({ draft: [], result: undefined })
                               setSelfCheck(false)
                             }}
