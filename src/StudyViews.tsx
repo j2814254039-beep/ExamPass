@@ -6,25 +6,31 @@ import { LabMeter, WorldLines } from './LabMeter.tsx'
 import { type Bank, type ThemeId, sectionOf, sortSections } from './quiz.ts'
 import { day, duration, summary, progress, type Round, type ResponseRecord } from './progress.ts'
 
-export function usePage<T>(list: T[], key: string, size = 20, initial = 0) {
+export function usePage<T>(list: T[], key: string, size = 20, initial = 0, label = '目标页码') {
   const [position, set] = useState({ key, page: initial })
+  const [jump, setJump] = useState({ key: '', page: -1, draft: '' })
   const pages = Math.ceil(list.length / size)
   const page = Math.max(0, Math.min(pages - 1, position.key === key ? position.page : initial))
   if (position.key !== key || position.page !== page) set({ key, page })
   const start = page * size
+  const draft = jump.key === key && jump.page === page ? jump.draft : String(page + 1)
+  const target = /^\d+$/.test(draft) ? Number(draft) : 0
+  const valid = Number.isInteger(target) && target >= 1 && target <= pages
+  const go = (p: number) => {
+    set({ key, page: p })
+    setJump({ key: '', page: -1, draft: '' })
+  }
   const controls = pages > 1 && (
     <div className="pager">
-      <button className="outline" disabled={!page} onClick={() => set({ key, page: page - 1 })}>
-        <ChevronLeft />
-        上一页
-      </button>
-      <span aria-live="polite">
-        {page + 1} / {pages}
-      </span>
-      <button className="outline" disabled={page + 1 >= pages} onClick={() => set({ key, page: page + 1 })}>
-        下一页
-        <ChevronRight />
-      </button>
+      <button type="button" className="outline" disabled={!page} onClick={() => go(page - 1)}><ChevronLeft />上一页</button>
+      <span aria-live="polite">{page + 1} / {pages}</span>
+      <button type="button" className="outline" disabled={page + 1 >= pages} onClick={() => go(page + 1)}>下一页<ChevronRight /></button>
+      <div className="pager-jump">
+        <input type="number" inputMode="numeric" min={1} max={pages} step={1} aria-label={label}
+          value={draft} aria-invalid={!valid} onChange={e => setJump({ key, page, draft: e.target.value })}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (valid) { e.currentTarget.blur(); go(target - 1) } } }}/>
+        <button type="button" className="outline" disabled={!valid} onClick={() => go(target - 1)}>跳转</button>
+      </div>
     </div>
   )
   return { items: list.slice(start, start + size), controls, start }

@@ -34,7 +34,7 @@ try {
       const refs=['P1']
       const q={section:'栈的原理与操作',type:'single_choice',stem:'新资料中的栈顶是哪一项？',options:[{id:'A',text:'最后压入'},{id:'B',text:'首先压入'}],
         source:{kind:'original',refs},answer:{origin:'ai',refs,values:['A']},explanation:{origin:'ai',refs,text:'后进先出'},rubric:null}
-      const note={section:q.section,summary:'后进先出是规则',topics:[{title:'栈顶',content:'最后压入'}],keywords:[{term:'后进先出',kind:'concept'}]}
+      const note={section:q.section,summary:'后进先出是规则',topics:[{title:'栈顶',content:'最后压入',points:[{title:'操作细节',content:Array.from({length:20},(_,i)=>'第'+(i+1)+'段。'+('栈的相关知识点。'.repeat(35))+'\n\n').join('')}]}],keywords:[{term:'后进先出',kind:'concept'}]}
       const dedup=JSON.parse(body).messages[0].content.includes('查重助手')
       if(window.nextStem) q.stem=window.nextStem
       const content=dedup ? '{"duplicates":[1]}' : JSON.stringify({questions:[q],review:[],notice:'',chapterNotes:[note]})
@@ -206,6 +206,24 @@ try {
   await click('保存笔记')
   await fits()
   await shot('chapter-note')
+  const chapter = page.locator('.note-card').first()
+  await chapter.locator('.note-tree-toggle').click()
+  assert.equal(await chapter.locator('[data-study-field="summary"]').count(),0)
+  await chapter.locator('.note-tree-toggle').click()
+  await click('展开全部章节')
+  const topic = page.locator('.note-topic').filter({has:page.getByText('操作细节',{exact:true})}).first()
+  await topic.locator('summary').click()
+  const point = topic.locator('.chapter-point').first()
+  const long = point.locator('p [data-study-field]').first()
+  const firstText = await long.innerText()
+  const pageInput = point.getByLabel('段落目标页码')
+  await pageInput.fill('3')
+  await pageInput.press('Enter')
+  assert.notEqual(await long.innerText(),firstText)
+  assert.ok(Number(await long.getAttribute('data-study-offset')) > 0)
+  await fits()
+  await pageInput.scrollIntoViewIfNeeded()
+  await shot('chapter-tree-pagination')
   await page.getByRole('tab',{name:/原始文件/}).click()
   const raw=page.locator('[data-study-field="page"]').first()
   await selectText(raw)
@@ -238,7 +256,7 @@ try {
     window.wordRequests = 0
     window.fetch = async () => {
       window.wordRequests++
-      return Response.json({usage:{prompt_tokens:12,completion_tokens:8},choices:[{message:{content:'一个测试例句'}}]})
+      return Response.json({usage:{prompt_tokens:12,completion_tokens:8},choices:[{message:{content:window.wordAnswer || '一个测试例句'}}]})
     }
   })
   await click('查单词')
@@ -260,6 +278,26 @@ try {
   const charge = (await state()).usage[0]
   assert.equal(charge.purpose, '单词查询')
   assert.ok(!charge.bankId, 'Standalone materials must not charge the selected bank')
+  await click('查单词')
+  await term.fill('zygotestword')
+  await page.evaluate(() => { window.wordAnswer = JSON.stringify({found:true,explanation:'新生词测试定义'}) })
+  await click('用 AI 查询并收录')
+  await page.getByText('AI 补充词条 · 已收录').waitFor()
+  await page.getByText('新生词测试定义').waitFor()
+  await term.fill(' ZYGOTESTWORD! ')
+  assert.equal(await page.getByText('新生词测试定义').count(),1)
+  assert.equal(await page.evaluate(() => window.wordRequests),2)
+  await term.fill('zygo')
+  await page.getByRole('button',{name:'zygotestword',exact:true}).click()
+  await page.getByText('新生词测试定义').waitFor()
+  await term.fill('invalidzzzzzz')
+  await page.evaluate(() => { window.wordAnswer = JSON.stringify({found:false}) })
+  await click('用 AI 查询并收录')
+  await page.getByText(/AI 暂不能确认词义/).waitFor()
+  await click('关闭', page.locator('dialog'))
+  const savedDictionary = (await state()).dictionaryAdditions
+  assert.equal(savedDictionary.zygotestword,'新生词测试定义')
+  assert.ok(!savedDictionary.invalidzzzzzz)
   console.log('Offline dictionary, opt-in AI, cached definitions and attribution OK')
   // Resolve concurrent chat requests out of order. The active session must stay selected.
   await click('助手')

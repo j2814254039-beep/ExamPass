@@ -64,7 +64,7 @@ export function useStudySelection() {
       }
       const r = range.getBoundingClientRect()
       notify?.({
-        anchor: { field: el.dataset.studyField!, start, quote:anchoredQuote },
+        anchor: { field: el.dataset.studyField!, start: start + Number(el.dataset.studyOffset || 0), quote:anchoredQuote },
         rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
       })
     }

@@ -73,13 +73,29 @@ export function mergeBank(bank: Bank, incoming: Bank): Bank {
     const section = match(note.section)
     const i = notes.findIndex((n) => n.section === section)
     const refs = remap(note.refs)
-    if (i < 0) notes.push({ ...note, section, refs })
+    const mappedTopics = note.topics.map(t => ({
+      ...t, ...(t.refs ? { refs: remap(t.refs) } : {}),
+      ...(t.points ? { points: t.points.map(p => ({ ...p, ...(p.refs ? { refs: remap(p.refs) } : {}) })) } : {}),
+    }))
+    if (i < 0) notes.push({ ...note, section, refs, topics: mappedTopics })
     else {
       const prev = notes[i]
       const join = (a?: string, b?: string) => [...new Set([a, b].filter(Boolean))].join('\n')
       const topics = [...prev.topics]
-      for (const t of note.topics) {
-        if (!topics.some((x) => x.title === t.title && x.content === t.content)) topics.push(t)
+      for (const t of mappedTopics) {
+        const j = topics.findIndex(x => x.title === t.title && x.content === t.content)
+        if (j < 0) topics.push(t)
+        else {
+          const previous = topics[j]
+          const points = [...(previous.points ?? [])]
+          for (const p of t.points ?? []) {
+            const k = points.findIndex(x => x.title === p.title && x.content === p.content)
+            if (k < 0) points.push(p)
+            else points[k] = { ...points[k], refs: [...new Set([...(points[k].refs ?? []), ...(p.refs ?? [])])] }
+          }
+          topics[j] = { ...previous, ...(points.length ? { points } : {}),
+            ...((previous.refs || t.refs) ? { refs: [...new Set([...(previous.refs ?? []), ...(t.refs ?? [])])] } : {}) }
+        }
       }
       notes[i] = {
         ...prev,

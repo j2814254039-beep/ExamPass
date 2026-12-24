@@ -1,5 +1,6 @@
 import type { Bank, Data } from './quiz.ts'
 import { initialData } from './example.ts'
+import { LEGACY_WORD_CACHE, normalizeDictionaryAdditions } from './dictionary.ts'
 
 export const SCHEMA_VERSION = 3
 const CONFIG_STORAGE_KEY = 'exampass_config_v1'
@@ -181,6 +182,7 @@ export function migrateData(raw: unknown): Data {
     memory: typeof src.memory === 'string' ? src.memory : '',
     remember: typeof src.remember === 'boolean' ? src.remember : fallback.remember,
     materials: Array.isArray(src.materials) ? src.materials : [],
+    dictionaryAdditions: normalizeDictionaryAdditions(src.dictionaryAdditions),
     usage,
     reading,
     assistant,
@@ -270,7 +272,12 @@ export async function restore() {
     get.onerror = () => reject(get.error)
   })
   const base = raw ? migrateData(raw) : { ...initialData(), schemaVersion: SCHEMA_VERSION }
-  const data = applyConfigSnapshot(base, loadConfigSync())
+  let legacy = {}
+  try { legacy = normalizeDictionaryAdditions(JSON.parse(localStorage.getItem(LEGACY_WORD_CACHE) || '{}')) } catch {}
+  const hasLegacy = Object.keys(legacy).length > 0
+  const data = applyConfigSnapshot({
+    ...base, dictionaryAdditions: { ...legacy, ...base.dictionaryAdditions },
+  }, loadConfigSync())
   const save = (next: Data) => {
     saveConfigSync(next)
     return new Promise<void>((resolve, reject) => {
@@ -281,7 +288,14 @@ export async function restore() {
     })
   }
   // Persist migrated schema silently if upgraded from an older version
-  if (raw && (raw as Partial<Data>).schemaVersion !== SCHEMA_VERSION) {
+  if (hasLegacy) {
+    try {
+      await save(data)
+      localStorage.removeItem(LEGACY_WORD_CACHE)
+    } catch {
+      // Keep the old cache until the durable migration succeeds.
+    }
+  } else if (raw && (raw as Partial<Data>).schemaVersion !== SCHEMA_VERSION) {
     save(data).catch(() => {})
   }
   return { data, save }

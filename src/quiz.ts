@@ -38,11 +38,14 @@ export type Entry = {
   messages?: DialogMessage[]
 }
 export type Review = { refs: string[]; reason: string }
+export type ChapterPoint = { title: string; content: string; refs?: string[] }
+export type ChapterTopic = ChapterPoint & { points?: ChapterPoint[] }
 export type ChapterNote = {
+  fallback?: boolean
   keywords?: Keyword[]
   section: string
   summary: string
-  topics: { title: string; content: string }[]
+  topics: ChapterTopic[]
   trap?: string
   code?: string
   refs: string[]
@@ -133,6 +136,7 @@ export const DEFAULT_TUTOR_TEMPLATES:TutorTemplate[]=[
   {id:'concepts',label:'梳理核心考点',prompt:'这道题对应的核心考点是什么？',phase:'after'},
 ]
 export type Data = {
+  dictionaryAdditions?: import('./dictionary.ts').DictionaryAdditions
   tutorTemplates?:TutorTemplate[]
   answerMatch?: AnswerMatch
   instant?:boolean

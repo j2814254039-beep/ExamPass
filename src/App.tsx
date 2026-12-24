@@ -1515,7 +1515,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
 
       {modal && (
         <Panel key={modal} title={modal} close={closeModal}>
-          {modal === '单词查询' && <WordLookup ready={ready} {...lookup}/>}
+          {modal === '单词查询' && <WordLookup ready={ready} {...lookup} additions={stored.dictionaryAdditions ?? {}}
+            onAdd={(word, explanation) => setStored(d => ({ ...d, dictionaryAdditions: { ...d.dictionaryAdditions, [word]: explanation } }))}/>}
           {modal === '答题卡' && <div className="sheet">{sheet}</div>}
           {modal === '评分设置' && (
             <>

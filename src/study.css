@@ -428,3 +428,25 @@
   .paper .choice-state svg { animation: choice-check 150ms ease-out; }
   @keyframes choice-check { from { transform: scale(.65); opacity: .45; } }
 }
+
+/* Direct page jumps remain practical on narrow phones. */
+.pager { flex-wrap: wrap; gap: 8px; }
+.pager-jump { display: inline-flex; align-items: center; gap: 5px; }
+.pager-jump input { width: 4.5rem; min-width: 0; padding: 6px 8px; text-align: center; }
+.pager-jump input[aria-invalid='true'] { border-color: var(--red); }
+
+.chapter-tree-tools { flex-wrap: wrap; }
+.note-tree-toggle { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; color: var(--ink); background: transparent; padding: 6px 0; }
+.note-tree-toggle .note-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.note-tree-toggle > small { flex-shrink: 0; }
+.note-tree-toggle svg { flex-shrink: 0; color: var(--accent); }
+.note-tree-topic { cursor: pointer; font-weight: 650; color: var(--accent); overflow-wrap: anywhere; }
+.note-tree-topic small { margin-left: 6px; font-weight: 400; color: var(--muted); }
+.note-topic-content { margin-top: 10px; min-width: 0; }
+.chapter-point { border-inline-start: 2px solid var(--line); padding-inline-start: 10px; min-width: 0; }
+.chapter-point h4 { margin-bottom: 5px; }
+.note-sources summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.note-sources .row { flex-wrap: wrap; }
+.paged-study-text { min-width: 0; overflow-wrap: anywhere; scroll-margin-block-start: 76px; }
+.paged-study-text p { white-space: pre-wrap; }
+.paged-study-text .pager { margin-block: 8px; }

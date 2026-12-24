@@ -42,3 +42,13 @@ test('exportBackupJson and parseBackupJson roundtrip and reject malformed backup
   assert.throws(() => parseBackupJson('not json'), /JSON/)
   assert.throws(() => parseBackupJson('{"foo":1}'), /题库数据/)
 })
+
+test('user dictionary additions persist in backups without the old 100 entry cap', () => {
+  const data = migrateData({banks: [example()], dictionaryAdditions: Object.fromEntries(
+    Array.from({length: 135}, (_, i) => ['WORD'+i, '释义'+i])
+  )})
+  const restored = parseBackupJson(exportBackupJson(data))
+  assert.equal(Object.keys(restored.dictionaryAdditions).length, 135)
+  assert.equal(restored.dictionaryAdditions.word0, '释义0')
+  assert.equal(restored.dictionaryAdditions.word134, '释义134')
+})
