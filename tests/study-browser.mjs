@@ -1,3 +1,4 @@
+import {startOrdered} from './practice-helper.mjs'
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
@@ -24,7 +25,7 @@ try {
   const fits=async()=>assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
   await page.goto(pathToFileURL('dist/ExamPass.html').href)
   await click('跳过引导')
-  await click('继续当前题目')
+  await startOrdered(page)
   await click('收藏本题')
   await page.evaluate(()=>{
     window.calls=[]
@@ -50,11 +51,12 @@ try {
   await click('使用 DeepSeek 提取原题')
   await click('合并到已有题库',dock)
   await fits()
-  assert.equal(await button('合并并练习').first().isDisabled(),true)
+  assert.equal(await button('合并到题库').first().isDisabled(),true)
   await page.getByLabel('目标题库').selectOption('sample')
   await page.getByText(/新增 1 题/).waitFor()
   await shot('merge-review')
-  await button('合并并练习').first().click()
+  await button('合并到题库').first().click()
+  await click('继续当前答题')
   await page.locator('.stem').waitFor()
   await click('导入')
   await page.getByLabel('保存到题库').selectOption('sample')
@@ -65,7 +67,8 @@ try {
   const enable=page.getByRole('checkbox',{name:/AI 检查相似题/})
   await enable.check()
   await page.getByText(/没有可发送的候选/).waitFor()
-  await button('合并并练习').first().click()
+  await button('合并到题库').first().click()
+  await click('继续当前答题')
   await page.locator('.stem').waitFor()
   const calls=await page.evaluate(()=>window.calls)
   assert.equal(calls.length,2)
@@ -135,7 +138,8 @@ try {
   assert.equal(dedupBody.max_tokens,512)
   assert.equal(JSON.parse(dedupBody.messages[1].content).length,1)
   assert.doesNotMatch(JSON.stringify(dedupBody),/队列与典型应用|后进先出|已有题库结构/)
-  await button('合并并练习').first().click()
+  await button('合并到题库').first().click()
+  await click('继续当前答题')
   await page.locator('.stem').waitFor()
   const checked=await state()
   assert.equal(checked.banks[0].questions.length,16)
@@ -181,7 +185,7 @@ try {
   await fits()
   await shot('question-note')
   await page.reload()
-  await click('继续当前题目')
+  await click('继续当前答题')
   assert.equal(await stem.locator('[data-highlight=mint]').innerText(),excerpt)
   await click('标注与笔记 · 1')
   await note.getByText('复习时再看一遍').waitFor()

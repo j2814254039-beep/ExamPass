@@ -1,3 +1,4 @@
+import {startOrdered} from './practice-helper.mjs'
 import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -56,7 +57,7 @@ try {
       assert.ok(delta <= 0, t + ' overflows at ' + w)
     }
     await page.setViewportSize({ width: 1320, height: 816 })
-    await click('继续当前题目')
+    await startOrdered(page)
     await take(t + '-exercise')
     await click('首页')
   }
