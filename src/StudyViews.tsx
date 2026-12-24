@@ -241,7 +241,7 @@ export function RoundDetail({
   const wrong = [
     ...new Set(
       r.items
-        .filter((i) => !i.attempt.correct)
+        .filter((i) => i.attempt.correct === false)
         .map((i) => byUid.get(i.uid))
         .filter((i): i is number => i !== undefined),
     ),
@@ -255,7 +255,7 @@ export function RoundDetail({
         <p>
           {b.name} · {r.label}
         </p>
-        <Stats values={{ 已答: distinct + '/' + r.total, 答对: s.correct, 答错: s.wrong, 正确率: s.rate }} />
+        <Stats values={{ 已答: distinct + '/' + r.total, 答对: s.correct, 答错: s.wrong, 待判定: s.pending, 正确率: s.rate }} />
         <div>
           {s.count !== distinct && <>共提交 {s.count} 次 · </>}总用时 {duration(s.ms)}　·　平均每题{' '}
           {duration(s.ms / s.count)}
@@ -294,8 +294,8 @@ export function RoundDetail({
           <strong>
             {page.start + n + 1}. {i.stem}
           </strong>
-          <p className={i.attempt.correct ? 'good' : 'bad'}>
-            {i.attempt.correct ? '正确' : '错误'} · 你的答案　{i.attempt.values.join('、')}
+          <p className={i.attempt.correct===null ? 'muted' : i.attempt.correct ? 'good' : 'bad'}>
+            {i.attempt.correct===null ? '待判定' : i.attempt.correct ? '正确' : '错误'} · 你的答案　{i.attempt.values.join('、')}
           </p>
           {i.attempt.feedback && <p>{i.attempt.feedback}</p>}
         </article>

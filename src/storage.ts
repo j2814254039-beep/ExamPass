@@ -9,6 +9,7 @@ export type UserConfigSnapshot = Pick<
   | 'theme'
   | 'steinsGateUnlocked'
   | 'decorations'
+  | 'answerMatch'
   | 'reading'
   | 'ai'
   | 'persona'
@@ -38,6 +39,7 @@ export function extractConfig(data: Data): UserConfigSnapshot {
     steinsGateUnlocked: data.steinsGateUnlocked,
     decorations: data.decorations,
     reading: data.reading,
+    answerMatch: data.answerMatch,
     ai: data.ai,
     persona: data.persona,
     memory: data.memory,
@@ -90,6 +92,7 @@ export function applyConfigSnapshot(data: Data, cfg: Partial<UserConfigSnapshot>
     ...(cfg.theme !== undefined ? { theme: cfg.theme } : {}),
     ...(cfg.steinsGateUnlocked !== undefined ? { steinsGateUnlocked: cfg.steinsGateUnlocked } : {}),
     ...(cfg.decorations !== undefined ? { decorations: cfg.decorations } : {}),
+    ...(cfg.answerMatch !== undefined ? { answerMatch: cfg.answerMatch } : {}),
     ...(cfg.reading !== undefined ? { reading: cfg.reading } : {}),
     ...(cfg.ai !== undefined ? { ai: cfg.ai } : {}),
     ...(typeof cfg.persona === 'string' ? { persona: cfg.persona } : {}),

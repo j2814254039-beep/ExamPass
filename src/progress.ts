@@ -15,6 +15,7 @@ export function progress(b: Bank, section = 'all') {
   let done = 0,
     correct = 0,
     wrong = 0,
+    pending = 0,
     total = 0
   b.questions.forEach((q, i) => {
     if (section !== 'all' && sectionOf(q, b.pages) !== section) return
@@ -22,9 +23,10 @@ export function progress(b: Bank, section = 'all') {
     const result = lastAnswer(b.entries[i])
     if (result) done++
     if (result?.correct) correct++
+    if (result?.correct === null) pending++
     if (b.entries[i]?.wrong) wrong++
   })
-  return { total, done, wrong, correct, left: total - done, rate: rate(correct, done) }
+  return { total, done, wrong, correct, left: total - done, pending, rate: rate(correct, done - pending) }
 }
 export const rate = (correct: number, done: number) => (done ? Math.round((correct * 100) / done) + '%' : '—')
 export function newRun(b: Bank, ids: number[], label: string, section = 'all'): Bank {
@@ -66,7 +68,7 @@ export function record(
     uid,
     result,
     draft: result.values,
-    wrong: prev.wrong || !result.correct,
+    wrong: prev.wrong || result.correct === false,
     history: [...(prev.history || []), result],
   }
   const rounds = b.rounds || []
@@ -87,13 +89,15 @@ export function record(
   return { entries, rounds: [round, ...rounds.filter((r) => r.id !== id)] }
 }
 export function summary(items: ResponseRecord[]) {
-  const correct = items.filter((x) => x.attempt.correct).length
+  const correct = items.filter((x) => x.attempt.correct === true).length
+  const pending = items.filter((x) => x.attempt.correct === null).length
   const ms = items.reduce((n, x) => n + x.ms, 0)
   return {
     count: items.length,
     correct,
-    wrong: items.length - correct,
-    rate: rate(correct, items.length),
+    wrong: items.length - correct - pending,
+    pending,
+    rate: rate(correct, items.length - pending),
     ms,
   }
 }

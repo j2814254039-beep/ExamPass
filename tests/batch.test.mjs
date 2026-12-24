@@ -100,3 +100,14 @@ test('extractSkeleton summarizes covers and snapSection enforces canonical sylla
   assert.equal(snapSection('第3章 面向对象', syllabus), 'Ch 3 · 面向对象与集合')
   assert.equal(snapSection('Flutter 简介', syllabus), 'Ch 1 · Flutter 与 Dart 简介')
 })
+test('missing-answer opt-out preserves originals even when model tries to supply AI keys', () => {
+  const b=example()
+  const q=structuredClone(b.questions.find(q=>q.source.kind==='original'))
+  q.answer.origin='ai'
+  const [job]=prepare(b.pages,{...plan,generateMissingAnswers:false})
+  const result=checkBatch(batch(q),job,'original',10)
+  assert.equal(result.questions.length,1)
+  assert.equal(result.questions[0].answer.origin,'missing')
+  assert.deepEqual(result.questions[0].answer.values,[])
+  assert.equal(result.questions[0].explanation.text,'')
+})

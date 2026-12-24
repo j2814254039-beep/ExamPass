@@ -223,7 +223,8 @@ export function ReviewView({
                 <p>{q.options.map((o) => `${o.id}. ${o.text}`).join('　')}</p>
               )}
               <p>
-                <b>参考答案：</b>
+                <b>{q.answer.origin === 'ai' ? 'AI 参考答案：' : '参考答案：'}</b>
+                {!q.answer.values.length && '暂无答案 · 待补充'}
                 {q.answer.values
                   .map((v, idx) => (q.type === 'matching' ? q.left![idx].id + ' → ' + v : v))
                   .join('、')}
@@ -275,6 +276,7 @@ export function ImportView({
   const [pasted, setPasted] = useState('')
   const [skip, setSkip] = useState<Set<string>>(() => new Set())
   const [mode, setMode] = useState<Mode>('original')
+  const [generateMissingAnswers, setGenerateMissingAnswers] = useState(false)
   const [strategy, setStrategy] = useState<Strategy>('combined')
   const [split, setSplit] = useState(true)
   const [count, setCount] = useState(10)
@@ -437,6 +439,7 @@ export function ImportView({
     const plan: Plan = {
       merge: target && mergeTarget(target),
       mode,
+      generateMissingAnswers,
       strategy,
       split,
       count,
@@ -475,7 +478,7 @@ export function ImportView({
           .filter(Boolean)
           .join(' ')
         throw Error(
-          reasons || '未发现带答案的规范题目。请参照格式示例，或使用 DeepSeek 智能识别。',
+          reasons || '未发现格式明确的题目。请参照格式示例，或使用 DeepSeek 智能识别。',
         )
       }
       setPreview({
@@ -937,6 +940,11 @@ export function ImportView({
               </div>
             )}
 
+            {mode !== 'style' && <label className="row check-row">
+              <input type="checkbox" checked={generateMissingAnswers} onChange={e => setGenerateMissingAnswers(e.target.checked)} />
+              为无答案的原题自动生成 AI 参考答案
+            </label>}
+            <small>未勾选则保留无答案的完整原题，不擅自生成答案。可在练习时选择 AI 判题或留下待判定记录。</small>
             <button
               data-pose="chat"
               type="button"
@@ -967,7 +975,7 @@ export function ImportView({
               </summary>
               <div className="stack">
                 <p className="muted">
-                  无需联网与 API Key。支持带明确答案的单选、多选、判断、填空及配对表，自动忽略 AI 补充要求。
+                  无需联网与 API Key。支持规范题目及同一文件末尾带“参考答案”标题的题号答案表；明确的无答案题也可保留为待补充。离线不会调用 AI。
                 </p>
                 <pre>{format}</pre>
                 {!docs.length && !pasted && (

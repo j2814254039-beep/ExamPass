@@ -51,7 +51,7 @@ import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './se
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 import { grade, hasKey, setAiConfig, setActiveKeySlot } from './ai.ts'
 import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
-import { types, correctAnswer, sectionOf, citations, originSummary } from './quiz.ts'
+import { types, correctAnswer, sectionOf, citations, originSummary, hasAnswer, responseCount } from './quiz.ts'
 import { example, initialData } from './example.ts'
 import { RequestCost, UsageView } from './UsageView.tsx'
 import { accountOf, charge, money, onUsage, updateUsage } from './usage.ts'
@@ -203,6 +203,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const draft = entry.draft || []
   const answered = !!result
   const short = q?.type === 'short_answer'
+  const missing = !!q && !hasAnswer(q)
   const many = q?.type === 'multiple_choice'
   const fill = q?.type === 'fill_blank'
   const matching = q?.type === 'matching'
@@ -218,7 +219,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const pos = allowed.indexOf(index)
   const done = allowed.filter((i) => entries[i]?.result).length
   const next = pos < allowed.length - 1 ? allowed[pos + 1] : allowed.find((i) => !entries[i]?.result)
-  const canSubmit = !!q && Array.from({ length: fill || matching ? q.answer.values.length : 1 }, (_, i) =>
+  const canSubmit = !!q && Array.from({ length: fill || matching ? responseCount(q) : 1 }, (_, i) =>
     draft[i]?.trim(),
   ).every(Boolean)
   const source = q && pages.find((p) => q.source.refs.includes(p.id))
@@ -478,7 +479,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         ? draft.filter((v) => v !== value)
         : [...draft, value]
       : [value]
-    if(data.instant!==false&&(q.type==='single_choice'||q.type==='true_false'))finish({values:selected,correct:correctAnswer(q,selected)})
+    if(!missing && data.instant!==false&&(q.type==='single_choice'||q.type==='true_false'))finish({values:selected,correct:correctAnswer(q,selected,data.answerMatch)})
     else change({ draft: selected })
     setError('')
   }
@@ -492,7 +493,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   async function submit(self?: boolean) {
     if (!bank || !q || !canSubmit || answered || busy) return
     setError('')
-    if (!short) return finish({ values: draft, correct: correctAnswer(q, draft) })
+    if (!short && !missing) return finish({ values: draft, correct: correctAnswer(q, draft, data.answerMatch) })
     if (self !== undefined) return finish({ values: draft, correct: self, feedback: '已自行核对' })
     if (!ready) return openModal('评分设置')
     setBusy(true)
@@ -503,6 +504,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     } finally {
       setBusy(false)
     }
+  }
+  function deferGrade() {
+    if(!missing || !canSubmit || answered || busy) return
+    finish({values:draft,correct:null,feedback:'已保存作答，暂无参考答案，待补充或重新判定。'})
   }
   function markUnknown() {
     if (answered || busy) return
@@ -567,14 +572,14 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           return (
             <button
               key={i}
-              aria-label={`第 ${n + 1} 题${r ? (r.correct ? ' 正确' : ' 错误') : ' 未答'}`}
+              aria-label={`第 ${n + 1} 题${r ? (r.correct===null ? ' 待判定' : r.correct ? ' 正确' : ' 错误') : ' 未答'}`}
               disabled={busy}
-              className={r ? (r.correct ? 'right' : 'wrong') : ''}
+              className={r ? (r.correct===null ? 'pending' : r.correct ? 'right' : 'wrong') : ''}
               aria-current={i === index ? 'step' : undefined}
               onClick={() => go(i)}
             >
               {n + 1}
-              {r && (r.correct ? <Check /> : <XCircle />)}
+              {r && (r.correct===null ? <span>?</span> : r.correct ? <Check /> : <XCircle />)}
             </button>
           )
         })}
@@ -1001,7 +1006,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </div>
                         <small>
                           {e?.result
-                            ? e.result.correct
+                            ? e.result.correct===null ? '最近作答：待判定' : e.result.correct
                               ? '最近作答：正确'
                               : '最近作答：有误'
                             : '未作答'}
@@ -1177,9 +1182,9 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           </select>
                           {draft[i] && (
                             <small
-                              className={answered ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}
+                              className={answered && !missing ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}
                             >
-                              {answered ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
+                              {answered && !missing ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
                               {q.options.find((o) => o.id === draft[i])?.text}
                             </small>
                           )}
@@ -1191,7 +1196,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       return (
                         <button
                           key={o.id}
-                          className={right ? 'right' : answered && selected ? 'wrong' : ''}
+                          className={right ? 'right' : answered && !missing && selected ? 'wrong' : ''}
                           aria-pressed={selected}
                           aria-disabled={answered}
                           onClick={() => {if(!answered && document.getSelection()?.isCollapsed!==false) choose(o.id)}}
@@ -1200,12 +1205,12 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                             {q.type === 'true_false' ? 'AB'[i] : o.id}
                           </span>
                           <StudyText field={"option-"+o.id} text={o.text}/>
-                          {right ? <Check /> : answered && selected ? <XCircle /> : selected ? <Check /> : null}
+                          {right ? <Check /> : answered && !missing && selected ? <XCircle /> : selected ? <Check /> : null}
                         </button>
                       )
                     })}
                     {fill &&
-                      q.answer.values.map((_, i) => (
+                      Array.from({length: responseCount(q)}, (_, i) => (
                         <input
                           key={i}
                           aria-label={`第 ${i + 1} 空`}
@@ -1241,10 +1246,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           不会
                         </button>
                       )}
-                      {!answered && short && !selfCheck && (
+                      {!answered && short && !missing && !selfCheck && (
                         <button className="link" disabled={!canSubmit || busy} onClick={() => setSelfCheck(true)}>
                           自行核对
                         </button>
+                      )}
+                      {!answered && missing && (
+                        <button className="outline" disabled={!canSubmit || busy} onClick={deferGrade}>暂存待判定</button>
                       )}
                       {!answered && !short && pos < allowed.length - 1 && (
                         <button className="link" onClick={advance}>
@@ -1258,7 +1266,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           disabled={!canSubmit || busy}
                           onClick={() => submit()}
                         >
-                          {short ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
+                          {short || missing ? (busy ? '判题中…' : 'AI 判题') : '提交答案'}
                         </button>
                       ) : !answered ? (
                         <button className="outline" onClick={() => setSelfCheck(false)}>
@@ -1281,16 +1289,17 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                     <div className="feedback" aria-live="polite">
                       {result && (
                         <h3
-                          className={result.correct ? 'good' : 'bad'}
-                          data-pose={result.correct ? 'cheer' : 'oops'}
+                          className={result.correct===null ? 'muted' : result.correct ? 'good' : 'bad'}
+                          data-pose={result.correct===null ? 'hint' : result.correct ? 'cheer' : 'oops'}
                         >
-                          {result.correct ? <CheckCircle2 /> : <XCircle />}
-                          {result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
+                          {result.correct===null ? null : result.correct ? <CheckCircle2 /> : <XCircle />}
+                          {result.correct===null ? '待判定' : result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
                         </h3>
                       )}
                       {result?.feedback && <p><StudyText field="feedback" text={result.feedback}/></p>}
                       <p>
-                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : '参考答案'}　</b>
+                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}　</b>
+                        {missing && '暂无参考答案，可在题库管理中补充。'}
                         <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
                       </p>
                       <p>
@@ -1347,7 +1356,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       )}
                     </div>
                   )}
-                  {short && <RequestCost row={usage.find((r) => r.purpose === 'AI 判题' && r.bankId === accountOf(bank) && r.question === index)} />}
+                  {(short || missing) && <RequestCost row={usage.find((r) => r.purpose === 'AI 判题' && r.bankId === accountOf(bank) && r.question === index)} />}
                   </StudyScope>
                 </div>
 
@@ -1431,7 +1440,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
           {modal === '答题卡' && <div className="sheet">{sheet}</div>}
           {modal === '评分设置' && (
             <>
-              <p>AI 判题需要提交本题、作答、参考答案和评分标准。也可以关闭此窗口，选择「自行核对」。</p>
+              <p>AI 判题需要提交本题、作答、参考答案和评分标准。也可以关闭此窗口，有参考答案时自行核对，无参考答案时暂存待判定。</p>
               <KeyForm keys={keys} />
               {ready && (
                 <button className="solid" onClick={closeModal}>
