@@ -45,6 +45,16 @@ try {
               .slice(5, -2)
             await img.decode()
             if (!img.naturalWidth) throw Error(pose)
+            if (pose !== 'scene') {
+              if (!img.src.startsWith('data:image/webp;base64,')) throw Error('Old silhouette mask: ' + pose)
+              if (img.naturalWidth !== 384 || img.naturalHeight !== 384) throw Error('Sticker dimensions: ' + pose)
+              const canvas = document.createElement('canvas')
+              canvas.width = canvas.height = 384
+              const ctx = canvas.getContext('2d')
+              ctx.drawImage(img, 0, 0)
+              if (ctx.getImageData(0, 0, 1, 1).data[3] !== 0) throw Error('Sticker background: ' + pose)
+              if (ctx.getImageData(192, 192, 1, 1).data[3] !== 255) throw Error('Missing sticker body: ' + pose)
+            }
           },
         ),
       )
