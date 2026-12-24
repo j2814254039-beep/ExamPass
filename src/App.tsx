@@ -68,6 +68,22 @@ const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['收藏', Bookmark, 'love'],
 ]
 type PageView = Tab | '题库' | '导入资料' | '设置' | '完成' | '核对题目' | '题库管理' | '刷题设置'
+function activeTab(view: PageView): Tab {
+  switch (view) {
+    case '题库':
+    case '题库管理':
+    case '刷题设置':
+      return '练习'
+    case '完成':
+      return '记录'
+    case '导入资料':
+    case '核对题目':
+    case '设置':
+      return '首页'
+    default:
+      return view
+  }
+}
 type Modal = '答题卡' | '重置进度' | '删除题库' | '评分设置' | null
 const empty: Entry = {}
 const icons = __APP_ICONS__
@@ -254,7 +270,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     setLedger(null)
     setMatFocus(null)
     setModal(null)
-    setView(target==='练习'&&!bank?.run?(bank?'题库':'首页'):target)
+    setView(target === '练习' && !bank?.run ? '题库' : target)
     window.scrollTo(0, 0)
   }
   function openSourceInMaterials(targetBank: Bank, targetQuestion: Question, includeAnswer: boolean) {
@@ -594,9 +610,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const totalSaved = allItems.filter(({ e }) => e?.saved).length
   const favorites=usePage(savedEntries,bankFilter+search)
   const reporting=data.banks.find(b=>b.id===report?.bankId)
-  const topTab =
-    tabs.find((x) => x[0] === view)?.[0] ||
-    (view==='完成'?'记录':view==='刷题设置'?'练习':'首页')
+  const topTab = activeTab(view)
   const showExplanation = answered || selfCheck
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank?.id)) || bank
   const managedBank = data.banks.find((b) => b.id === managingId) || bank
