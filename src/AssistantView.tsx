@@ -2,19 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MessageCircle, Plus, Send, Settings as Gear, Sparkles, Trash2, UserRound } from 'lucide-react'
 import {
   chatWithAssistant,
-  createEmbedding,
   hasKey,
-  reflectProfileAndMemory,
+  organizeGlobalMemory,
   type RequestOverride,
 } from './ai.ts'
 import {
   createSession,
   type AssistantState,
   type ChatSession,
-  type MemoryItem,
 } from './assistant.ts'
 import { KeyForm, message, type KeyProps } from './Panels.tsx'
 import { DEFAULT_AI_CONFIG, type Data, type DialogMessage } from './quiz.ts'
+import { allRecords, storeOf, unreviewed } from './globalMemory.ts'
 
 const STARTERS = [
   '介绍一下 ExamPass 有哪些核心功能？',
@@ -129,53 +128,12 @@ export function AssistantView({
     saveSessions(rest, active.id === id ? rest[0].id : active.id)
   }
 
-  async function runReflect(recent: DialogMessage[]) {
-    if (reflecting || recent.length < 2) return
-    setReflecting(true)
-    setStatus('')
-    try {
-      const { profile, newMemories } = await reflectProfileAndMemory(data, recent, override)
-      if (!requests.latest.current?.sessions?.some((s) => s.id === active.id)) return
-      const existing = requests.latest.current.memories || []
-      const added: MemoryItem[] = []
-      for (const content of newMemories) {
-        if (existing.some((m) => m.content === content)) continue
-        const vector = st.vectorEnabled
-          ? await createEmbedding(
-              content,
-              {
-                model: st.embeddingModel || 'text-embedding-3-small',
-                apiUrl: st.embeddingApiUrl,
-                dimensions: st.embeddingDimensions,
-                slot: st.embeddingProfileId || 'embedding',
-              },
-              override,
-            )
-          : undefined
-        added.push({
-          id: crypto.randomUUID().slice(0, 8),
-          content,
-          source: 'assistant',
-          sessionId: active.id,
-          at: Date.now(),
-          ...(vector ? { vector } : {}),
-        })
-      }
-      updateAssistant((current) => {
-        if (!current.sessions?.some((s) => s.id === active.id)) return null
-        const kept = current.memories || []
-        const fresh = added.filter((item) => !kept.some((m) => m.content === item.content))
-        return {
-          ...(current.userProfile === st.userProfile ? { userProfile: profile } : {}),
-          memories: [...fresh, ...kept].slice(0, 80),
-        }
-      })
-      setStatus(added.length ? `已更新用户画像并存入 ${added.length} 条新记忆` : '已更新用户画像')
-    } catch {
-      // Silent best-effort when auto-reflecting
-    } finally {
-      setReflecting(false)
-    }
+  async function runReflect() {
+    if (reflecting) return
+    setReflecting(true);setStatus('')
+    try { await organizeGlobalMemory(true,override);setStatus('全局记忆整理完成。') }
+    catch(e){setStatus(message(e))}
+    finally{setReflecting(false)}
   }
 
   async function send(preset?: string) {
@@ -216,10 +174,6 @@ export function AssistantView({
         return { sessions: current.sessions.map((s) => (s === optimistic ? updatedSession : s)) }
       })
       requests.finish(active.id)
-      const userTurns = completedMessages.filter((m) => m.role === 'user').length
-      if (userTurns % 3 === 0 && requests.latest.current?.sessions?.includes(optimistic)) {
-        runReflect(completedMessages)
-      }
     } catch (e) {
       requests.finish(active.id, message(e))
     }
@@ -239,29 +193,23 @@ export function AssistantView({
           <button
             type="button"
             className="outline"
-            disabled={reflecting || active.messages.length < 2 || !slotReady}
-            onClick={() => runReflect(active.messages)}
+            disabled={reflecting || !unreviewed(storeOf(st,data.ai?.apiUrl)).length || !slotReady}
+            onClick={runReflect}
           >
             <UserRound size={16} />
-            {reflecting ? '提炼中…' : '更新画像与记忆'}
+            {reflecting ? '提炼中…' : '整理全局记忆'}
           </button>
           <button type="button" className="outline" onClick={onOpenSettings}>
             <Gear size={16} />
-            人设与渠道设置
+            全局记忆、人设与设置
           </button>
         </div>
       </div>
 
-      {st.userProfile?.summary && (
-        <div className="soft-note between">
-          <small>
-            <b>当前适配画像：</b>
-            {st.userProfile.summary}
-            {st.userProfile.style ? ` · 风格：${st.userProfile.style}` : ''}
-          </small>
-          <small className="muted">共享记忆 {(st.memories || []).length} 条</small>
-        </div>
-      )}
+      <div className="soft-note between">
+        <small><b>全局记忆：</b>{allRecords(storeOf(st,data.ai?.apiUrl)).length} 条 · 待整理 {unreviewed(storeOf(st,data.ai?.apiUrl)).length} 条</small>
+        {st.userProfile?.summary&&<small className="muted">当前适配画像：{st.userProfile.summary}{st.userProfile.style?` · ${st.userProfile.style}`:''}</small>}
+      </div>
 
       <div className="assistant-layout">
         <aside className="card stack session-list" aria-label="会话列表">

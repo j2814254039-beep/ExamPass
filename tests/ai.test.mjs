@@ -68,6 +68,7 @@ test('custom AI channel URL, model, sampling params and system persona prompt', 
     presencePenalty: 0.2,
     systemPrompt: '你是傲娇猫娘指导老师，回答精准简洁。',
   }
+  data.assistant = {globalPersonaEnabled:true,globalPersona:data.ai.systemPrompt}
   setAiConfig(data.ai)
   await saveKey('custom-token')
 

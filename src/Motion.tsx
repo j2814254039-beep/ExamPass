@@ -1,0 +1,31 @@
+import type { CSSProperties } from 'react'
+import { Logo } from './Artwork.tsx'
+
+/** Decorative and non-blocking. The associated button or card keeps its status text. */
+export function CharacterLoader({size=24,className=''}:{size?:number;className?:string}){
+  return <span className={'character-loader '+className} style={{'--loader-size':size+'px'} as CSSProperties} aria-hidden="true">
+    <span className="loader-character"/><span className="loader-dots"><i/><i/><i/></span>
+  </span>
+}
+
+export function LaunchMotion({logo}:{logo:string}){
+  return <div className="launch-motion" aria-hidden="true">
+    <div className="launch-emblem"><Logo src={logo}/><strong>ExamPass</strong><small>YOUR STUDY SPACE</small><span className="launch-progress"/></div>
+  </div>
+}
+
+export function WorldlineMotion(){
+  return <div className="worldline-motion" aria-hidden="true">
+    <span className="worldline-scan"/>
+    <div className="worldline-center">
+      <small>FUTURE GADGET LABORATORY</small>
+      <div className="worldline-digits">
+        <span className="worldline-old">0.571046</span>
+        <span className="worldline-new">1.048596</span>
+      </div>
+      <i className="worldline-rule"/>
+      <strong>WORLD LINE SHIFT</strong>
+      <small>EL PSY KONGROO</small>
+    </div>
+  </div>
+}

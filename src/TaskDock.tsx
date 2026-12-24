@@ -1,3 +1,4 @@
+import { CharacterLoader } from './Motion.tsx'
 import { useState } from 'react'
 import {
   CheckCircle2,
@@ -5,7 +6,6 @@ import {
   ChevronRight,
   ChevronUp,
   Eye,
-  LoaderCircle,
   RotateCcw,
   Square,
   X,
@@ -57,7 +57,7 @@ export function TaskDock({
       <div className="task-dock-head between" onClick={() => setExpanded((v) => !v)}>
         <div className="row" data-pose={runningCount ? 'write' : primary.questionCount ? 'cheer' : 'oops'}>
           {runningCount > 0 ? (
-            <LoaderCircle size={18} className="spin good-blue" />
+            <CharacterLoader size={18} className="good-blue"/>
           ) : primary.status === 'done' || (primary.status === 'partial' && primary.questionCount > 0) ? (
             <CheckCircle2 size={18} className="good" />
           ) : (

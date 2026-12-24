@@ -1,3 +1,4 @@
+import { CharacterLoader } from './Motion.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -8,7 +9,6 @@ import {
   FileUp,
   FolderOpen,
   Layers,
-  LoaderCircle,
   Sparkles,
   Trash2,
   Upload,
@@ -1000,7 +1000,7 @@ export function ImportView({
 
       {reading && (
         <div className="card row" role="status">
-          <LoaderCircle className="spin" />
+          <CharacterLoader size={30}/>
           <span>{reading}</span>
         </div>
       )}

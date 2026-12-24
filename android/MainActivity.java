@@ -45,6 +45,15 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newFixedThreadPool(4);
     private WebView view;
     private ValueCallback<Uri[]> chooser;
+    private static final int BACKUP_REQUEST=52;
+    private static final class BackupExport {
+        final int id;
+        final String content;
+        final String fileName;
+        BackupExport(int id,String content,String fileName){this.id=id;this.content=content;this.fileName=fileName;}
+    }
+    // Accessed only on the Activity main thread.
+    private BackupExport pendingBackup;
     private final Bridge bridge = new Bridge();
     private static final long INTERACTIVE_REFRESH_MS = 1500L;
     private final Handler refreshHandler = new Handler(Looper.getMainLooper());
@@ -82,7 +91,9 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.hasGesture() && START.equals(v.getUrl())
-                        && (DOWNLOAD.equals(r.getUrl().toString()) || "https://www.deepseek.com/".equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString()))) {
+                        && (DOWNLOAD.equals(r.getUrl().toString()) || "https://www.deepseek.com/".equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString())
+                            || "https://help.aliyun.com/zh/model-studio/embedding-interfaces-compatible-with-openai".equals(r.getUrl().toString())
+                            || "https://help.aliyun.com/zh/model-studio/new-free-quota".equals(r.getUrl().toString()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
                     catch (android.content.ActivityNotFoundException ignored) {
                         android.widget.Toast.makeText(MainActivity.this, "请在浏览器打开 " + r.getUrl(),
@@ -183,6 +194,14 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code,result,data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if(code==BACKUP_REQUEST) {
+            BackupExport export=pendingBackup;
+            pendingBackup=null;
+            if(export==null)return;
+            if(uri==null || !"content".equals(uri.getScheme())){reply(export.id,499,"");return;}
+            worker.execute(()->writeBackup(export,uri));
+            return;
+        }
         if (code==51) {
             if(uri==null)folderReply("null");
             else worker.execute(()->bridge.indexFolder(uri));
@@ -201,6 +220,37 @@ public final class MainActivity extends Activity {
         chooser = null;
     }
 
+    private void chooseBackupDestination(int id,String content,String fileName) {
+        if(content.length()>32*1024*1024) {reply(id,413,"备份过大，无法保存。");return;}
+        if(!fileName.matches("ExamPass-backup-[0-9]{8}-[0-9]{6}\\.json"))fileName="ExamPass-backup.json";
+        final BackupExport export=new BackupExport(id,content,fileName);
+        runOnUiThread(()->{
+            if(isDestroyed() || !START.equals(view.getUrl()))return;
+            if(pendingBackup!=null){reply(id,409,"请先完成上一次保存。");return;}
+            pendingBackup=export;
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE,export.fileName);
+            intent.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+            try {startActivityForResult(intent,BACKUP_REQUEST);}
+            catch(Exception e){pendingBackup=null;reply(id,500,"无法打开系统文件保存界面。");}
+        });
+    }
+    private void writeBackup(BackupExport export,Uri uri) {
+        try {
+            try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                if(out==null)throw new IOException("No output stream");
+                out.write(export.content.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            }
+            String name=export.fileName;
+            try(Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+                if(c!=null && c.moveToFirst() && c.getString(0)!=null)name=c.getString(0);
+            }catch(Exception ignored){}
+            reply(export.id,200,name);
+        }catch(Exception e){reply(export.id,500,"保存失败，请检查保存目录或可用空间后重试。");}
+    }
     private void folderReply(String args) {
         runOnUiThread(()->{
             if(!isDestroyed() && START.equals(view.getUrl()))
@@ -416,6 +466,7 @@ public final class MainActivity extends Activity {
                         case "save": reply(id,200,credential(m.getString("value"),slot)); break;
                         case "request": request(id,m.getString("value"),m.optString("url",""),slot); break;
                         case "models": models(id,m.optString("url",""),slot); break;
+                        case "export_backup": chooseBackupDestination(id,m.getString("value"),m.optString("fileName","")); break;
                         default: reply(id,400,"");
                     }
                 } catch(Exception e) { reply(id,500,""); }
@@ -423,6 +474,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy(){
+        pendingBackup=null;
         clearInteractiveRefresh();
         worker.shutdownNow();
         bridge.releaseFolder();

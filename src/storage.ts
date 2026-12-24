@@ -1,8 +1,9 @@
 import type { Bank, Data } from './quiz.ts'
 import { initialData } from './example.ts'
+import { migrateGlobalMemory, storeOf, allRecords, cleanMemory, queueRecord, type GlobalMemory } from './globalMemory.ts'
 import { LEGACY_WORD_CACHE, normalizeDictionaryAdditions } from './dictionary.ts'
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 const CONFIG_STORAGE_KEY = 'exampass_config_v1'
 
 export type UserConfigSnapshot = Pick<
@@ -24,6 +25,8 @@ export type UserConfigSnapshot = Pick<
     profiles?: NonNullable<Data['assistant']>['profiles']
     activeProfileId?: string
     assistantProfileId?: string
+    globalPersonaEnabled?: boolean
+    globalPersona?: string
     separatePersona?: boolean
     assistantPersona?: string
     vectorEnabled?: boolean
@@ -54,6 +57,8 @@ export function extractConfig(data: Data): UserConfigSnapshot {
           profiles: st.profiles,
           activeProfileId: st.activeProfileId,
           assistantProfileId: st.assistantProfileId,
+          globalPersonaEnabled: st.globalPersonaEnabled,
+          globalPersona: st.globalPersona,
           separatePersona: st.separatePersona,
           assistantPersona: st.assistantPersona,
           vectorEnabled: st.vectorEnabled,
@@ -112,6 +117,18 @@ export function applyConfigSnapshot(data: Data, cfg: Partial<UserConfigSnapshot>
 
 export type StoredFont = { id: string; name: string; data: ArrayBuffer }
 
+function migrateLegacyStudyMemo(data:Data):Data{
+  if(!data.remember||!data.memory?.trim())return data
+  const content=cleanMemory(data.memory,800),s=storeOf(data.assistant,data.ai?.apiUrl)
+  let globalMemory=s
+  const characters=Array.from(content)
+  for(let i=0;i<characters.length;i+=220){
+    const id='legacy-study-memo-'+i
+    if(!allRecords(globalMemory).some(r=>r.id===id))globalMemory=queueRecord(globalMemory,{id,kind:'manual',content:characters.slice(i,i+220).join(''),at:Date.now(),purpose:'旧学习备忘'})
+  }
+  // Keep the source value in backup, disable the separate legacy injection.
+  return {...data,remember:false,assistant:{...data.assistant,globalMemory}}
+}
 export function migrateData(raw: unknown): Data {
   const fallback = initialData()
   if (!raw || typeof raw !== 'object') return { ...fallback, schemaVersion: SCHEMA_VERSION }
@@ -167,12 +184,15 @@ export function migrateData(raw: unknown): Data {
     ? {
         ...src.assistant,
         profiles: Array.isArray(src.assistant.profiles) ? src.assistant.profiles : undefined,
-        memories: Array.isArray(src.assistant.memories) ? src.assistant.memories : undefined,
+        globalMemory: migrateGlobalMemory(src.assistant, src.ai?.apiUrl),
+        globalPersonaEnabled: src.assistant.globalPersonaEnabled === true,
+        globalPersona: typeof src.assistant.globalPersona === 'string' ? src.assistant.globalPersona : src.ai?.systemPrompt || src.assistant.assistantPersona || '',
+        memories: undefined,
         sessions: Array.isArray(src.assistant.sessions) ? src.assistant.sessions : undefined,
       }
-    : undefined
+    : { globalMemory: migrateGlobalMemory(), globalPersonaEnabled: false, globalPersona: src.ai?.systemPrompt || '' }
 
-  return {
+  return migrateLegacyStudyMemo({
     ...fallback,
     ...src,
     schemaVersion: SCHEMA_VERSION,
@@ -186,7 +206,7 @@ export function migrateData(raw: unknown): Data {
     usage,
     reading,
     assistant,
-  }
+  })
 }
 
 export function exportBackupJson(data: Data): string {
@@ -219,11 +239,13 @@ let dbPromise: Promise<IDBDatabase> | null = null
 function open() {
   if (!dbPromise) {
     dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('exampass', 2)
+      const request = indexedDB.open('exampass', 3)
       request.onupgradeneeded = () => {
         const db = request.result
         if (!db.objectStoreNames.contains('study')) db.createObjectStore('study')
         if (!db.objectStoreNames.contains('fonts')) db.createObjectStore('fonts')
+        if (!db.objectStoreNames.contains('memory-text')) db.createObjectStore('memory-text')
+        if (!db.objectStoreNames.contains('memory-vector')) db.createObjectStore('memory-vector')
       }
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => {
@@ -266,25 +288,51 @@ export async function loadAllFontBinaries(): Promise<StoredFont[]> {
 
 export async function restore() {
   const db = await open()
-  const raw = await new Promise<unknown>((resolve, reject) => {
-    const get = db.transaction('study').objectStore('study').get('state')
-    get.onsuccess = () => resolve(get.result)
-    get.onerror = () => reject(get.error)
+  // The two independent memory stores are read in the same transaction as study data.
+  const [snapshot, textSide, vectorSide] = await new Promise<[any,any,any]>((resolve, reject) => {
+    const tx = db.transaction(['study','memory-text','memory-vector'])
+    const study = tx.objectStore('study').get('state')
+    const text = tx.objectStore('memory-text').get('records')
+    const vector = tx.objectStore('memory-vector').get('records')
+    tx.oncomplete = () => resolve([study.result,text.result,vector.result])
+    tx.onabort = () => reject(tx.error)
   })
+  let raw: unknown = snapshot
+  if(snapshot?._memoryStores===true && snapshot.assistant?.globalMemory){
+    const { _memoryStores, ...rest } = snapshot
+    const meta=rest.assistant.globalMemory
+    raw={...rest,assistant:{...rest.assistant,globalMemory:{...meta,
+      text:textSide?.entries??[],vectors:vectorSide?.entries??[],pending:vectorSide?.pending??[],
+      stagedVectors:vectorSide?.staged??[],
+      ...(meta.undo?{undo:{...meta.undo,text:textSide?.undo??[],vectors:vectorSide?.undo??[],pending:vectorSide?.undoPending??[]}}:{}),
+      ...(!textSide||!vectorSide?{error:'记忆存储读取不完整，已保留可读取的数据，请检查或恢复备份。'}:{}),
+    }}}
+  }
   const base = raw ? migrateData(raw) : { ...initialData(), schemaVersion: SCHEMA_VERSION }
   let legacy = {}
   try { legacy = normalizeDictionaryAdditions(JSON.parse(localStorage.getItem(LEGACY_WORD_CACHE) || '{}')) } catch {}
   const hasLegacy = Object.keys(legacy).length > 0
-  const data = applyConfigSnapshot({
+  const data = migrateLegacyStudyMemo(applyConfigSnapshot({
     ...base, dictionaryAdditions: { ...legacy, ...base.dictionaryAdditions },
-  }, loadConfigSync())
+  }, loadConfigSync()))
+  let last:GlobalMemory|undefined
   const save = (next: Data) => {
     saveConfigSync(next)
-    return new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('study', 'readwrite')
-      tx.oncomplete = () => resolve()
-      tx.onabort = () => reject(tx.error)
-      tx.objectStore('study').put({ ...next, schemaVersion: SCHEMA_VERSION }, 'state')
+    const m=storeOf(next.assistant,next.ai?.apiUrl)
+    const meta:GlobalMemory={...m,text:[],vectors:[],pending:[],stagedVectors:undefined,
+      ...(m.undo?{undo:{...m.undo,text:[],vectors:[],pending:[]}}:{})}
+    return new Promise<void>((resolve,reject)=>{
+      const tx=db.transaction(['study','memory-text','memory-vector'],'readwrite')
+      tx.oncomplete=()=>{last=m;resolve()}
+      tx.onabort=()=>reject(tx.error)
+      // Stable array references avoid rewriting a large frozen vector library on
+      // ordinary text-mode edits, usage records, or unrelated UI settings.
+      if(!last||last.text!==m.text||last.undo?.text!==m.undo?.text)
+        tx.objectStore('memory-text').put({entries:m.text,undo:m.undo?.text},'records')
+      if(!last||last.vectors!==m.vectors||last.pending!==m.pending||last.stagedVectors!==m.stagedVectors||
+        last.undo?.vectors!==m.undo?.vectors||last.undo?.pending!==m.undo?.pending)
+        tx.objectStore('memory-vector').put({entries:m.vectors,pending:m.pending,staged:m.stagedVectors,undo:m.undo?.vectors,undoPending:m.undo?.pending},'records')
+      tx.objectStore('study').put({...next,assistant:{...next.assistant,globalMemory:meta},schemaVersion:SCHEMA_VERSION,_memoryStores:true},'state')
     })
   }
   // Persist migrated schema silently if upgraded from an older version

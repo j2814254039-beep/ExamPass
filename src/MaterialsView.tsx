@@ -1,3 +1,4 @@
+import { CharacterLoader } from './Motion.tsx'
 import {StudyAiPanel} from './StudyAiPanel.tsx'
 import {usePage} from './StudyViews.tsx'
 import { StudyScope } from './Annotations.tsx'
@@ -15,7 +16,6 @@ import {
   FileUp,
   FolderOpen,
   Link2,
-  LoaderCircle,
   Search,
   Sparkles,
   Trash2,
@@ -435,7 +435,7 @@ export function MaterialsView({
 
       {reading && (
         <div className="card row" role="status">
-          <LoaderCircle className="spin" />
+          <CharacterLoader size={30}/>
           <span>{reading}</span>
         </div>
       )}
@@ -586,7 +586,7 @@ export function MaterialsView({
                     disabled={generating}
                     onClick={runGenerateNotes}
                   >
-                    {generating ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+                    {generating ? <CharacterLoader size={16}/> : <Sparkles size={16} />}
                     {generating
                       ? 'AI 生成资料中…'
                       : activeBank.notes?.length

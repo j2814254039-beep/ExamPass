@@ -7,7 +7,7 @@
 
 把一门课的课件、练习和历年卷放进同一个题库，按章节刷题。每道题都能回查资料、阅读文字解析，也可以在题目下继续问 AI。题库、资料和作答记录保存在本机。
 
-[安装、校验与构建](docs/preview.md) · [产品需求](docs/requirements.md) · [出题规则](docs/deepseek.md) · [输入输出样例](docs/examples.md) · [验收场景](docs/acceptance.md)
+[安装、校验与构建](docs/preview.md) · [全局 AI 记忆与向量模式](docs/ai-memory.md) · [产品需求](docs/requirements.md) · [出题规则](docs/deepseek.md) · [输入输出样例](docs/examples.md) · [验收场景](docs/acceptance.md)
 
 ## 第一次打开
 

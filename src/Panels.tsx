@@ -2,14 +2,16 @@ import {MarkdownText} from './MarkdownText.tsx'
 import { ReadingSettings, StudyText } from './Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload, Plus, SlidersHorizontal } from 'lucide-react'
-import { defaultProfileFromConfig, type AiProfile, type AssistantState, type MemoryItem } from './assistant.ts'
+import { defaultProfileFromConfig, type AiProfile, type AssistantState } from './assistant.ts'
 import { exportBackupJson, parseBackupJson } from './storage.ts'
+import { saveBackupFile } from './backup.ts'
 import { ApiGuide, serviceOrigin } from './ApiGuide.tsx'
 import { RateSettings, RequestCost } from './UsageView.tsx'
+import { GlobalMemorySettings } from './GlobalMemorySettings.tsx'
 import { accountOf } from './usage.ts'
 import { citations, DEFAULT_AI_CONFIG, THEMES, ANSWER_MATCHES, DEFAULT_TUTOR_TEMPLATES, type TutorTemplate, type AnswerMatch, type AiConfig, type ThemeId } from './quiz.ts'
 import type { Data, Question, Bank, Entry, DialogMessage } from './quiz.ts'
-import { saveKey, hasKey, ask, native, setAiConfig, setActiveKeySlot, testAndFetchModels, createEmbedding } from './ai.ts'
+import { saveKey, hasKey, ask, native, setAiConfig, setActiveKeySlot, testAndFetchModels } from './ai.ts'
 
 export function Panel({
   title,
@@ -51,7 +53,7 @@ export function Panel({
   )
 }
 export const message = (e: unknown) =>
-  e instanceof Error && !/[a-z]{8}/i.test(e.message.replace(/DeepSeek/gi, ''))
+  e instanceof Error && !/[a-z]{8}/i.test(e.message.replace(/DeepSeek|Embedding/gi, ''))
     ? e.message
     : '无法读取内容，请检查文件格式或重试。'
 export type KeyProps = { ready: boolean; onKey: (value: boolean) => void; apiUrl?: string }
@@ -168,11 +170,13 @@ export function Settings({
   data,
   update,
   continueGuide,
+  onUpdateAssistant,
 }: {
   continueGuide?: () => void
   keys: KeyProps
   data: Data
   update: (patch: Partial<Data>) => void
+  onUpdateAssistant: (patch: Partial<AssistantState>) => void
 }) {
   const currentTheme: ThemeId = data.theme || 'minimal-light'
   const ai: Partial<AiConfig> = data.ai || {}
@@ -182,18 +186,9 @@ export function Settings({
   const [checkErr, setCheckErr] = useState('')
   const [backupMsg, setBackupMsg] = useState('')
   const [backupErr, setBackupErr] = useState('')
+  const [backupBusy,setBackupBusy]=useState(false)
   const [newProfileName, setNewProfileName] = useState('')
-  const [newMemText, setNewMemText] = useState('')
-  const [memBusy, setMemBusy] = useState(false)
-  const [embKeyRaw, setEmbKeyRaw] = useState('')
-  const [embKeyReady, setEmbKeyReady] = useState(false)
   const checkId = useRef(0)
-
-  useEffect(() => {
-    hasKey('embedding')
-      .then(setEmbKeyReady)
-      .catch(() => setEmbKeyReady(false))
-  }, [])
 
   const st: AssistantState = data.assistant || {}
   const profiles: AiProfile[] = st.profiles?.length
@@ -201,9 +196,7 @@ export function Settings({
     : [{ ...ai, ...defaultProfileFromConfig(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl, ai.model ?? DEFAULT_AI_CONFIG.model) }]
   const activeProfileId = st.activeProfileId || profiles[0].id
 
-  const updateAssistant = (patch: Partial<AssistantState>) => {
-    update({ assistant: { ...st, ...patch } })
-  }
+  const updateAssistant = onUpdateAssistant
 
   function activate(target: AiProfile, nextAssistant: AssistantState) {
     keys.onKey(false)
@@ -218,7 +211,8 @@ export function Settings({
       rate: target.rate,
     }
     setAiConfig(nextAi)
-    update({ ai: nextAi, assistant: { ...nextAssistant, activeProfileId: target.id } })
+    update({ ai: nextAi })
+    updateAssistant({ profiles:nextAssistant.profiles, assistantProfileId:nextAssistant.assistantProfileId, embeddingProfileId:nextAssistant.embeddingProfileId, activeProfileId:target.id })
     resetCheck()
   }
 
@@ -262,44 +256,20 @@ export function Settings({
     activate(remaining[0], next)
   }
 
-  async function addMemoryManual() {
-    const text = newMemText.trim()
-    if (!text || memBusy) return
-    setMemBusy(true)
-    try {
-      const vector = st.vectorEnabled
-        ? await createEmbedding(text, {
-            model: st.embeddingModel || 'text-embedding-3-small',
-            apiUrl: st.embeddingApiUrl,
-            dimensions: st.embeddingDimensions,
-            slot: st.embeddingProfileId || 'embedding',
-          })
-        : undefined
-      const item: MemoryItem = {
-        id: crypto.randomUUID().slice(0, 8),
-        content: text.slice(0, 240),
-        source: 'manual',
-        at: Date.now(),
-        ...(vector ? { vector } : {}),
-      }
-      updateAssistant({ memories: [item, ...(st.memories || [])] })
-      setNewMemText('')
-    } finally {
-      setMemBusy(false)
-    }
-  }
-
-  function downloadBackup() {
+  async function downloadBackup() {
+    if(backupBusy)return
     setBackupErr('')
-    const blob = new Blob([exportBackupJson(data)], { type: 'application/json;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-    a.href = url
-    a.download = `ExamPass-backup-${stamp}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setBackupMsg(`已导出备份（${data.banks.length} 个题库，不含 API Key）`)
+    setBackupMsg(native?'请选择系统保存位置…':'正在准备数据备份…')
+    setBackupBusy(true)
+    try {
+      const result=await saveBackupFile(exportBackupJson(data))
+      if(result.status==='cancelled') setBackupMsg('已取消导出，数据未修改。')
+      else if(result.status==='saved') setBackupMsg(`已保存 ${result.fileName}（${data.banks.length} 个题库，不含 API Key）`)
+      else setBackupMsg(`已发起下载 ${result.fileName}，请到浏览器下载列表查看（不含 API Key）。`)
+    } catch(e) {
+      setBackupMsg('')
+      setBackupErr(message(e))
+    } finally {setBackupBusy(false)}
   }
 
   async function importBackup(file?: File) {
@@ -341,7 +311,8 @@ export function Settings({
           }
         : p,
     )
-    update({ ai: next, assistant: { ...st, profiles: syncedProfiles, activeProfileId } })
+    update({ ai: next })
+    updateAssistant({ profiles: syncedProfiles, activeProfileId })
   }
   const parseNum = (raw: string): number | undefined => {
     const trimmed = raw.trim()
@@ -637,33 +608,9 @@ export function Settings({
         <section className="card stack">
           <h3>
             <Sparkles />
-            AI 人设提示词与备忘
+            AI 讲解偏好
           </h3>
-          <small>以下内容只用于题目旁的「问 AI」。选择模板会替换下方的人设，你可以继续编辑。</small>
-          <div className="preset-pills" aria-label="人设快捷模板">
-            {PERSONA_PRESETS.map((p) => (
-              <button
-                key={p.label}
-                data-pose={p.pose}
-                type="button"
-                className="outline"
-                onClick={() => updateAi({ systemPrompt: p.prompt })}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <label className="field">
-            人设提示词（System Prompt）
-            <textarea
-              maxLength={1500}
-              rows={4}
-              placeholder="例如：你是一位傲娇但耐心的指导老师，讲解清晰并偶尔吐槽我的粗心。"
-              value={ai.systemPrompt || ''}
-              onChange={(e) => updateAi({ systemPrompt: e.target.value })}
-            />
-            <small>设定 AI 的角色和语气，例如让它像耐心的助教一样讲题。</small>
-          </label>
+          <small>独立设置解题和总结方式，不改变 AI 的人设。</small>
           <label className="field">
             讲解偏好
             <textarea
@@ -674,39 +621,14 @@ export function Settings({
             />
             <small>告诉 AI 你想怎么学，例如先举例，再分步骤解释。</small>
           </label>
-          <label className="row check-row">
-            <input
-              type="checkbox"
-              checked={data.remember}
-              onChange={(e) => update({ remember: e.target.checked })}
-            />
-            问 AI 时附上我的学习备忘
-          </label>
-          <small>开启后，每次追问都会发送备忘。关闭后仍保留在本机，点「清空备忘」可删除。</small>
-          {data.remember && (
-            <label className="field">
-              学习备忘
-              <textarea
-                value={data.memory}
-                maxLength={800}
-                placeholder="例如，我常把栈和队列的操作顺序弄混。"
-                onChange={(e) => update({ memory: e.target.value })}
-              />
-              <small>写下容易弄混的知识点，让 AI 重点解释。不要填写密码或隐私信息。</small>
-            </label>
-          )}
-          {data.memory && (
-            <button className="link" onClick={() => update({ memory: '' })}>
-              清空备忘
-            </button>
-          )}
+          <small>长期学习习惯与备忘统一在下方高级 AI 设置的全局记忆中管理。</small>
         </section>
       </div>
       <details className="card stack advanced-ai-card">
         <summary className="ai-org-summary">
           <h3>
             <SlidersHorizontal size={18} />
-            高级 AI 设置（多套人设 · 共享记忆 · 向量化检索）
+            高级 AI 设置（全局人设 · 全局记忆 · 向量化检索）
           </h3>
           <small className="muted">点击展开</small>
         </summary>
@@ -728,243 +650,22 @@ export function Settings({
           </label>
           <small>允许站内 AI 助手使用与生题 AI 不同的 API Key 和模型，例如生题用 DeepSeek、聊天用其他模型。</small>
 
-          <label className="row check-row">
-            <input
-              type="checkbox"
-              checked={!!st.separatePersona}
-              onChange={(e) => updateAssistant({ separatePersona: e.target.checked })}
-            />
-            聊天助手与刷题答疑使用不同人设（共享记忆与用户画像）
-          </label>
-          {st.separatePersona && (
-            <label className="field">
-              站内聊天助手专属人设（System Prompt）
-              <textarea
-                rows={3}
-                maxLength={1500}
-                placeholder="例如：你是轻松幽默的学习搭子，平时聊天风趣，但刷题答疑依然保持上面的严谨导师人设。"
-                value={st.assistantPersona || ''}
-                onChange={(e) => updateAssistant({ assistantPersona: e.target.value })}
-              />
-            </label>
-          )}
-
           <div className="soft-note stack">
             <label className="row check-row">
-              <input
-                type="checkbox"
-                checked={!!st.vectorEnabled}
-                onChange={(e) => updateAssistant({ vectorEnabled: e.target.checked })}
-              />
-              启用记忆向量化检索（Embedding，高级可选）
+              <input type="checkbox" checked={!!st.globalPersonaEnabled} onChange={e=>updateAssistant({globalPersonaEnabled:e.target.checked})}/>
+              启用全局 AI 人设（默认关闭）
             </label>
-            <small className="muted">
-              向量化的作用：将学习记忆与提问转化为语义向量，通过余弦相似度精准召回意思相近的记忆（即使措辞不同也能命中），适合长期积累大量学习记录；开启后每次新增记忆或助手提问会额外调用一次
-              Embeddings 接口。关闭时使用免费的本地关键词匹配，零额外消耗。
-            </small>
-            {st.vectorEnabled && (
-              <div className="stack">
-                <div className="preset-pills" aria-label="Embedding 快捷预设">
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() =>
-                      updateAssistant({
-                        embeddingApiUrl: 'https://api.siliconflow.cn/v1/embeddings',
-                        embeddingModel: 'BAAI/bge-m3',
-                      })
-                    }
-                  >
-                    硅基流动 BGE-M3
-                  </button>
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() =>
-                      updateAssistant({
-                        embeddingApiUrl: 'https://api.openai.com/v1/embeddings',
-                        embeddingModel: 'text-embedding-3-small',
-                      })
-                    }
-                  >
-                    OpenAI
-                  </button>
-                  <button
-                    type="button"
-                    className="outline"
-                    onClick={() =>
-                      updateAssistant({
-                        embeddingApiUrl: 'http://127.0.0.1:11434/v1/embeddings',
-                        embeddingModel: 'nomic-embed-text',
-                      })
-                    }
-                  >
-                    本地 Ollama
-                  </button>
-                </div>
-                <label className="field">
-                  Embedding 接口地址（API URL）
-                  <input
-                    type="url"
-                    value={st.embeddingApiUrl || ''}
-                    placeholder="例如 https://api.siliconflow.cn/v1/embeddings 或 .../v1"
-                    onChange={(e) => updateAssistant({ embeddingApiUrl: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  Embedding 模型名称
-                  <input
-                    type="text"
-                    value={st.embeddingModel || 'text-embedding-3-small'}
-                    placeholder="例如 BAAI/bge-m3、text-embedding-3-small"
-                    onChange={(e) => updateAssistant({ embeddingModel: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  向量维度（Dimensions，可选）
-                  <input
-                    type="number"
-                    min={64}
-                    max={8192}
-                    step={64}
-                    value={st.embeddingDimensions ?? ''}
-                    placeholder="留空使用模型默认，如 512 / 1024 / 1536"
-                    onChange={(e) => {
-                      const raw = e.target.value.trim()
-                      const n = raw ? Math.round(Number(raw)) : undefined
-                      updateAssistant({
-                        embeddingDimensions: n && Number.isFinite(n) && n > 0 ? n : undefined,
-                      })
-                    }}
-                  />
-                </label>
-                <label className="field">
-                  Embedding 密钥来源
-                  <select
-                    aria-label="Embedding 密钥来源"
-                    value={st.embeddingProfileId || 'embedding'}
-                    onChange={(e) => updateAssistant({ embeddingProfileId: e.target.value })}
-                  >
-                    <option value="embedding">独立 Embedding API Key</option>
-                    {profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        复用配置「{p.name}」的密钥
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {(!st.embeddingProfileId || st.embeddingProfileId === 'embedding') && (
-                  <div className="row">
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      aria-label="独立 Embedding API Key"
-                      placeholder={embKeyReady ? '已设置 Embedding Key（输入新密钥替换）' : '输入独立 Embedding API Key'}
-                      value={embKeyRaw}
-                      onChange={(e) => setEmbKeyRaw(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="outline"
-                      disabled={!embKeyRaw.trim()}
-                      onClick={async () => {
-                        await saveKey(embKeyRaw, 'embedding')
-                        setEmbKeyReady(true)
-                        setEmbKeyRaw('')
-                      }}
-                    >
-                      保存
-                    </button>
-                    {embKeyReady && (
-                      <button
-                        type="button"
-                        className="icon"
-                        aria-label="删除 Embedding Key"
-                        onClick={async () => {
-                          await saveKey('', 'embedding')
-                          setEmbKeyReady(false)
-                        }}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="stack">
-            <div className="between">
-              <strong>共享记忆与用户画像（{(st.memories || []).length} 条记忆）</strong>
-              {st.userProfile?.summary && (
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => updateAssistant({ userProfile: undefined })}
-                >
-                  清空画像
-                </button>
-              )}
+            <small>开启后，每个支持系统提示词的 AI 请求都会附带人设，增加 Token 消耗。人设只调整角色与语气，不改变判题、出题事实、规则或输出格式；讲解偏好独立。</small>
+            <div className="preset-pills" aria-label="人设快捷模板">
+              {PERSONA_PRESETS.map(p=><button key={p.label} data-pose={p.pose} type="button" className="outline"
+                onClick={()=>updateAssistant({globalPersona:p.prompt})}>{p.label}</button>)}
             </div>
-            {st.userProfile?.summary ? (
-              <div className="soft-note stack">
-                <small>
-                  <b>当前用户画像：</b>
-                  {st.userProfile.summary}
-                </small>
-                {st.userProfile.style && (
-                  <small>
-                    <b>适配风格：</b>
-                    {st.userProfile.style}
-                  </small>
-                )}
-                {st.userProfile.weaknesses && (
-                  <small>
-                    <b>关注薄弱点：</b>
-                    {st.userProfile.weaknesses}
-                  </small>
-                )}
-              </div>
-            ) : (
-              <small className="muted">与站内 AI 助手交流后会自动生成并更新你的学习画像，主动调整教学风格。</small>
-            )}
-            <div className="row">
-              <input
-                type="text"
-                aria-label="手动添加学习记忆"
-                maxLength={240}
-                placeholder="手动记一条长期偏好，如：我是大三软工，喜欢先看结论再看推导"
-                value={newMemText}
-                onChange={(e) => setNewMemText(e.target.value)}
-              />
-              <button type="button" className="outline" disabled={!newMemText.trim() || memBusy} onClick={addMemoryManual}>
-                {memBusy ? '保存中…' : '添加记忆'}
-              </button>
-            </div>
-            {(st.memories || []).length > 0 && (
-              <div className="stack">
-                {(st.memories || []).slice(0, 12).map((m) => (
-                  <div key={m.id} className="between soft-note">
-                    <small>
-                      {m.content}
-                      {m.vector?.length ? ' · 已向量化' : ''}
-                    </small>
-                    <button
-                      type="button"
-                      className="link"
-                      aria-label="删除记忆"
-                      onClick={() =>
-                        updateAssistant({ memories: (st.memories || []).filter((x) => x.id !== m.id) })
-                      }
-                    >
-                      删除
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <label className="field">人设提示词（System Prompt）
+              <textarea maxLength={1500} rows={4} value={st.globalPersona ?? ai.systemPrompt ?? ''}
+                onChange={e=>updateAssistant({globalPersona:e.target.value})}/>
+            </label>
           </div>
+          <GlobalMemorySettings data={data} profiles={profiles} updateAssistant={updateAssistant}/>
         </div>
       </details>
 
@@ -974,12 +675,12 @@ export function Settings({
           数据备份与版本迁移
         </h3>
         <small>
-          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再一键导入迁移（不含 API Key）。
+          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再一键导入迁移（不含 API Key）。安装版使用系统文件保存位置选择。
         </small>
         <div className="row">
-          <button type="button" className="outline" onClick={downloadBackup}>
+          <button type="button" className="outline" disabled={backupBusy} onClick={downloadBackup}>
             <Download size={15} />
-            导出全部数据备份
+            {backupBusy?'等待保存…':'导出全部数据备份'}
           </button>
           <label className="outline picker-btn">
             <Upload size={15} />

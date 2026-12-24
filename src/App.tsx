@@ -38,6 +38,7 @@ import {
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
+import { LaunchMotion, WorldlineMotion } from './Motion.tsx'
 import { AssistantView, useAssistantRequests } from './AssistantView.tsx'
 import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
@@ -51,7 +52,8 @@ import { PracticeSetupView } from './PracticeSetupView.tsx'
 import { TaskDock } from './TaskDock.tsx'
 import { DEFAULT_SESSION_CONFIG, sessionSummary, type SessionConfig } from './session.ts'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
-import { grade, hasKey, setAiConfig, setActiveKeySlot } from './ai.ts'
+import { grade, hasKey, setAiConfig, setActiveKeySlot, bindMemoryRuntime, organizeGlobalMemory } from './ai.ts'
+import { storeOf, organizationDue } from './globalMemory.ts'
 import type { Bank, Entry, Data, Attempt, Question, ThemeId } from './quiz.ts'
 import { types, correctAnswer, sectionOf, citations, originSummary, hasAnswer, responseCount } from './quiz.ts'
 import { example, initialData } from './example.ts'
@@ -149,12 +151,30 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   const [search, setSearch] = useState('')
   const [bankFilter, setBankFilter] = useState('all')
   const [sgToast, setSgToast] = useState('')
+  const [launchMotion,setLaunchMotion]=useState(true)
+  const [worldlineMotion,setWorldlineMotion]=useState(0)
+  useEffect(()=>{const timer=setTimeout(()=>setLaunchMotion(false),720);return()=>clearTimeout(timer)},[])
+  useEffect(()=>{if(!worldlineMotion)return;const timer=setTimeout(()=>setWorldlineMotion(0),1250);return()=>clearTimeout(timer)},[worldlineMotion])
   const logoClicks = useRef<number[]>([])
   const card = useRef<HTMLDivElement>(null)
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
   const [lookup, setLookup] = useState<{ initial: string; bankId?: string }>({ initial: '' })
   const showGuide = useRef<() => void>(null)
+
+  useLayoutEffect(() => {
+    bindMemoryRuntime(stored, fn => setStored(d => ({ ...d, assistant: fn(d.assistant || {}) })))
+  }, [stored])
+  const globalMemory = storeOf(stored.assistant, stored.ai?.apiUrl)
+  useEffect(() => {
+    const check = () => {
+      if (!guiding && ready && document.visibilityState === 'visible' && organizationDue(globalMemory))
+        void organizeGlobalMemory().catch(() => {})
+    }
+    check()
+    const timer = setInterval(check, 60000)
+    return () => clearInterval(timer)
+  }, [globalMemory, guiding, ready])
 
   useEffect(() => onUsage((item) => {
     setStored((d) => ({ ...d, usage: updateUsage(d.usage ?? [], item) }))
@@ -676,6 +696,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
     if (logoClicks.current.length >= 5) {
       logoClicks.current = []
       update({ steinsGateUnlocked: true, theme: 'steins-gate', decorations: true })
+      setWorldlineMotion(now)
       setSgToast('WORLD LINE 1.048596 · 隐藏主题「命运石之门」已激活！El Psy Kongroo.')
       setTimeout(() => setSgToast(''), 4500)
       return
@@ -701,6 +722,8 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
       }}
     >
       <div style={readingStyle(currentTheme, data.reading)} className={focused ? 'app focused' : minimalTheme || data.decorations === false ? 'app' : 'app illustrated'}>
+      {launchMotion && <LaunchMotion logo={icon.logo}/>}
+      {!!worldlineMotion && <WorldlineMotion key={worldlineMotion}/>}
       <aside className="rail" aria-label="主导航">
         <button className="brand" onClick={onLogoClick}>
           <Logo src={icon.logo} />
@@ -893,6 +916,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               keys={keys}
               data={data}
               update={update}
+              onUpdateAssistant={patch => setData(d=>({...d,assistant:{...d.assistant,...patch}}))}
               continueGuide={guiding ? () => navigate('导入资料') : undefined}
             />
           </div>

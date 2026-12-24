@@ -52,3 +52,16 @@ test('user dictionary additions persist in backups without the old 100 entry cap
   assert.equal(restored.dictionaryAdditions.word0, '释义0')
   assert.equal(restored.dictionaryAdditions.word134, '释义134')
 })
+
+test('enabled legacy study memo is migrated without truncating its text or reintroducing duplicate memo',()=>{
+  const memo='优先解释、再举例。'.repeat(65)
+  const data=migrateData({banks:[example()],memory:memo,remember:true})
+  assert.equal(data.remember,false)
+  assert.equal(data.memory,memo)
+  assert.ok(data.assistant.globalMemory.text.length>=2)
+  const restored=parseBackupJson(exportBackupJson(data))
+  assert.equal(restored.assistant.globalMemory.text.length,data.assistant.globalMemory.text.length)
+  const inactive=migrateData({banks:[example()],memory:'旧未启用备忘',remember:false})
+  assert.equal(inactive.assistant.globalMemory.text.length,0)
+  assert.equal(inactive.memory,'旧未启用备忘')
+})

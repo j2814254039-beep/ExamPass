@@ -1,3 +1,4 @@
+import { CharacterLoader } from './Motion.tsx'
 import { manualAnswer } from './quiz.ts'
 import {lastAnswer} from './progress.ts'
 import {usePage} from './StudyViews.tsx'
@@ -10,7 +11,6 @@ import {
   FileText,
   FolderTree,
   Layers,
-  LoaderCircle,
   NotebookPen,
   Pencil,
   Play,
@@ -304,7 +304,7 @@ export function BankManageView({
                 onChange={(e) => setOrgPrompt(e.target.value)}
               />
               <button type="submit" className="solid" disabled={organizing}>
-                {organizing ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+                {organizing ? <CharacterLoader size={16}/> : <Sparkles size={16} />}
                 {organizing ? 'AI 整理中…' : '执行 AI 整理'}
               </button>
             </form>
