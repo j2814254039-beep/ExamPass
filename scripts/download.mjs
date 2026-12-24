@@ -54,7 +54,7 @@ summary{cursor:pointer;color:#005993;font-weight:650}code{display:block;overflow
 <article><div class="hero"><h1>把课件变成练习题</h1><p>按章节刷题，随时回看原文。导入自己的资料，或先试试内置示例。</p><img alt="" src="${image('main')}"></div>
 <div class="packages">${buttons}</div>
 <details><summary>核对安装包 · SHA-256</summary>${sums.map((line) => `<code>${line}</code>`).join('')}</details></article>
-<footer>题库和进度保存在当前设备。离线练习无需账号。需要 AI 出题、追问或判题时，请在设置里按指引配置自己的 API 密钥，费用由服务商收取。</footer>
+<footer>安装后，可在「设置 → 应用更新」开启自动检查。更新时请保留原应用，先备份再覆盖安装。<br>题库和进度保存在当前设备。离线练习无需账号。需要 AI 出题、追问或判题时，请在设置里按指引配置自己的 API 密钥，费用由服务商收取。</footer>
 </main></body></html>`
 assets['index.html'] = strToU8(html)
 // Publish this last, after both versioned installers are available.

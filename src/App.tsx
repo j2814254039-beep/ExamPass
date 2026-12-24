@@ -39,6 +39,7 @@ import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
 import { ImportView, ReviewView } from './ImportView.tsx'
 import { HomeView } from './HomeView.tsx'
+import { UpdateNotice, UpdateSettings, useUpdates } from './UpdateNotice.tsx'
 import { QuickStart, isIntroPage, type IntroPage } from './QuickStart.tsx'
 import { BankManageView, type ManageTab, type PracticeScope } from './BankManageView.tsx'
 import { MaterialsView, type MaterialFocus } from './MaterialsView.tsx'
@@ -73,6 +74,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
   useStudySelection()
   const [data, setData] = useState(initial)
   const assistantRequests = useAssistantRequests(data.assistant)
+  const updates = useUpdates()
   const [storageError, setStorageError] = useState(!save)
   const [ready, setReady] = useState(false)
   const [view, setView] = useState<PageView>(
@@ -713,6 +715,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
         <main className="wrap" hidden={ledger !== null}>
         {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
+        {view === '首页' && <UpdateNotice updates={updates} />}
         {guiding && isIntroPage(view) && !focused && (
           <QuickStart
             page={view}
@@ -823,6 +826,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               {!guiding && <button className="link" onClick={() => openSetup('secret')}>填写 API Key</button>}
               {!guiding && <button className="link" onClick={replayIntro}>重看新手引导</button>}
             </ApiGuide>
+            <UpdateSettings updates={updates} />
             <Settings
               keys={keys}
               data={data}

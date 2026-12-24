@@ -60,8 +60,8 @@ function WebApiNotice() {
       <div>
         <ShieldCheck size={18} aria-hidden="true" />
         <p>
-          <strong>网页版只连接 DeepSeek 官方接口</strong>
-          题库和进度留在本机。只有校验密钥或使用 AI 时才联网，没有后台同步或广告追踪。
+          <strong>网页版的 AI 请求只连接 DeepSeek 官方接口</strong>
+          题库和进度保存在本机。检查更新时会单独访问下载站，自动检查默认关闭。
           AI 所需的资料、问题和作答会直接发给 DeepSeek。
         </p>
       </div>
