@@ -9,11 +9,11 @@ try {
   const errors=[],requests=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
-  page.setDefaultTimeout(7000)
+  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||7000))
   const click=name=>page.getByRole('button',{name,exact:true}).first().click()
   await page.goto(pathToFileURL('dist/ExamPass.html').href)
   await click('跳过引导')
-  await click('导入资料')
+  await click('导入')
   await page.getByPlaceholder('可直接粘贴文字，也可以和上方已选文件一起使用…').fill('1. Which one?\nA. One\nB. Two\n2. Word ____\n参考答案\n2. Hello')
   await page.locator('main summary').last().click()
   await click('本地提取')

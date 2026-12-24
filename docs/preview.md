@@ -68,3 +68,16 @@ npm run test:ui
 - Android 构建需要 `ANDROID_HOME`、SDK 平台 37.0 及 Build Tools 36.0.0，可用 `ANDROID_PLATFORM`、`ANDROID_TOOLS` 指定其他已安装版本。运行 `npm run android`。妥善保管 `build/preview.keystore`，仅供本地预览，勿提交。
 - Windows 首次执行 `bash scripts/windows-tools.sh` 下载并校验指定版本的编译工具、WebView2 和 NSIS，需要 curl、unzip、dpkg-deb 和 sha256sum。运行 `npm run windows`，工具目录可用 `EXAMPASS_WIN_TOOLS` 指定。
 - 发布前同步 `package.json`、锁文件和两端版本信息，递增 Android 的 versionCode。运行 `npm run release` 执行单元测试、构建页面和双端安装包，核对内嵌页面，复制 HTML 并更新校验清单。单端调试命令不刷新完整发布清单。
+
+### 手机独立验收包
+
+为了让验收包不覆盖已有正式版或影响其学习数据，可在构建页面后使用 Android SDK（平台 36 亦可）：
+
+```bash
+npm run build
+ANDROID_PLATFORM=android-36 EXAMPASS_PREVIEW=1 npm run android
+```
+
+生成 `release/ExamPass-0.5.0-android-preview.apk`，独立包名 `app.exampass.local.preview`，应用名称「ExamPass 验收版」。默认使用独立开发签名（`build/acceptance-preview.keystore`），可用 `EXAMPASS_KEYSTORE` 指向私有、持续保留的验收签名。签名文件不提交、不上传。每次预览采用递增时间戳 versionCode（可通过 `EXAMPASS_PREVIEW_CODE` 指定），同签名验收包可覆盖升级；原有正式版保持独立。验收版首次安装需重新配资料与 AI Key，正式版更新及发布流程不变。
+
+浏览器测试可用 `CHROME=/path/to/chrome UI_TIMEOUT_MS=15000 npm run test:ui` 指定 Chromium 和超时，适合较慢的构建机器。

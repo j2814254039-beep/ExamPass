@@ -3,7 +3,7 @@ import { chromium } from 'playwright-core'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const browser = await chromium.launch({
-  executablePath: '/usr/bin/google-chrome',
+  executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: true,
   chromiumSandbox: true,
 })
@@ -11,7 +11,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1320, height: 816 }, locale: 'zh-CN' })
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
-  page.setDefaultTimeout(4500)
+  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||4500))
   page.on('request', (r) => {
     if (r.url().startsWith('http')) errors.push(r.url())
   })

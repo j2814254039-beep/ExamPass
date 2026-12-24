@@ -26,7 +26,7 @@ try {
   page.on('request', (req) => {
     if (req.url().startsWith('http')) requests.push(req.url())
   })
-  page.setDefaultTimeout(4500)
+  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||4500))
   const btn = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => btn(name).click()
   const main = page.locator('main')
@@ -616,7 +616,7 @@ try {
   await page.getByLabel('温度 (0~2)').fill('0.7')
   await page.getByLabel('重复惩罚 (-2~2)').fill('0.2')
   await page.getByLabel('人设提示词（System Prompt）').fill('你是耐心的指导老师。')
-  await click('恢复默认')
+  await page.locator('section').filter({has:page.getByRole('heading',{name:'AI 渠道与参数'})}).getByRole('button',{name:'恢复默认',exact:true}).click()
   assert.equal(await page.getByLabel('模型名称（Model）').inputValue(), 'deepseek-flash')
   assert.equal(await main.getByText(/连接成功，Key 有效/).count(), 0)
   await click('删除密钥')
@@ -642,7 +642,7 @@ try {
 
   // Cancel and confirm deletion must work when the built-in bank is the last one.
   const fresh = await browser.newPage({ viewport: { width: 360, height: 800 }, locale: 'zh-CN' })
-  fresh.setDefaultTimeout(5000)
+  fresh.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||5000))
   fresh.on('pageerror', (err) => errors.push(err.message))
   const press = (name) => fresh.getByRole('button', { name, exact: true }).click()
   await fresh.goto(pathToFileURL(resolve('dist/ExamPass.html')).href)

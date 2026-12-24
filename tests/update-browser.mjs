@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 840 }, locale: 'zh-CN' })
-  page.setDefaultTimeout(4500)
+  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||4500))
   const errors = [],
     calls = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -91,7 +91,7 @@ try {
   assert.deepEqual(errors, [])
   // An installed app checks through the host, never the model request path.
   const host = await browser.newPage({ viewport: { width: 1200, height: 800 } })
-  host.setDefaultTimeout(5000)
+  host.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||5000))
   await host.addInitScript((latest) => {
     window.versionCalls = []
     window.ExamPass = {

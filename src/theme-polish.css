@@ -1,0 +1,91 @@
+/* Theme UI material system. Semantic backgrounds, foregrounds, error states
+   and button labels remain owned by the existing accessible action palette. */
+:root {
+  --control-radius:10px;
+  --control-edge:inset 0 1px 0 rgb(255 255 255/.16);
+  --control-lift:0 3px 6px rgb(var(--shade)/.16);
+  --control-icon-radius:7px;
+}
+:root[data-theme='anime'] {
+  --control-radius:13px;
+  --control-edge:inset 0 1px 0 rgb(255 255 255/.35), inset 0 -2px 0 rgb(3 60 105/.12);
+  --control-lift:0 4px 9px rgb(0 107 158/.16);
+  --control-icon-radius:9px;
+  --control-accent:linear-gradient(140deg,rgb(255 255 255/.10),transparent 42%,rgb(0 62 100/.08));
+}
+:root[data-theme='sakura'] {
+  --control-radius:15px 15px 15px 5px;
+  --control-edge:inset 0 1px 0 rgb(255 255 255/.32), inset 0 -2px 0 rgb(125 31 60/.14);
+  --control-lift:0 4px 9px rgb(174 56 91/.17);
+  --control-icon-radius:50% 50% 50% 22%;
+  --control-accent:linear-gradient(140deg,rgb(255 255 255/.10),transparent 46%,rgb(101 20 46/.08));
+}
+:root[data-theme='night'] {
+  --control-radius:11px;
+  --control-edge:inset 0 1px 0 rgb(255 255 255/.23), inset 0 -2px 0 rgb(37 28 61/.22);
+  --control-lift:0 3px 9px rgb(151 122 236/.16);
+  --control-icon-radius:8px;
+  --control-accent:linear-gradient(138deg,rgb(255 255 255/.10),transparent 60%,rgb(53 33 89/.10));
+}
+:root[data-theme^='steins-gate'] {
+  --control-radius:4px;
+  --control-edge:inset 0 1px 0 rgb(255 255 255/.24),inset 0 -3px 0 rgb(24 19 15/.16);
+  --control-lift:0 3px 0 rgb(16 23 21/.24),0 4px 8px rgb(var(--shade)/.15);
+  --control-icon-radius:3px;
+  --control-accent:linear-gradient(0deg,rgb(0 0 0/.08),transparent 55%,rgb(255 255 255/.12));
+}
+:root:not([data-theme='manga']) :is(.solid,.outline,.ask,.danger) {
+  border-radius:var(--control-radius);
+  box-shadow:var(--control-edge),var(--control-lift);
+}
+:root:not([data-theme='manga']) :is(.solid,.ask,.hero-light,.hero-ghost):not(:disabled):not(.muted-action) {
+  background-image:var(--control-accent,none);
+}
+:root:not([data-theme='manga']) :is(.solid,.outline,.ask,.danger):hover:not(:disabled) {
+  box-shadow:var(--control-edge),var(--control-lift);
+}
+:root:not([data-theme='manga']) :is(.solid,.outline,.ask,.danger):active:not(:disabled) {
+  box-shadow:inset 0 2px 3px rgb(var(--shade)/.18);
+}
+:root :is(.solid,.outline,.ask,.danger):disabled {background-image:none;box-shadow:none}
+:root:not([data-theme^='minimal']) :is(.solid,.outline,.ask) > .lucide {
+  stroke-width:2.2;
+  filter:drop-shadow(0 1px 0 rgb(0 0 0/.09));
+}
+:root:not([data-theme='manga']):not([data-theme^='minimal']) :is(.rail-nav,.mobile-bar) button[aria-current='page'] {
+  border-radius:var(--control-icon-radius);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.17),0 2px 5px rgb(var(--shade)/.12);
+}
+:root[data-theme='anime'] :is(.rail-nav,.mobile-bar) button[aria-current='page'] .lucide {color:#006b9e;stroke-width:2.3}
+:root[data-theme='sakura'] :is(.rail-nav,.mobile-bar) button[aria-current='page'] .lucide {color:#ae385b;stroke-width:2.3}
+:root[data-theme='night'] :is(.rail-nav,.mobile-bar) button[aria-current='page'] .lucide {color:#e8d7ff;stroke-width:2.15;filter:drop-shadow(0 0 3px #ad8ffc55)}
+:root[data-theme='manga'] :is(.solid,.ask,.hero-light) {background-image:linear-gradient(135deg,#ffffff15,transparent 42%),radial-gradient(#0000000d .8px,transparent .8px);background-size:100% 100%,5px 5px}
+:root[data-theme^='steins-gate'] :is(.solid,.outline,.ask):not(:disabled) {
+  border-color:color-mix(in srgb,var(--btn-border,var(--btn-bg)) 78%,var(--ink));
+  letter-spacing:.015em;
+}
+:root[data-theme^='steins-gate'] :is(.rail-nav,.mobile-bar) button[aria-current='page'] {
+  box-shadow:inset 3px 0 var(--accent),inset 0 1px 0 rgb(255 255 255/.13);
+}
+:root[data-theme^='minimal'] :is(.solid,.outline,.ask,.danger) {--control-edge:none;--control-lift:0 1px 3px rgb(var(--shade)/.10);background-image:none}
+
+/* Better instrument readability, with the full display on very small screens.
+   All digits are SVG paths, so they don't depend on a device font. */
+.lab-meter {gap:14px;display:flex;flex-wrap:wrap;align-items:center;max-width:100%;width:fit-content}
+.lab-tubes {padding:0;background:none;box-shadow:none;border-radius:0;width:min(320px,100%);max-width:100%;flex-shrink:1;height:auto}
+.nixie-display {display:block;width:100%;height:auto;filter:drop-shadow(0 4px 5px #0003)}
+.lab-status {font-size:9px;color:var(--green);white-space:nowrap;display:flex;align-items:center;gap:5px}
+.lab-status i {display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green)}
+@media(max-width:600px) {
+  .lab-meter{gap:6px}
+  .lab-tubes{width:min(250px,100%);}
+  .lab-badge{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px}
+  .lab-badge .lab-status{font-size:8px}
+}
+@media(max-width:364px){.lab-tubes{width:min(220px,100%)}.lab-badge{gap:5px}}
+@media(prefers-reduced-motion:reduce){.nixie-display{animation:none}}
+@media(min-width:601px){
+  .lab-meter{width:min(510px,100%);flex-wrap:nowrap}
+  .lab-tubes{width:min(320px,67%);min-width:0}
+  .lab-badge{flex-shrink:0}
+}

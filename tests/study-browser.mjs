@@ -8,7 +8,7 @@ const browser = await chromium.launch({executablePath: process.env.CHROME || '/u
 try {
   mkdirSync('release',{recursive:true})
   const page=await browser.newPage({viewport:{width:390,height:850},locale:'zh-CN'})
-  page.setDefaultTimeout(5000)
+  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||5000))
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{if(r.url().startsWith('http')) errors.push(r.url())})

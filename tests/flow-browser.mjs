@@ -9,7 +9,7 @@ const browser = await chromium.launch({
 try {
   for (const width of [390, 1280]) {
     const p = await browser.newPage({ viewport: { width, height: 844 }, locale: 'zh-CN' })
-    p.setDefaultTimeout(2300)
+    p.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||2300))
     const errors = []
     p.on('pageerror', (e) => {
       errors.push(e.message)
