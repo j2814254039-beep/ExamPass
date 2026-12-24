@@ -1,4 +1,3 @@
-import { stickerUrl } from './sticker.mjs'
 import { build } from 'esbuild'
 import { iconPng } from './icon.mjs'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
@@ -61,7 +60,7 @@ const style = [
     const dir = t.artFrom || t.id
     const images = [...poses, 'scene'].map((name) => {
       const bytes = readFileSync(`src/art/${dir}/${name}.webp`, 'base64')
-      return `--art-${name}:url("${stickerUrl(dir, name, bytes)}")`
+      return `--art-${name}:url("data:image/webp;base64,${bytes}")`
     })
     return `:root[data-theme="${t.id}"],[data-art="${t.id}"]{${images.join(';')}}`
   }),
