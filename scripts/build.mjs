@@ -70,6 +70,7 @@ const style = [
   text('src/reading.css'),
   text('src/lab.css'),
   text('src/theme-polish.css'),
+  text('src/practice-polish.css'),
   text('src/intro.css'),
   text('src/updates.css'),
   text('src/study.css'),

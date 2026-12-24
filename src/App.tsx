@@ -34,6 +34,7 @@ import {
   SlidersHorizontal,
   Wallet,
   MessageCircle,
+  Search,
   Settings as Gear,
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
@@ -1118,20 +1119,18 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
               </div>
             </div>
             {activeScope && (
-              <div className="scope-banner between">
-                <span>
-                  <b>{activeScope.label}</b>
-                </span>
-                <button className="link" onClick={() => navigate('题库')}>
-                  章节列表
-                </button>
-                <button className="link" onClick={()=>openChapterMaterials(bank,sectionOf(q,bank.pages))}>本章资料</button>
+              <div className="scope-banner practice-scope between">
+                <div className="scope-title"><small>本轮练习{activeScope.section==='all'?' · '+sectionOf(q,bank.pages):''}</small><b>{activeScope.label}</b></div>
+                <div className="row scope-actions">
+                  <button className="link" onClick={() => navigate('题库')}>章节列表</button>
+                  <button className="link" onClick={()=>openChapterMaterials(bank,sectionOf(q,bank.pages))}><BookOpen size={15}/>本章资料</button>
+                </div>
               </div>
             )}
             <div className="workspace">
               <section className="practice-col">
-                <div className="paper" ref={card}>
-                  <div className="meta between">
+                <div className="paper practice-paper" ref={card}>
+                  <div className="meta practice-meta between">
                     <div className="tags">
                       <span className="number">
                         <b>{String(pos + 1).padStart(2, '0')}</b> / {allowed.length}
@@ -1162,11 +1161,20 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </button>
                     </div>
                   </div>
-                  {(q.type==='single_choice'||q.type==='true_false') && <label className="row check-row instant-switch">
-                    <input type="checkbox" checked={data.instant!==false} onChange={e=>update({instant:e.target.checked})} />
-                    点选后立即判题
-                  </label>}
-                  <button className="link" onClick={()=>{setWord(document.getSelection()?.toString().trim().slice(0,80)||'');openModal('单词查询')}}>查单词</button>
+                  <div className="question-progress" aria-label="本轮进度">
+                    <progress value={done} max={Math.max(allowed.length,1)} aria-label="本轮答题进度"/>
+                    <small>已答 {done}/{allowed.length}</small>
+                  </div>
+                  <div className="practice-controls">
+                    {(q.type==='single_choice'||q.type==='true_false') && <label className="row check-row instant-switch">
+                      <input type="checkbox" checked={data.instant!==false} onChange={e=>update({instant:e.target.checked})} />
+                      <span>点选后立即判题</span>
+                    </label>}
+                    <button className="link lookup-action" onClick={()=>{setWord(document.getSelection()?.toString().trim().slice(0,80)||'');openModal('单词查询')}}><Search size={15}/>查单词</button>
+                    {result && <span className={'grade-chip '+(result.correct===null?'grade-pending':result.correct?'grade-good':'grade-bad')} role="status">
+                      {result.correct===null?'待判定':result.correct?<><Check size={15}/>已答对</>:<><XCircle size={15}/>待复习</>}
+                    </span>}
+                  </div>
                   <StudyScope key={bank.id+":"+index} items={entry.annotations} onSave={annotations=>change({annotations})}>
                   <h2 className="stem"><StudyText field="stem" text={q.stem}/></h2>
                   {many && <small>可选择多个选项</small>}
@@ -1305,7 +1313,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   </div>
                   {error && <p role="alert">{error}</p>}
                   {showExplanation && (
-                    <div className="feedback" aria-live="polite">
+                    <div className="feedback polished-feedback" data-grade={result?.correct===null?'pending':result?.correct===true?'good':result?.correct===false?'bad':'review'}>
                       {result && (
                         <h3
                           className={result.correct===null ? 'muted' : result.correct ? 'good' : 'bad'}
@@ -1315,23 +1323,23 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           {result.correct===null ? '待判定' : result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
                         </h3>
                       )}
-                      {result?.feedback && <p><StudyText field="feedback" text={result.feedback}/></p>}
-                      <p>
-                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}　</b>
-                        {missing && '暂无参考答案，可在题库管理中补充。'}
-                        <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
-                      </p>
-                      <p>
-                        <b>
-                          {q.explanation.comparison
-                            ? '答案对照'
-                            : q.explanation.origin === 'ai'
-                              ? 'AI 解析'
-                              : '文字解析'}
-                          　
-                        </b>
-                        <StudyText field="explanation" text={q.explanation.text}/>
-                      </p>
+                      <div className="answer-comparison">
+                        <div className="answer-pane">
+                          <small>你的作答</small>
+                          <StudyText field="user-answer" text={(result?.values??draft).map((v,i)=>matching?(q.left?.[i]?.id??String(i+1))+' → '+v:!short&&!fill&&q.type!=='true_false'?(q.options.find(o=>o.id===v)?v+'. '+q.options.find(o=>o.id===v)!.text:v):v).join(short?'\n':'、') || '尚未作答'}/>
+                        </div>
+                        <div className="answer-pane reference-pane">
+                          <small>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}</small>
+                          {missing && <p>暂无参考答案，可在题库管理中补充。</p>}
+                          <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
+                          {!missing && (q.type==='single_choice'||q.type==='multiple_choice') && <small className="answer-detail">{q.options.filter(o=>q.answer.values.includes(o.id)) .map(o=>o.text).join('；')}</small>}
+                        </div>
+                      </div>
+                      <div className="explanation-pane">
+                        <h4>{q.explanation.comparison?'答案对照':q.explanation.origin==='ai'?'AI 解析':'文字解析'}</h4>
+                        {result?.feedback && <p className="grading-note"><StudyText field="feedback" text={result.feedback}/></p>}
+                        {q.explanation.text?<p><StudyText field="explanation" text={q.explanation.text}/></p>:<p className="muted">暂无解析，可通过「问 AI」继续了解。</p>}
+                      </div>
                       {q.rubric && (
                         <small>
                           {q.rubric.origin === 'ai' ? 'AI 建议得分点' : '得分点'}　
