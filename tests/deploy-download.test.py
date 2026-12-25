@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 import unittest
 import zipfile
 
@@ -59,6 +61,27 @@ class TestDeploy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 deploy.publish(archive, live, "0" * 64)
             self.assertEqual({p.name: p.read_bytes() for p in live.iterdir()}, state)
+
+    def test_upload_reuses_one_authenticated_connection(self):
+        calls = []
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            return SimpleNamespace(stdout="/tmp/exampass-upload.ABCDE12345\n")
+        with tempfile.TemporaryDirectory() as d:
+            archive = Path(d) / "release.zip"
+            archive.write_bytes(b"test")
+            with patch.object(deploy, "run", side_effect=fake_run):
+                deploy.upload(archive, "ubuntu@server", "/home/ubuntu/ExamPass")
+        self.assertEqual(len(calls), 7)
+        self.assertIn("-M", calls[0])
+        self.assertNotIn("BatchMode=yes", calls[0])
+        socket = next(option for option in calls[0] if option.startswith("ControlPath="))
+        for args in calls[1:]:
+            self.assertIn(socket, args)
+            self.assertIn("BatchMode=yes", args)
+        self.assertEqual([args[0] for args in calls].count("scp"), 2)
+        self.assertIn("-O", calls[-1])
+        self.assertIn("exit", calls[-1])
 
 
 if __name__ == "__main__":

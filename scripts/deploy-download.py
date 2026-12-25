@@ -86,24 +86,42 @@ def upload(archive, host, directory):
     if not Path(directory).is_absolute():
         raise ValueError("Remote directory must be absolute")
     checksum = digest(archive)
-    staging = run(["ssh", host, "mktemp -d /tmp/exampass-upload.XXXXXXXXXX"],
-                  capture_output=True).stdout.strip()
-    if not re.fullmatch(r"/tmp/exampass-upload\.[A-Za-z0-9]{10}", staging):
-        raise ValueError("Unexpected remote staging directory")
-    try:
-        run(["scp", str(Path(archive).resolve()), f"{host}:{staging}/release.zip"])
-        run(["scp", str(Path(__file__).resolve()), f"{host}:{staging}/deploy.py"])
-        command = shlex.join(["python3", f"{staging}/deploy.py", f"{staging}/release.zip",
-                              "--dir", directory, "--sha256", checksum])
-        run(["ssh", host, command])
-    finally:
-        # Only remove our own temporary files, never the live download directory.
-        command = shlex.join(["rm", "-f", f"{staging}/release.zip", f"{staging}/deploy.py"])
-        command += " && " + shlex.join(["rmdir", staging])
+    # A short-lived OpenSSH master authenticates once. All subsequent
+    # operations use its private socket; BatchMode avoids password re-prompts
+    # if the master connection is lost. No password is stored.
+    with tempfile.TemporaryDirectory(prefix="exampass-ssh-") as control:
+        socket = str(Path(control) / "ctl")
+        run(["ssh", "-M", "-N", "-f", "-o", "ControlPersist=no", "-o",
+             f"ControlPath={socket}", host])
+        opts = ["-o", f"ControlPath={socket}", "-o", "ControlMaster=no",
+                "-o", "BatchMode=yes"]
+        ssh = ["ssh", *opts, host]
+        scp = ["scp", *opts]
         try:
-            run(["ssh", host, command])
-        except subprocess.CalledProcessError:
-            print(f"Temporary upload directory may need cleanup: {staging}")
+            staging = run([*ssh, "mktemp -d /tmp/exampass-upload.XXXXXXXXXX"],
+                          capture_output=True).stdout.strip()
+            if not re.fullmatch(r"/tmp/exampass-upload\.[A-Za-z0-9]{10}", staging):
+                raise ValueError("Unexpected remote staging directory")
+            try:
+                run([*scp, str(Path(archive).resolve()), f"{host}:{staging}/release.zip"])
+                run([*scp, str(Path(__file__).resolve()), f"{host}:{staging}/deploy.py"])
+                command = shlex.join(["python3", f"{staging}/deploy.py", f"{staging}/release.zip",
+                                      "--dir", directory, "--sha256", checksum])
+                run([*ssh, command])
+            finally:
+                # Only remove our own temporary files, never the live directory.
+                command = shlex.join(["rm", "-f", f"{staging}/release.zip", f"{staging}/deploy.py"])
+                command += " && " + shlex.join(["rmdir", staging])
+                try:
+                    run([*ssh, command])
+                except subprocess.CalledProcessError:
+                    print(f"Temporary upload directory may need cleanup: {staging}")
+        finally:
+            try:
+                run(["ssh", *opts, "-O", "exit", host], stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL)
+            except subprocess.CalledProcessError:
+                pass  # The master may already have disconnected.
 
 
 def main():
