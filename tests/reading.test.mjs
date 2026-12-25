@@ -35,6 +35,9 @@ test('AI keywords only reference existing prose and use known categories', () =>
     instruction({ includeNotes: true, pages: [], templates: [] }, 'original', 1, '').guard,
     /keywords/,
   )
+  const guard=instruction({includeNotes:true,pages:[],templates:[]},'original',1,'').guard
+  assert.match(guard,/实际用途、适用场景/)
+  assert.match(guard,/Markdown/)
 })
 test('merging notes keeps previous keywords and adds new ones once', () => {
   const bank = example(),

@@ -1,3 +1,4 @@
+import { HistoryCharts } from './HistoryCharts.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
 import { nextChapterBatch, type SessionConfig } from './session.ts'
@@ -185,7 +186,8 @@ export function LearningHistory({ banks, open,ready,openSettings }: { banks: Ban
         ))}
       </div>
       <Stats values={{ 刷题量: sum.count, 答对: sum.correct, 正确率: sum.rate, 用时: duration(sum.ms) }} />
-      {!!sum.count && <StudyAiPanel key={period} context={JSON.stringify({范围:period,统计:sum,近期作答:rows.flatMap(({bank,round})=>round.items.filter(i=>period==='全部'||i.at>=start.getTime()).map(i=>({题库:bank.name,章节:round.section,题干:i.stem,正确:i.attempt.correct,反馈:i.attempt.feedback}))).slice(0,40)})} purpose="学习总结" ready={ready} openSettings={openSettings}/>}
+      {!!sum.count && <HistoryCharts key={'charts:'+period} dates={dates} period={period} start={start} sum={sum}/>}
+      {!!sum.count && <StudyAiPanel key={'study-ai:'+period} context={JSON.stringify({范围:period,统计:sum,近期作答:rows.flatMap(({bank,round})=>round.items.filter(i=>period==='全部'||i.at>=start.getTime()).map(i=>({题库:bank.name,章节:round.section,题干:i.stem,正确:i.attempt.correct,反馈:i.attempt.feedback}))).slice(0,40)})} purpose="学习总结" ready={ready} openSettings={openSettings}/>}
       {!sum.count ? (
         <p>这段时间还没有答题记录。旧版没有时间的答题只计入题库进度。</p>
       ) : (

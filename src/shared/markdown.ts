@@ -13,7 +13,7 @@ function inline(text:string,start:number,end:number):MarkdownPart[] {
   const out:MarkdownPart[]=[]
   const raw=text.slice(start,end)
   // Do not interpret HTML, images or arbitrary URLs, and keep exact source offsets.
-  const pattern=/(`+)([^\n]+?)\1|\*\*([^*\n]+)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|(?<![\w*])\*([^*\n]+)\*(?!\*)|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
+  const pattern=/(`+)([^\n]+?)\1|\*\*((?:`[^`\n]*`|[^*\n`]|\*(?!\*)|`(?![^`\n]*`))+?)\*\*|__((?:`[^`\n]*`|[^_\n`]|_(?!_)|`(?![^`\n]*`))+?)__|~~([^~\n]+)~~|(?<![\w*])\*([^*\n]+)\*(?!\*)|(?<![\w_])_([^_\n]+)_(?![\w_])|(?<!!)\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g
   let pos=0
   for(const m of raw.matchAll(pattern)){
     const i=m.index!
@@ -22,7 +22,12 @@ function inline(text:string,start:number,end:number):MarkdownPart[] {
     const kind:MarkdownKind=m[2]!==undefined?'code':m[3]!==undefined||m[4]!==undefined?'bold':m[5]!==undefined?'strike':m[8]!==undefined?'link':'italic'
     const off=m[2]!==undefined?m[1].length:kind==='bold'||kind==='strike'?2:1
     const a=start+i+off,b=a+content.length
-    out.push(part(a,b,kind,{rawStart:start+i,rawEnd:start+i+m[0].length,...(kind==='link'?{destination:m[9]}:{})}))
+    // A strong span can contain literal single stars (Dart async*) or
+    // inline code and emphasis. Keep leaf offsets for study annotations.
+    const nested=kind==='bold'||kind==='italic'||kind==='strike'?inline(text,a,b):undefined
+    out.push(part(a,b,kind,{rawStart:start+i,rawEnd:start+i+m[0].length,
+      ...(nested?.some(p=>p.kind!=='text')?{children:nested}:{}),
+      ...(kind==='link'?{destination:m[9]}:{})}))
     pos=i+m[0].length
   }
   if(pos<raw.length)out.push(part(start+pos,end,'text'))

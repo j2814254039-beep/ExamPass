@@ -46,3 +46,14 @@ test('single bare code, unclosed fences, forced code and syntax coloring preserv
  assert.ok(tokens.some(t=>t.kind==='number'))
  assert.ok(tokens.some(t=>t.kind==='comment'))
 })
+
+test('bold recognizes Dart async* and literal underscores without leaking formatting markers',()=>{
+ const text='**2. Stream + async* + yield：随时间到达的事件序列**\n**关键字 `async*` 与 `yield`**\n__Python __init_ 与变量名__'
+ const parts=markdownParts(text)
+ const bold=parts.filter(p=>p.kind==='bold')
+ assert.equal(text.slice(bold[0].start,bold[0].end),'2. Stream + async* + yield：随时间到达的事件序列')
+ assert.equal(text.slice(bold[1].start,bold[1].end),'关键字 `async*` 与 `yield`')
+ assert.deepEqual(bold[1].children.filter(p=>p.kind==='code').map(p=>text.slice(p.start,p.end)),['async*','yield'])
+ assert.equal(bold[0].rawStart,0)
+ assert.equal(text.slice(bold[0].rawStart,bold[0].rawEnd),'**2. Stream + async* + yield：随时间到达的事件序列**')
+})

@@ -46,6 +46,10 @@ test('chapter generation requests detailed nested notes once per chapter and sam
   assert.equal(calls.length,1)
   const payload = calls[0].messages
   assert.match(payload[0].content,/细分知识点/)
+  assert.match(payload[0].content,/实际用途、适用场景/)
+  assert.match(payload[0].content,/补充示例/)
+  assert.match(payload[0].content,/Markdown/)
+  assert.match(payload[0].content,/keywords/)
   assert.match(payload[1].content,/PX31/)
   assert.equal(notes[0].topics[0].points[0].content,'细致说明')
   assert.deepEqual(notes[0].topics[0].points[0].refs,['PX31'])

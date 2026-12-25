@@ -4,10 +4,10 @@ import { usePage } from '../practice/StudyViews.tsx'
 import { splitReadingPages } from './readingPages.ts'
 import type { Keyword } from './reading.ts'
 
-export function PagedStudyText({ text, field, keywords, code = false, label = '段落目标页码' }: {
-  text: string; field: string; keywords?: Keyword[]; code?: boolean; label?: string
+export function PagedStudyText({ text, field, keywords, code = false, target = 900, label = '段落目标页码' }: {
+  text: string; field: string; keywords?: Keyword[]; code?: boolean; target?: number; label?: string
 }) {
-  const ranges = useMemo(() => splitReadingPages(text), [text])
+  const ranges = useMemo(() => splitReadingPages(text, target), [text, target])
   const page = usePage(ranges, text, 1, 0, label)
   const container = useRef<HTMLDivElement>(null)
   const previousPage = useRef(page.start)

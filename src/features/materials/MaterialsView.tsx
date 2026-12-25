@@ -1,3 +1,4 @@
+import { ChapterKnowledgeMap } from './ChapterKnowledgeMap.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
@@ -88,6 +89,7 @@ export function MaterialsView({
   const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
   const [search, setSearch] = useState('')
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set())
+  const [noteView,setNoteView]=useState<'text'|'map'>('text')
   const chapterRefs = useRef(new Map<string, HTMLElement>())
   const [jump,setJump]=useState({id:'',seq:0})
   const [selectedKey, setSelectedKey] = useState('')
@@ -598,6 +600,13 @@ export function MaterialsView({
 
                 {sortedActiveNotes.length ? (
                   <>
+                    <div className="between note-view-switch">
+                      <div className="mode" role="group" aria-label="章节资料展示方式">
+                        <button type="button" aria-pressed={noteView==='text'} onClick={()=>setNoteView('text')}>文字资料</button>
+                        <button type="button" aria-pressed={noteView==='map'} onClick={()=>setNoteView('map')}>知识结构图</button>
+                      </div>
+                      {noteView==='map'&&<small>从已有资料生成，点击节点阅读；无需 AI 额度。</small>}
+                    </div>
                     <div className="row chapter-tree-tools">
                       <button type="button" className="outline" onClick={() => setOpenChapters(new Set(sortedActiveNotes.map(n => n.section)))}>展开全部章节</button>
                       <button type="button" className="outline" onClick={() => setOpenChapters(new Set())}>折叠全部章节</button>
@@ -616,6 +625,7 @@ export function MaterialsView({
                         </button>
                         {opened && <>
                           <StudyScope onLookup={lookup} items={activeBank.annotations?.[slot]} onSave={items => onAnnotate({bankId:activeBank.id},slot,items)}>
+                            {noteView==='map'?<ChapterKnowledgeMap note={note} sourceLinks={sourceLinks}/>:<>
                             <PagedStudyText field="summary" text={note.summary} keywords={note.keywords}/>
                             <div className="note-topics stack">
                               {note.topics.map((t, ti) => (
@@ -636,6 +646,7 @@ export function MaterialsView({
                                 </details>
                               ))}
                             </div>
+                            </>}
                             {note.trap && <div className="trap-box">
                               <strong><AlertTriangle size={15}/> 易错提醒</strong>
                               <PagedStudyText field="trap" text={note.trap} keywords={note.keywords}/>

@@ -1,7 +1,7 @@
 import { resolvePersona } from './themePersona.ts'
 import { checkedPairs, type Pair } from '../banks/dedupe.ts'
 import { checkedWordAddition } from '../dictionary/dictionary.ts'
-import { keywordRule } from '../reading/reading.ts'
+import { keywordRule, noteTeachingRule } from '../reading/reading.ts'
 import {
   chapterNote,
   checkBatch,
@@ -814,7 +814,7 @@ export async function generateChapterNotes(
   const sections = Array.from(bySection.entries()).sort(([a], [b]) => compareNatural(a, b))
   const out = new Array<ChapterNote>(sections.length)
   const prompt =
-    '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份详细、层级清晰的考前复习资料（中文为主，保留英文术语和关键代码），只依据本章所给资料；资料片段不完整时明确说明，不虚构结论或出处。仅返回合法 JSON：{"summary":"本章范围和核心线索","topics":[{"title":"核心知识点","content":"知识点概括及重要性","refs":["资料页ID"],"points":[{"title":"细分知识点","content":"详细解释定义、原理、步骤、条件、对比、例子或公式，按需分段","refs":["资料页ID"]}]}],"trap":"典型易错点与原因（可选）","code":"关键代码或公式示例（可选）"}。有足够材料时每章整理 4～10 个主要知识点，每个知识点列 2～6 个有实际内容的细分要点；资料不足时少列，不凑数。refs 只能使用输入中的资料页 ID。优先覆盖章节全面性和易考点，不要仅罗列题干或重复同一句话。' + keywordRule
+    '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份详细、层级清晰的考前复习资料（中文为主，保留英文术语和关键代码），只依据本章所给资料；资料片段不完整时明确说明，不虚构结论或出处。仅返回合法 JSON：{"summary":"本章范围和核心线索","topics":[{"title":"核心知识点","content":"知识点概括及重要性","refs":["资料页ID"],"points":[{"title":"细分知识点","content":"详细解释定义、原理、步骤、条件、对比、例子或公式，按需分段","refs":["资料页ID"]}]}],"trap":"典型易错点与原因（可选）","code":"关键代码或公式示例（可选）"}。有足够材料时每章整理 4～10 个主要知识点，每个知识点列 2～6 个有实际内容的细分要点；资料不足时少列，不凑数。refs 只能使用输入中的资料页 ID。优先覆盖章节全面性和易考点，不要仅罗列题干或重复同一句话。' + keywordRule + noteTeachingRule
 
   let cursor = 0
   const workers = Array.from({ length: Math.min(3, sections.length) }, async () => {
