@@ -53,6 +53,25 @@ try{
   await assertBubble(bubble,'tutor '+width)
  }
  await page.setViewportSize({width:390,height:850})
+ const assertVertical=async (b,label)=>{
+   const log=b.locator('..')
+   const dimensions=await log.evaluate(e=>{
+     const message=e.querySelector('.msg.assistant')
+     return {logScroll:e.scrollHeight,logClient:e.clientHeight,replyScroll:message.scrollHeight,replyClient:message.clientHeight}
+   })
+   assert.ok(dimensions.logScroll>dimensions.logClient,label+': long chat has no vertical scroll: '+JSON.stringify(dimensions))
+   assert.ok(dimensions.replyScroll<=dimensions.replyClient+1,label+': reply itself clips vertical content: '+JSON.stringify(dimensions))
+   await log.scrollIntoViewIfNeeded()
+   await log.evaluate(e=>e.scrollTop=0)
+   const rect=await log.boundingBox()
+   await page.mouse.move(rect.x+rect.width/2,Math.min(rect.y+rect.height/2,800))
+   await page.mouse.wheel(0,250)
+   await page.waitForFunction(e=>e.scrollTop>0,await log.elementHandle())
+   await log.evaluate(e=>e.scrollTop=e.scrollHeight)
+   const end=await log.evaluate(e=>({top:e.scrollTop,all:e.scrollHeight,view:e.clientHeight}))
+   assert.ok(end.top+end.view>=end.all-2,label+': cannot scroll to end')
+ }
+ await assertVertical(bubble,'tutor 390')
  await bubble.scrollIntoViewIfNeeded()
  await bubble.locator('.md-heading').first().scrollIntoViewIfNeeded()
  await page.screenshot({path:'release/chat-bubble-fixed-390.png',animations:'disabled'})
@@ -65,6 +84,8 @@ try{
   await page.setViewportSize({width,height:850})
   await assertBubble(chat,'assistant '+width)
  }
+ await page.setViewportSize({width:390,height:850})
+ await assertVertical(chat,'assistant 390')
  assert.deepEqual(errors,[])
  console.log('PASS: Markdown wraps within tutor and assistant bubbles; code/table scroll independently')
 }finally{await browser.close()}

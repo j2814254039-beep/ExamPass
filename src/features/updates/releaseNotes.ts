@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.3',title:'长回复滚动修复',
+    announcement:'修复本题 AI 追问和助手聊天中的长回复无法上下滑动的问题，代码块仍可横向滚动。',
+    added:[],
+    fixed:['聊天消息按实际内容高度展开，长回复可上下滑动至末尾，同时保持手机端 Markdown 与代码块宽度。'],
+  },
+  {
     version:'0.5.2',title:'学习体验与资料可视化',
     announcement:'学习记录现在支持图表，资料可切换知识结构图。资料问答按轮次整理，长回复支持分页；本次还改进了主题人设和手机布局。更新前建议备份本地资料。',
     added:[
