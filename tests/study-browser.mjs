@@ -324,7 +324,7 @@ try {
   await page.getByText('答复课程乙', { exact: true }).waitFor()
   await answer('课程甲')
   await page.waitForTimeout(150)
-  assert.equal(await page.locator('.session-item.active span').innerText(), '课程乙')
+  assert.equal(await page.locator('.session-item.active .session-select > span').innerText(), '课程乙')
   await click('课程甲')
   await page.getByText('答复课程甲', { exact: true }).waitFor()
   await ask('会被删除的问题')
