@@ -243,3 +243,8 @@
   .tutor-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   :root .tutor-template-card{min-height:68px;padding:10px}
 }
+
+.theme-persona-preview{padding:12px;border:1px solid var(--border-color);border-radius:var(--control-radius,9px);background:var(--paper);gap:6px;min-width:0}
+.theme-persona-preview > .between{flex-wrap:wrap;gap:6px}
+.theme-persona-preview > strong{font-size:14px;color:var(--accent);overflow-wrap:anywhere}
+.theme-persona-preview .theme-persona-prompt{white-space:normal;overflow-wrap:anywhere;color:var(--ink);line-height:1.6}

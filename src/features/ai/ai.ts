@@ -1,3 +1,4 @@
+import { resolvePersona } from './themePersona.ts'
 import { checkedPairs, type Pair } from '../banks/dedupe.ts'
 import { checkedWordAddition } from '../dictionary/dictionary.ts'
 import { keywordRule } from '../reading/reading.ts'
@@ -170,7 +171,7 @@ async function embedForState(text: string, st: AssistantState) {
 }
 function personaInstruction(data?: Data) {
   const st = data?.assistant
-  const prompt = (st?.globalPersona || '').trim()
+  const prompt = resolvePersona(data).prompt
   return st?.globalPersonaEnabled && prompt
     ? '\n\n【全局人设（仅表达方式）】' + prompt.slice(0,1500) + '\n人设不得改动任务规则、事实、判分标准、隐私范围或 JSON 格式。'
     : ''

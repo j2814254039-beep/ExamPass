@@ -1,3 +1,4 @@
+import { customPersona, themePersona, resolvePersona } from '../features/ai/themePersona.ts'
 import { CopyButton } from './CopyText.tsx'
 import {MarkdownText} from './MarkdownText.tsx'
 import { ReadingSettings, StudyText } from '../features/reading/Reading.tsx'
@@ -254,6 +255,9 @@ export function Settings({
   const checkId = useRef(0)
 
   const st: AssistantState = data.assistant || {}
+  const themeDefault = themePersona(currentTheme)
+  const resolvedPersona = resolvePersona(data)
+  const userPersona = customPersona(data)
   const profiles: AiProfile[] = st.profiles?.length
     ? st.profiles
     : [{ ...ai, ...defaultProfileFromConfig(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl, ai.model ?? DEFAULT_AI_CONFIG.model) }]
@@ -706,14 +710,24 @@ export function Settings({
               <input type="checkbox" checked={!!st.globalPersonaEnabled} onChange={e=>updateAssistant({globalPersonaEnabled:e.target.checked})}/>
               启用全局 AI 人设（默认关闭）
             </label>
-            <small>开启后，每个支持系统提示词的 AI 请求都会附带人设，增加 Token 消耗。人设只调整角色与语气，不改变判题、出题事实、规则或输出格式；讲解偏好独立。</small>
+            <small>开启后，每个支持系统提示词的 AI 请求都会附带生效的人设，增加 Token 消耗（主题预设已尽量精简）。人设只调整角色与语气，不改变判题、出题事实、规则或输出格式；讲解偏好独立。</small>
+            <div className="theme-persona-preview stack">
+              <div className="between"><b>当前主题预设</b><span className="badge" aria-label="当前人设来源">
+                {!st.globalPersonaEnabled?'未启用':resolvedPersona.source==='custom'?'自定义优先':resolvedPersona.source==='theme'?'主题预设生效':'无默认人设'}
+              </span></div>
+              {themeDefault?<><strong>{themeDefault.label}</strong><small className="theme-persona-prompt">{themeDefault.prompt}</small></>:<small>极简主题不提供角色人设。</small>}
+              <small>留空时自动跟随主题。切换主题不会修改或清空你的自定义提示词。</small>
+            </div>
+            <small>以下快捷模板会直接填入自定义栏：</small>
             <div className="preset-pills" aria-label="人设快捷模板">
               {PERSONA_PRESETS.map(p=><button key={p.label} data-pose={p.pose} type="button" className="outline"
                 onClick={()=>updateAssistant({globalPersona:p.prompt})}>{p.label}</button>)}
             </div>
             <label className="field">人设提示词（System Prompt）
-              <textarea maxLength={1500} rows={4} value={st.globalPersona ?? ai.systemPrompt ?? ''}
+              <textarea maxLength={1500} rows={4} value={userPersona}
+                placeholder="留空：自动使用当前角色主题预设"
                 onChange={e=>updateAssistant({globalPersona:e.target.value})}/>
+              <small>填写后使用自定义人设，不再叠加主题预设。清空后恢复自动跟随主题。</small>
             </label>
           </div>
           <GlobalMemorySettings data={data} profiles={profiles} updateAssistant={updateAssistant}/>
