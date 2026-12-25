@@ -17,7 +17,7 @@ const buttons = launchers
     const bytes = readFileSync('release/' + file)
     assets[file] = bytes
     sums.push(createHash('sha256').update(bytes).digest('hex') + '  ' + file)
-    return `<section><a download data-count-download href="./${file}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>下载 ${platform}</a>
+    return `<section><a download href="./${file}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>下载 ${platform}</a>
   <strong>${suffix.split('.').pop().toUpperCase()} · ${(bytes.length / 1048576).toFixed(1)} MB</strong><p>${tip}</p></section>`
   })
   .join('\n')

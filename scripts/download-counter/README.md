@@ -1,29 +1,44 @@
-# Nginx 下载次数（可选）
-不需要数据库、账号、第三方服务或日活统计。只记录下载页面的按钮点击次数，不等于独立用户数或下载完成数；重复点击会增加次数。统计服务故障时下载按钮仍可正常使用。
+# Nginx 下载计数：无后端、无新端口
 
-## 部署一次（Ubuntu / Debian）
-以下例子假设域名的 `/exampass/` 对应目录 `/var/www/exampass`。实际目录不同，请替换命令及 systemd 文件中的两处路径。先解压正式下载页 ZIP 到该目录（里面有 `index.html` 和 `count.js`）。不要覆盖已有 `downloads.txt`，更不要清空目录来更新。
+直接使用已有的 Nginx 和 Linux cron。安装包下载请求只在特定日志中写一行 `1`（没有 IP、账号等信息）；每分钟数一下行数，写入和 `index.html` 同目录的 `downloads.txt`。网页只读取数字。它是请求次数的近似值，不是独立用户数或完成安装数；重试可能重复计数。非零起始的分段请求不重复计数。
 
-在仓库根目录执行：
+## 一次性部署（Ubuntu / Debian）
+假设网址前缀为 `/exampass/`，实际静态目录为 `/var/www/exampass`。如不同，替换下面路径、Nginx 匹配规则与脚本参数。先部署正常的新版下载页 ZIP（包含 `index.html`、`count.js`）。
 
-```bash
-sudo install -d -m 0755 /opt/exampass-counter
-sudo install -m 0644 scripts/download-counter/counter.py /opt/exampass-counter/counter.py
-sudo install -m 0644 scripts/download-counter/exampass-counter.service /etc/systemd/system/exampass-counter.service
-# 计数器需要在该目录创建数字文件和原子替换用的临时文件。
-# 只对专用下载目录授予组写权限，不递归改安装包权限。
-sudo chgrp www-data /var/www/exampass
-sudo chmod g+w /var/www/exampass
-sudo systemctl daemon-reload
-sudo systemctl enable --now exampass-counter
-```
+1. 添加 Nginx 计数配置（仓库根目录执行）：
 
-将 `scripts/download-counter/nginx.conf` 中两个 location 放入现有域名的 `server {}`，不要替换原来的静态站点配置。若现有静态 location 使用 `^~` 前缀而跳过正则匹配，应将拒绝内部临时文件的规则放入那个 location 内。然后：
+   ```bash
+   sudo cp scripts/download-counter/nginx-http.conf /etc/nginx/conf.d/exampass-count.conf
+   ```
 
-```bash
-sudo nginx -t && sudo systemctl reload nginx
-curl -fsS http://127.0.0.1:8765/count
-```
+   将 `nginx.conf` 里的第一条 `access_log` 加到原有 `/exampass/` 静态 location 内（与原有日志配置并列；如之前继承了默认访问日志且希望保留，另加原来的 access_log），将 `downloads.txt` 的精确 location 放到同一个 server 块中。不要用它替换整个站点配置。
 
-刷新下载页，应看到累计下载次数。点击任一下载按钮，再刷新，应增加 1。服务只在本机监听 8765，不必开公网端口。
-以后覆盖上传下一版下载包即可，ZIP 不包含 `downloads.txt` 或锁文件，故不会重置历史统计。数字文件可以备份；如需手工修正，先停服务，修改同目录的 `downloads.txt` 为非负整数，再启动。
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+2. 安装更新脚本并执行一次：
+
+   ```bash
+   sudo install -m 0755 scripts/download-counter/update-count.sh /usr/local/bin/exampass-count
+   sudo /usr/local/bin/exampass-count /var/log/exampass-download-count.log /var/www/exampass
+   ```
+
+3. 添加定时任务：
+
+   ```bash
+   sudo crontab -e
+   ```
+
+   增加一行：
+
+   ```cron
+   * * * * * /usr/local/bin/exampass-count /var/log/exampass-download-count.log /var/www/exampass
+   ```
+
+刷新下载页面即可看到累计下载次数，点击下载后最多等待一分钟。无需配置任何 Python、服务、反向代理或开放端口。
+
+## 后续更新
+- `downloads.txt` 只有一个数字；发布 ZIP 不包含它，覆盖发布不清零。
+- 专用日志位于 `/var/log/exampass-download-count.log`，每次下载为 2 字节，100 万次约 2 MB。**不要将它纳入普通日志轮转或删除**，因为它是累计数字的来源。建议随服务器数据备份。如迁移服务器，复制该专用日志即可恢复累计数。
+- 若以前没有部署 Python 版本，不需要卸载任何东西；若确实部署过，则先保留旧统计数据，再移除旧版服务及反代配置。
