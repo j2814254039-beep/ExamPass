@@ -19,11 +19,8 @@ import {
 const COUNT_OPTIONS: { value: number | 'all'; label: string }[] = [
   { value: 1, label: '1 题' },
   { value: 5, label: '5 题（快速热身）' },
-  { value: 10, label: '10 题' },
   { value: 20, label: '20 题（推荐）' },
-  { value: 30, label: '30 题' },
   { value: 50, label: '50 题' },
-  { value: 100, label: '100 题' },
   { value: 'all', label: '全部符合条件的题' },
 ]
 
@@ -54,6 +51,9 @@ export function PracticeSetupView({
   onStart: (config: SessionConfig, ids: number[]) => void
 }) {
   const [config, setConfig] = useState<SessionConfig>(initialConfig)
+  const [customCount,setCustomCount]=useState(()=>!COUNT_OPTIONS.some(o=>o.value===initialConfig.count))
+  const [countDraft,setCountDraft]=useState(typeof initialConfig.count==='number'?String(initialConfig.count):'20')
+  const quantityValid=!customCount||(/^\d+$/.test(countDraft)&&Number.isSafeInteger(Number(countDraft))&&Number(countDraft)>0&&Number(countDraft)<=1000000)
 
   const sections = sortSections(bank.questions.map((q) => sectionOf(q, bank.pages)))
   const availableTypes = (Object.keys(types) as Question['type'][]).filter((t) =>
@@ -61,11 +61,12 @@ export function PracticeSetupView({
   )
 
   const pool = filterPool(bank, config)
-  const targetCount = config.count === 'all' ? pool.length : Math.min(config.count, pool.length)
+  const targetCount = !quantityValid ? 0 : config.count === 'all' ? pool.length : Math.min(config.count, pool.length)
   const p = progress(bank, config.section)
   const fresh = Math.min(targetCount, filterPool(bank, { ...config, repeat: 'unseen' }).length)
   const note = bank.notes?.find((n) => n.section === config.section)
   function launch(config: SessionConfig) {
+    if(!quantityValid)return
     const ids = pickSessionIds(bank, config)
     if (ids.length) onStart(config, ids)
   }
@@ -160,17 +161,30 @@ export function PracticeSetupView({
             单次刷题数
             <select
               aria-label="单次刷题数"
-              value={String(config.count)}
-              onChange={(e) =>
-                setConfig({ ...config, count: e.target.value === 'all' ? 'all' : Number(e.target.value) })
-              }
+              value={customCount?'custom':String(config.count)}
+              onChange={e=>{
+                const value=e.target.value
+                if(value==='custom'){
+                  const next=config.count==='all'?20:config.count
+                  setCustomCount(true);setCountDraft(String(next));setConfig({...config,count:next})
+                }else{
+                  setCustomCount(false);setConfig({...config,count:value==='all'?'all':Number(value)})
+                }
+              }}
             >
-              {COUNT_OPTIONS.map((o) => (
-                <option key={String(o.value)} value={String(o.value)}>
-                  {o.label}
-                </option>
-              ))}
+              {COUNT_OPTIONS.map(o=><option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+              <option value="custom">自定义题数</option>
             </select>
+            {customCount&&<div className="stack custom-practice-count">
+              <input type="number" inputMode="numeric" min={1} max={1000000} step={1}
+                aria-label="自定义题数" aria-invalid={!quantityValid} value={countDraft} placeholder="输入正整数"
+                onChange={e=>{
+                  const value=e.target.value;setCountDraft(value)
+                  if(/^\d+$/.test(value)&&Number.isSafeInteger(Number(value))&&Number(value)>0&&Number(value)<=1000000)
+                    setConfig({...config,count:Number(value)})
+                }}/>
+              <small>{quantityValid?'题目不足时只抽取符合条件的题，不重复补足。':'请输入 1～1000000 之间的整数。'}</small>
+            </div>}
           </label>
 
           <label className="field">
@@ -214,7 +228,7 @@ export function PracticeSetupView({
               符合条件共 <b>{pool.length}</b> 题，本次抽取 <b>{targetCount}</b> 题
             </span>
             <small>
-              {pool.length === 0
+              {!quantityValid?'请先填写有效的自定义题数。':pool.length === 0
                 ? '当前筛选下没有可选题目，可将「已做题目过滤」切换为「允许所有题（含已做对）」。'
                 : config.repeat === 'all' || config.repeat === 'wrong_only'
                   ? '开始本轮时将重置抽中题目的当前作答状态以便重刷（历史记录与错题标记会保留）。'
@@ -225,7 +239,7 @@ export function PracticeSetupView({
             data-pose="go"
             type="button"
             className="solid"
-            disabled={targetCount === 0}
+            disabled={!quantityValid||targetCount === 0}
             onClick={() => launch(config)}
           >
             <Play size={17} />

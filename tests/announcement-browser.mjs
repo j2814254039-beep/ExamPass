@@ -23,6 +23,7 @@ try{
  await click('我知道了',dlg)
  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).announcementDismissed,updateKey),version)
  await page.reload();await page.locator('.home-hero').waitFor()
+ await dlg.waitFor({state:'detached'})
  assert.equal(await dlg.count(),0)
  await click('打开设置')
  const center=page.getByRole('region',{name:'应用更新'})

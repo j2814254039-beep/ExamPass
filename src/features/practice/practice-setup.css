@@ -115,3 +115,7 @@
 @media(max-width:480px){
   .practice-setup-view .setup-foot .solid{width:100%}
 }
+
+.custom-practice-count{gap:5px}
+.custom-practice-count input[aria-invalid=true]{border-color:var(--red)}
+.custom-practice-count small{font-weight:400;color:var(--muted)}

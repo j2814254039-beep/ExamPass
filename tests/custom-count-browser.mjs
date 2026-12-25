@@ -1,0 +1,35 @@
+import { chromium } from 'playwright-core'
+import { newOfflinePage } from './browser-helper.mjs'
+import { pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,chromiumSandbox:true})
+try{
+ const page=await newOfflinePage(browser,{viewport:{width:390,height:850},locale:'zh-CN'})
+ page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||15000))
+ const click=(name,scope=page)=>scope.getByRole('button',{name,exact:true}).click()
+ await page.goto(pathToFileURL('dist/ExamPass.html').href)
+ await click('跳过引导')
+ await page.locator('.study-bank .bank-link').first().click()
+ await click('跨章节综合练习')
+ const select=page.getByLabel('单次刷题数'),start=page.locator('.setup-foot .solid')
+ assert.deepEqual(await select.locator('option').evaluateAll(es=>es.map(e=>e.value)),['1','5','20','50','all','custom'])
+ await select.selectOption('custom')
+ const count=page.getByLabel('自定义题数',{exact:true})
+ await count.fill('7')
+ assert.match(await start.innerText(),/7 题/)
+ await count.fill('999')
+ assert.match(await start.innerText(),/15 题/)
+ await count.fill('0');assert.ok(await start.isDisabled())
+ await count.fill('');assert.ok(await start.isDisabled())
+ await count.fill('1.5');assert.ok(await start.isDisabled())
+ await count.fill('7');assert.ok(await start.isEnabled())
+ assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
+ await start.click()
+ await page.locator('.scope-banner').waitFor()
+ assert.match(await page.locator('.scope-banner').innerText(),/7 题/)
+ await page.locator('.scope-banner').getByRole('button',{name:'章节列表'}).click()
+ await click('跨章节综合练习')
+ assert.equal(await select.inputValue(),'custom')
+ assert.equal(await count.inputValue(),'7')
+ console.log('PASS: reduced presets, arbitrary integer count, cap to existing questions, invalid input, saved custom count')
+}finally{await browser.close()}
