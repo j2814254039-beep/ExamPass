@@ -39,6 +39,7 @@ import {
 } from 'lucide-react'
 import { Logo, Books } from './Artwork.tsx'
 import { LaunchMotion, WorldlineMotion } from './Motion.tsx'
+import { LabTerminal } from './LabMeter.tsx'
 import { AssistantView, useAssistantRequests } from './AssistantView.tsx'
 import { ApiGuide } from './ApiGuide.tsx'
 import { Panel, Settings, Tutor, message, KeyForm } from './Panels.tsx'
@@ -749,6 +750,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
             </button>
           ))}
         </nav>
+        {(currentTheme === 'steins-gate' || currentTheme === 'steins-gate-light') && data.decorations !== false && !focused && <LabTerminal variant="rail"/>}
         <div className="rail-foot">
           <button className="meter" aria-label="AI 消费明细" onClick={() => ledger === null ? openLedger() : closeLedger()}>
             <span><Wallet />累计消费</span>

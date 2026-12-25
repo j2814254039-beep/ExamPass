@@ -355,3 +355,51 @@
 .lab-tubes span:not(.separator) { position:relative; isolation:isolate; overflow:hidden; border-radius:45% 45% 24% 24%; }
 .lab-tubes span:not(.separator)::before { content:""; position:absolute; inset:2px 1px 3px; z-index:-1; border-radius:inherit; background:repeating-linear-gradient(90deg,#ffb56518 0 1px,transparent 1px 3px); box-shadow:inset 0 0 7px #f80a; }
 .lab-tubes span:not(.separator)::after { content:""; position:absolute; bottom:1px; left:22%; right:22%; height:2px; border-radius:2px; background:#d98142; box-shadow:0 0 3px #ff9837; }
+
+/* Future Gadget Lab terminal motifs. Decorative, static, and outside the
+   reading/answering surface. No forced frame updates or external font. */
+:root[data-theme='steins-gate'] { --terminal-ink:#82f6ac; --terminal-edge:#82f6ac40; }
+:root[data-theme='steins-gate-light'] { --terminal-ink:#206f45; --terminal-edge:#206f4540; }
+.lab-terminal{
+  display:grid;gap:3px;font:500 10px/1.32 var(--lab-font,monospace);
+  letter-spacing:.025em;white-space:nowrap;color:var(--terminal-ink,#82f6ac);
+  pointer-events:none;user-select:none;overflow:hidden;
+}
+.lab-terminal-title{display:flex;justify-content:space-between;gap:16px;padding-bottom:4px;border-bottom:1px solid var(--terminal-edge,#82f6ac40);letter-spacing:.09em;font-weight:700}
+.lab-terminal-title span{font-size:7px;letter-spacing:.14em}
+.lab-terminal--hero{
+  position:absolute;right:28%;top:51%;width:min(38%,240px);padding:9px 10px;
+  opacity:.66;z-index:0;border-left:1px solid var(--terminal-edge);
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--lab-plate) 50%,transparent));
+  mask-image:linear-gradient(to right,transparent 0%,#000 8%,#000 100%);
+}
+.app:not(.illustrated) .lab-terminal--hero {display:none}
+.lab-terminal--rail{
+  flex:none;margin:0 6px;padding:10px 8px;border:1px solid var(--terminal-edge);
+  background:repeating-linear-gradient(0deg,transparent 0 3px,color-mix(in srgb,var(--terminal-ink) 8%,transparent) 3px 4px);
+  background-size:100% 4px;background-color:var(--lab-plate);
+  opacity:.68;font-size:9px;
+}
+.lab-terminal--shift{
+  position:absolute;top:8%;left:5%;max-width:90%;padding:10px 14px;
+  border-left:2px solid #82f6ac88;z-index:0;font-size:clamp(10px,2.4vw,13px);
+  opacity:.67;animation:terminal-appear .65s ease-out both;
+}
+.worldline-terminal-footer{
+  position:absolute;bottom:8%;right:5%;left:5%;text-align:right;color:#82f6ac;
+  font:500 clamp(8px,2vw,11px)/1.5 monospace;letter-spacing:.08em;
+  opacity:.7;animation:terminal-appear .7s ease-out both;
+}
+.worldline-center{position:relative;z-index:1}
+@keyframes terminal-appear {
+  from{opacity:0;transform:translateY(-6px)}
+  to{opacity:.67;transform:translateY(0)}
+}
+@media(max-height:780px),(max-width:860px){.lab-terminal--rail{display:none}}
+@media(max-width:600px){
+  .lab-terminal--hero{font-size:8px;right:1%;top:37%;width:43%;opacity:.72;padding:5px 6px}
+  .lab-terminal--hero > span:nth-child(n+6){display:none}
+  .lab-terminal--hero .lab-terminal-title{gap:6px}
+}
+@media(max-height:490px){.lab-terminal--shift,.worldline-terminal-footer{display:none}}
+@media(prefers-reduced-motion:reduce){.lab-terminal--shift,.worldline-terminal-footer{animation:none}}

@@ -20,6 +20,7 @@ try{
   await page.locator('.mobile-bar .brand').click({clickCount:5})
   await page.locator('.worldline-motion').waitFor({state:'attached'})
   assert.equal(await page.locator('.worldline-motion').evaluate(el=>getComputedStyle(el).pointerEvents),'none')
+  assert.match(await page.locator('.lab-terminal--shift').innerText(),/WORLD_LINE_SHIFT/)
   await page.waitForTimeout(650)
   await page.screenshot({path:'release/worldline-motion.png'})
   await page.locator('.worldline-motion').waitFor({state:'detached'})

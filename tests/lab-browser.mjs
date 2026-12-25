@@ -18,6 +18,7 @@ try {
   await page.goto(pathToFileURL('dist/ExamPass.html').href)
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   await click('跳过引导')
+  assert.equal(await page.locator('.lab-terminal').count(),0)
   await page.locator('.rail .brand').click({ clickCount: 5 })
   await page.locator('html[data-theme="steins-gate"]').waitFor()
   const take = async (name) =>
@@ -33,6 +34,11 @@ try {
       await click('首页')
     }
     await page.locator('html[data-theme="' + t + '"] .lab-meter').waitFor()
+    const terminal=page.locator('.lab-terminal--hero')
+    await terminal.waitFor({state:'visible'})
+    assert.equal(await terminal.getAttribute('aria-hidden'),'true')
+    assert.equal(await terminal.evaluate(el=>getComputedStyle(el).pointerEvents),'none')
+    assert.match(await terminal.innerText(),/read_divergence/)
     await page.evaluate(async () => {
       const root = getComputedStyle(document.documentElement)
       await Promise.all(

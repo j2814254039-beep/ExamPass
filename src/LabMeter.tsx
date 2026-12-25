@@ -63,8 +63,34 @@ export function LabMeter({ day }: { day: boolean }) {
   )
 }
 
+const terminalLines = [
+  'LAB_MEM[004] :: ONLINE',
+  '0x01  read_divergence();',
+  '0x02  verify(world_line);',
+  '0x03  sync(memory_state);',
+  '0x04  if (stable) commit();',
+  '> EL PSY KONGROO_',
+]
+
+/** Static decorative terminal text; no simulated background workload. */
+export function LabTerminal({variant='hero'}:{variant?:'hero'|'rail'|'shift'}){
+  const lines=variant==='shift' ? [
+    '> INIT WORLD_LINE_SHIFT',
+    '0x01  lock_observer();',
+    '0x02  divergence.scan();',
+    '0x03  redirect(1.048596);',
+    '0x04  verify_causality();',
+    '> READING STEINER_',
+  ] : terminalLines
+  return <div className={'lab-terminal lab-terminal--'+variant} aria-hidden="true">
+    <span className="lab-terminal-title">FGL / TERMINAL<span>● ● ●</span></span>
+    {lines.map(line=><span key={line}>{line}</span>)}
+  </div>
+}
+
 export function WorldLines() {
   return (
+    <>
     <svg className="world-lines" viewBox="0 0 420 270" preserveAspectRatio="none" aria-hidden="true">
       <g fill="none" stroke="currentColor">
         <path d="M0 156H82L175 63H250L292 21H420M0 162H89L137 114H316L370 60H420M0 180H83L139 236H309L343 270" />
@@ -83,5 +109,7 @@ export function WorldLines() {
         <circle cx="357" cy="37" r="4" />
       </g>
     </svg>
+    <LabTerminal/>
+    </>
   )
 }

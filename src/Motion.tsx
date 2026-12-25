@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Logo } from './Artwork.tsx'
+import { LabTerminal } from './LabMeter.tsx'
 
 /** Decorative and non-blocking. The associated button or card keeps its status text. */
 export function CharacterLoader({size=24,className=''}:{size?:number;className?:string}){
@@ -18,6 +19,8 @@ export function LaunchMotion({logo}:{logo:string}){
 export function WorldlineMotion(){
   return createPortal(<div className="worldline-motion" aria-hidden="true">
     <span className="worldline-scan"/>
+    <LabTerminal variant="shift"/>
+    <span className="worldline-terminal-footer">FGL::004 &nbsp; | &nbsp; DIVERGENCE CHECKSUM &nbsp; [ OK ]</span>
     <div className="worldline-center">
       <small>FUTURE GADGET LABORATORY</small>
       <div className="worldline-digits">
