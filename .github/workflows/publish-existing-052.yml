@@ -1,0 +1,47 @@
+name: Publish existing ExamPass 0.5.2
+on:
+  push:
+    branches: [dot/publish-0.5.2-assets]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Retrieve published signed installers and verify SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          cd assets
+          base=https://orzzz.ltd/exampass
+          for file in index.html version.json ExamPass-0.5.2-android.apk ExamPass-0.5.2-windows-x64.exe; do
+            curl --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 90 --retry 1 "$base/$file" -o "$file"
+          done
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile
+          assert json.loads(pathlib.Path('version.json').read_text())['version'] == '0.5.2'
+          page = pathlib.Path('index.html').read_text()
+          names = ['ExamPass-0.5.2-android.apk', 'ExamPass-0.5.2-windows-x64.exe']
+          lines = []
+          for name in names:
+              data = pathlib.Path(name).read_bytes()
+              digest = hashlib.sha256(data).hexdigest()
+              assert f'href="./{name}"' in page and f'{digest}  {name}' in page, name
+              lines.append(f'{digest}  {name}')
+          with zipfile.ZipFile(names[0]) as z:
+              assert 'AndroidManifest.xml' in z.namelist()
+              assert z.testzip() is None
+          assert pathlib.Path(names[1]).read_bytes()[:2] == b'MZ'
+          pathlib.Path('SHA256SUMS.txt').write_text('\n'.join(lines)+'\n')
+          print('\n'.join(lines))
+          PY
+      - name: Publish official download artifacts without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.5.2 assets/ExamPass-0.5.2-android.apk assets/ExamPass-0.5.2-windows-x64.exe assets/SHA256SUMS.txt \
+            --repo j2814254039-beep/ExamPass --target b66f1060fbfccd459d4492dfbb1a38e99704e3d6 \
+            --title "ExamPass 0.5.2" --prerelease \
+            --notes "0.5.2 预览版本：优化手机端布局、Markdown 渲染、AI 主题人设及快捷问答、学习统计与资料分页。安装包与官方下载页一致，未重新签名。"
