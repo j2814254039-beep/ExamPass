@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
-import { updateKey, versionURL, downloadPage, interval } from '../src/updates.ts'
+import { updateKey, versionURL, downloadPage, interval } from '../src/features/updates/updates.ts'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const [major, minor, patch] = version.split('.').map(Number)

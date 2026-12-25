@@ -8,7 +8,7 @@ import {
   resolveCustomColor,
   saveAnnotation,
   visibleCustomColors,
-} from '../src/annotations.ts'
+} from '../src/features/reading/annotations.ts'
 
 test('saveAnnotation creates records with timestamps and appends revision history on edit', () => {
   const anchor = { field: 'stem', start: 2, quote: '后进先出' }

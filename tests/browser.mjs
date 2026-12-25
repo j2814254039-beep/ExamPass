@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdirSync } from 'node:fs'
 import { zipSync, strToU8 } from 'fflate'
-import { example } from '../src/example.ts'
+import { example } from '../src/features/banks/example.ts'
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',

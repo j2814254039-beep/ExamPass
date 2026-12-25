@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { example } from '../src/example.ts'
-import { exportBackupJson, migrateData, parseBackupJson, SCHEMA_VERSION } from '../src/storage.ts'
+import { example } from '../src/features/banks/example.ts'
+import { exportBackupJson, migrateData, parseBackupJson, SCHEMA_VERSION } from '../src/core/storage.ts'
 
 test('migrateData upgrades legacy v1 data without losing banks, progress, or interrupted usage', () => {
   const legacyBank = example()

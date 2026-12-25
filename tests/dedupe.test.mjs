@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { additions, similar, planChecks, checkedPairs, maxChars, maxPairs } from '../src/dedupe.ts'
-import { example } from '../src/example.ts'
+import { additions, similar, planChecks, checkedPairs, maxChars, maxPairs } from '../src/features/banks/dedupe.ts'
+import { example } from '../src/features/banks/example.ts'
 
 test('local matching avoids entire bank and ignores exact duplicates and unrelated stems', () => {
   const a = example().questions[0]

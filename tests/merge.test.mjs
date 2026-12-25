@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { example } from '../src/example.ts'
-import { mergeBank, mergeTarget } from '../src/merge.ts'
-import { instruction, prepare } from '../src/batch.ts'
+import { example } from '../src/features/banks/example.ts'
+import { mergeBank, mergeTarget } from '../src/features/banks/merge.ts'
+import { instruction, prepare } from '../src/features/import/batch.ts'
 
 test('merges append, keep progress, deduplicate, and relocate every reference even across conflicting file and page names', () => {
   const old = example()

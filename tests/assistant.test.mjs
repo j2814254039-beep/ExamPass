@@ -6,7 +6,7 @@ import {
   needsCrossSessionLookup,
   retrieveCrossSessionContext,
   retrieveMemories,
-} from '../src/assistant.ts'
+} from '../src/features/ai/assistant.ts'
 
 test('assistant manual prompt covers core ExamPass features', () => {
   assert.match(APP_MANUAL_PROMPT, /划词标注/)

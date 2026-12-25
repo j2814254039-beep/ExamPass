@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildBankFromTask, createTaskManager, runConcurrent } from '../src/tasks.ts'
-import { example } from '../src/example.ts'
+import { buildBankFromTask, createTaskManager, runConcurrent } from '../src/features/import/tasks.ts'
+import { example } from '../src/features/banks/example.ts'
 
 test('runConcurrent executes tasks in parallel up to concurrency limit', async () => {
   let active = 0

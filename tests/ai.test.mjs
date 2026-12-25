@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { example, initialData } from '../src/example.ts'
+import { example, initialData } from '../src/features/banks/example.ts'
 import {
   ask,
   grade,
@@ -12,7 +12,7 @@ import {
   embeddingsUrl,
   setAiConfig,
   testAndFetchModels,
-} from '../src/ai.ts'
+} from '../src/features/ai/ai.ts'
 test('DeepSeek request boundary and failure responses', async (t) => {
   setAiConfig()
   const { pages, questions } = example()
@@ -111,7 +111,7 @@ test('custom AI channel URL, model, sampling params and system persona prompt', 
 })
 
 test('a new channel or embedding key never silently borrows the default credential',async t=>{
- const ai=await import('../src/ai.ts')
+ const ai=await import('../src/features/ai/ai.ts')
  await ai.saveKey('sample-default','default')
  ai.setActiveKeySlot('separate')
  const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({data:[]}))

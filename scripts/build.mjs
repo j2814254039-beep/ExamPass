@@ -2,7 +2,7 @@ import { build } from 'esbuild'
 import { iconPng } from './icon.mjs'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { THEMES } from '../src/quiz.ts'
+import { THEMES } from '../src/core/quiz.ts'
 
 const text = (path) => readFileSync(path, 'utf8')
 const rules = text('docs/deepseek.md').split('```text\n')[1].split('```')[0]
@@ -19,7 +19,7 @@ const icons = Object.fromEntries(THEMES.map(({ id }) => {
   return [id, { logo: iconUrl(128), tab: iconUrl(48) }]
 }))
 const result = await build({
-  entryPoints: ['src/App.tsx'],
+  entryPoints: ['src/app/App.tsx'],
   format: 'iife',
   write: false,
   minify: true,
@@ -31,7 +31,7 @@ const result = await build({
     __APP_VERSION__: JSON.stringify(JSON.parse(text('package.json')).version),
     __APP_ICONS__: JSON.stringify(icons),
     __API_GUIDE__: JSON.stringify(guide),
-    __DICTIONARY__: JSON.stringify(readFileSync('src/dictionary/ecdict.tsv.gz', 'base64')),
+    __DICTIONARY__: JSON.stringify(readFileSync('src/features/dictionary/ecdict.tsv.gz', 'base64')),
     __EXTRACTION_RULES__: JSON.stringify(rules),
     'import.meta.url': '"file:///index.html"',
   },
@@ -56,7 +56,7 @@ const hash = createHash('sha256').update(js).digest('base64')
 // Embed each image once. Theme previews reuse the same variables as the active theme.
 const poses = ['main', 'go', 'write', 'books', 'read', 'chat', 'love', 'hint', 'cheer', 'oops']
 const style = [
-  text('src/style.css'),
+  text('src/app/style.css'),
   ...THEMES.filter((t) => !t.minimal).map((t) => {
     const dir = t.artFrom || t.id
     const images = [...poses, 'scene'].map((name) => {
@@ -66,13 +66,13 @@ const style = [
     return `:root[data-theme="${t.id}"],[data-art="${t.id}"]{${images.join(';')}}`
   }),
   ...poses.map((name) => `[data-pose="${name}"]{--pose:var(--art-${name})}`),
-  text('src/companions.css'),
-  text('src/reading.css'),
-  text('src/lab.css'),
-  text('src/theme-polish.css'),
-  text('src/intro.css'),
-  text('src/updates.css'),
-  text('src/study.css'),
+  text('src/themes/companions.css'),
+  text('src/features/reading/reading.css'),
+  text('src/themes/lab.css'),
+  text('src/themes/theme-polish.css'),
+  text('src/features/home/intro.css'),
+  text('src/features/updates/updates.css'),
+  text('src/features/practice/study.css'),
 ].join('\n')
 const licenses = [
   'react/LICENSE',
@@ -85,7 +85,7 @@ const licenses = [
 ]
   .map((file) => file + '\n' + text('node_modules/' + file))
   .join('\n\n')
-  + '\n\nECDICT (https://github.com/skywind3000/ECDICT)\n' + text('src/dictionary/LICENSE')
+  + '\n\nECDICT (https://github.com/skywind3000/ECDICT)\n' + text('src/features/dictionary/LICENSE')
 mkdirSync('dist', { recursive: true })
 for (const native of [false, true]) {
   const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src ${native ? "'none'" : 'https://api.deepseek.com https://orzzz.ltd/exampass/version.json'}; base-uri 'none'; form-action 'none'`

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validate, correctAnswer, localExtract, gradeResult, sortSections, compareNatural } from '../src/quiz.ts'
-import { example } from '../src/example.ts'
+import { validate, correctAnswer, localExtract, gradeResult, sortSections, compareNatural } from '../src/core/quiz.ts'
+import { example } from '../src/features/banks/example.ts'
 const { questions, pages } = example()
 const raw = () => ({ questions: structuredClone(questions), review: [], notice: '' })
 test('only originals and mixed stay distinct', () => {
@@ -106,7 +106,7 @@ test('offline extracts a trailing answer sheet across pages and cites the answer
   assert.ok(localExtract([p[0],{...p[1],text:'参考答案\n1. A\n1. B'}]).questions.every(q=>q.answer.origin==='missing'))
 })
 test('complete unanswered originals survive validation and reference answers can be manually supplied', async () => {
-  const {manualAnswer,responseCount} = await import('../src/quiz.ts')
+  const {manualAnswer,responseCount} = await import('../src/core/quiz.ts')
   const p=[{id:'P1',label:'1',text:'1. What is ____ plus ____?\n2. Choose?\nA. Yes\nB. No'}]
   const {questions} = localExtract(p)
   assert.equal(questions.length,2)

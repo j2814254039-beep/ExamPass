@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { due, interval, isNewer, loadUpdates, publishedVersion, versionURL } from '../src/updates.ts'
-import { saveKey, testAndFetchModels } from '../src/ai.ts'
+import { due, interval, isNewer, loadUpdates, publishedVersion, versionURL } from '../src/features/updates/updates.ts'
+import { saveKey, testAndFetchModels } from '../src/features/ai/ai.ts'
 
 test('compare published versions numerically, no downgrade or invalid releases', () => {
   assert.ok(isNewer('0.10.0', '0.9.9'))

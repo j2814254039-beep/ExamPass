@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chapterNote, instruction } from '../src/batch.ts'
-import { keywordRanges } from '../src/reading.ts'
-import { mergeBank } from '../src/merge.ts'
-import { example } from '../src/example.ts'
+import { chapterNote, instruction } from '../src/features/import/batch.ts'
+import { keywordRanges } from '../src/features/reading/reading.ts'
+import { mergeBank } from '../src/features/banks/merge.ts'
+import { example } from '../src/features/banks/example.ts'
 
 test('AI keywords only reference existing prose and use known categories', () => {
   const text = '栈顶与栈、C++'

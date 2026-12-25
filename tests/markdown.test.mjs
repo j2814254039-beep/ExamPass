@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {markdownParts} from '../src/markdown.ts'
+import {markdownParts} from '../src/shared/markdown.ts'
 test('markdown code and emphasis render from exact source ranges without parsing HTML',()=>{
  const raw='# Title\nUse `const` **now**\n```js\nconst a = "<script>";\n```\nDone'
  const parts=markdownParts(raw)

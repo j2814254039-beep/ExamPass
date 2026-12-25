@@ -9,7 +9,7 @@
 
 ## 词库与构建
 
-采用 [ECDICT 的固定版本](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)，[MIT 授权文本](../src/dictionary/LICENSE) 随应用打包。选取带考试标签或 BNC、FRQ 任一排名在前 20,000 的英文词条，补充常见计算机术语和课程释义，共 26,308 条。音标、词形与释义的覆盖范围因词而异。
+采用 [ECDICT 的固定版本](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)，[MIT 授权文本](../src/features/dictionary/LICENSE) 随应用打包。选取带考试标签或 BNC、FRQ 任一排名在前 20,000 的英文词条，补充常见计算机术语和课程释义，共 26,308 条。音标、词形与释义的覆盖范围因词而异。
 
 日常构建直接嵌入仓库中的压缩词库，无需下载。需要重新生成时，从上述版本取出 `ecdict.csv`，确认其 SHA-256 为 `d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc`，在项目根目录执行以下命令。
 

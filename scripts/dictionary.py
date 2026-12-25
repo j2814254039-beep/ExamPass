@@ -38,6 +38,6 @@ with open(sys.argv[1], encoding="utf-8-sig", newline="") as source:
         words[word] = (row["phonetic"].strip(), meaning, "|".join(dict.fromkeys(variants)))
 
 data = "".join("\t".join([word, *words[word]]) + "\n" for word in sorted(words))
-dest = Path(__file__).resolve().parents[1] / "src/dictionary/ecdict.tsv.gz"
+dest = Path(__file__).resolve().parents[1] / "src/features/dictionary/ecdict.tsv.gz"
 dest.write_bytes(gzip.compress(data.encode(), compresslevel=9, mtime=0))
 print(len(words), "entries,", dest.stat().st_size, "bytes")

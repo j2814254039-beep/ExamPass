@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { prepare, checkBatch, combine, instruction, extractSkeleton, snapSection } from '../src/batch.ts'
-import { example } from '../src/example.ts'
+import { prepare, checkBatch, combine, instruction, extractSkeleton, snapSection } from '../src/features/import/batch.ts'
+import { example } from '../src/features/banks/example.ts'
 const pages = [
   { file: 'a/notes.docx', id: 'P1', label: '1', text: 'stack LIFO' },
   { file: 'b/notes.docx', id: 'P2', label: '1', text: 'queue FIFO' },

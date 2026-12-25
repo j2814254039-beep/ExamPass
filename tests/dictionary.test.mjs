@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { readDictionary } from '../src/dictionary.ts'
+import { readDictionary } from '../src/features/dictionary/dictionary.ts'
 
-const search = readDictionary(readFileSync('src/dictionary/ecdict.tsv.gz'))
+const search = readDictionary(readFileSync('src/features/dictionary/ecdict.tsv.gz'))
 
 test('dictionary supports mixed case, punctuation and technical vocabulary', () => {
   assert.match(search(' “Stack，” ').entry.meaning, /栈/)

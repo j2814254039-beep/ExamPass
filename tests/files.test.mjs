@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, textPages } from '../src/files.ts'
-import { isImageFile, readDocuments } from '../src/picker.ts'
+import { readFile, textPages } from '../src/features/import/files.ts'
+import { isImageFile, readDocuments } from '../src/features/import/picker.ts'
 test('plain text keeps page numbers and blank pages', async () => {
   assert.deepEqual(
     textPages('甲\r\n---\r\n乙').map((p) => p.text),

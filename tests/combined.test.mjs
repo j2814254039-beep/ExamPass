@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { saveKey } from '../src/ai.ts'
-import { prepare } from '../src/batch.ts'
-import { example } from '../src/example.ts'
-import { buildBankFromTask, createTaskManager } from '../src/tasks.ts'
+import { saveKey } from '../src/features/ai/ai.ts'
+import { prepare } from '../src/features/import/batch.ts'
+import { example } from '../src/features/banks/example.ts'
+import { buildBankFromTask, createTaskManager } from '../src/features/import/tasks.ts'
 
 const { pages, questions } = example()
 const [original, , derived] = questions

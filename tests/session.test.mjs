@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_SESSION_CONFIG, filterPool, pickSessionIds } from '../src/session.ts'
-import { example } from '../src/example.ts'
+import { DEFAULT_SESSION_CONFIG, filterPool, pickSessionIds } from '../src/features/practice/session.ts'
+import { example } from '../src/features/banks/example.ts'
 
 test('filterPool respects skip_correct, unseen, wrong_only, and all repeat modes', () => {
   const bank = example()
@@ -64,7 +64,7 @@ test('39 题，已做 37，剩两题，先新题再补错，不从其他章节�
   }
 })
 
-import {newRun,progress,record,summary} from '../src/progress.ts'
+import {newRun,progress,record,summary} from '../src/features/practice/progress.ts'
 test('a new round clears drafts, keeps history and notes, and counts repeats only as volume',()=>{
   const bank=example()
   const wrong={correct:false,values:['A']}
@@ -83,7 +83,7 @@ test('a new round clears drafts, keeps history and notes, and counts repeats onl
   assert.throws(()=>newRun(b,[],'空'))
 })
 test('pending grades count as answered, not wrong or graded', async()=>{
-  const {summary,progress}=await import('../src/progress.ts')
+  const {summary,progress}=await import('../src/features/practice/progress.ts')
   const b=newRun(example(),[0],'无答案')
   Object.assign(b,record(b,0,{correct:null,values:['A']},500,10,'pending',b.run.id))
   assert.equal(b.entries[0].wrong,false)
@@ -95,7 +95,7 @@ test('pending grades count as answered, not wrong or graded', async()=>{
   assert.equal(result.rate,'—')
 })
 test('continuing a chapter preserves size and filters and excludes prior batches',async()=>{
-  const {nextChapterBatch,DEFAULT_SESSION_CONFIG}=await import('../src/session.ts')
+  const {nextChapterBatch,DEFAULT_SESSION_CONFIG}=await import('../src/features/practice/session.ts')
   const b=example()
   const section='test chapter'
   b.questions=b.questions.slice(0,4).map(q=>({...q,section,type:'single_choice'}))
