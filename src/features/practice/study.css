@@ -516,3 +516,49 @@
   .inline-messages .msg.assistant{margin-inline:0}
   .inline-messages .msg.user{margin-left:12px;margin-right:0}
 }
+
+/* Round completion only: five balanced semantic tiles on desktop, two
+   paired rows plus a full-width accuracy highlight on narrow screens. */
+.study-stats.round-stats{
+  --round-pending:#956019;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+  padding:0;margin:0;background:transparent;border:0;border-radius:0;
+}
+:root:is([data-theme='night'],[data-theme='steins-gate'],[data-theme='minimal-dark']) .round-stats{--round-pending:#ffd18a}
+.study-stats.round-stats > div{
+  --stat-color:var(--ink);
+  display:grid;justify-items:center;align-content:center;gap:6px;
+  min-width:0;padding:12px 8px;border-radius:var(--control-radius,10px);
+  border:1px solid var(--border-color);background:var(--surface-tint);
+}
+.study-stats.round-stats > [data-stat='answered']{--stat-color:var(--accent)}
+.study-stats.round-stats > [data-stat='correct']{--stat-color:var(--green)}
+.study-stats.round-stats > [data-stat='wrong']{--stat-color:var(--red)}
+.study-stats.round-stats > [data-stat='pending']{--stat-color:var(--round-pending)}
+.study-stats.round-stats > [data-stat='rate']{
+  --stat-color:var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 40%,var(--border-color));
+  background:color-mix(in srgb,var(--accent) 7%,var(--paper));
+}
+.round-stats dt{font-size:13px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+.study-stats.round-stats dd{
+  display:grid;place-items:center;min-width:min(64px,100%);max-width:100%;margin:0;padding:7px 10px;
+  border-radius:var(--control-radius,8px);background:color-mix(in srgb,var(--stat-color) 14%,var(--paper));
+  color:var(--stat-color);font-size:clamp(19px,2.3vw,26px);font-weight:800;line-height:1.2;overflow-wrap:anywhere;
+}
+.study-stats.round-stats > [data-stat='rate'] dd{
+  background:var(--accent);color:var(--paper);font-size:clamp(23px,2.7vw,30px);
+}
+.round-result-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));gap:9px}
+.round-result-actions > button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+@media(max-width:620px){
+  .study-stats.round-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .study-stats.round-stats > div{padding:10px 12px}
+  .study-stats.round-stats > [data-stat='rate']{
+    grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;
+  }
+  .round-stats > [data-stat='rate'] dt{font-size:15px;color:var(--accent);font-weight:750}
+  .study-stats.round-stats > [data-stat='rate'] dd{min-width:90px}
+  .round-result-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .round-result-actions > button:first-child:nth-last-child(odd){grid-column:1/-1}
+}

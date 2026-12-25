@@ -36,11 +36,13 @@ export function usePage<T>(list: T[], key: string, size = 20, initial = 0, label
   )
   return { items: list.slice(start, start + size), controls, start }
 }
-export function Stats({ values }: { values: Record<string, string | number> }) {
+const roundStatKinds: Record<string, string> = {已答:'answered',答对:'correct',答错:'wrong',待判定:'pending',正确率:'rate'}
+
+export function Stats({ values, round = false }: { values: Record<string, string | number>; round?: boolean }) {
   return (
-    <dl className="study-stats">
+    <dl className={round ? "study-stats round-stats" : "study-stats"} aria-label={round ? "本轮答题统计" : undefined}>
       {Object.entries(values).map(([label, value]) => (
-        <div key={label}>
+        <div key={label} data-stat={round ? roundStatKinds[label] : undefined}>
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>
@@ -265,13 +267,13 @@ export function RoundDetail({
   const page = usePage(r.items, r.id)
   const distinct = new Set(r.items.map((i) => i.uid)).size
   return (
-    <div className="page-view">
+    <div className="page-view round-result-view">
       <section className="card stack">
         <h1 data-pose="cheer">{r.ended ? '恭喜，完成本轮练习！' : '本轮练习记录'}</h1>
         <p>
           {b.name} · {r.label}
         </p>
-        <Stats values={{ 已答: distinct + '/' + r.total, 答对: s.correct, 答错: s.wrong, 待判定: s.pending, 正确率: s.rate }} />
+        <Stats round values={{ 已答: distinct + '/' + r.total, 答对: s.correct, 答错: s.wrong, 待判定: s.pending, 正确率: s.rate }} />
         <div>
           {s.count !== distinct && <>共提交 {s.count} 次 · </>}总用时 {duration(s.ms)}　·　平均每题{' '}
           {duration(s.ms / s.count)}
@@ -282,7 +284,7 @@ export function RoundDetail({
         <div>
           今日已练 {daily.count} 题 · 正确率 {daily.rate}
         </div>
-        <div className="row study-actions">
+        <div className="row study-actions round-result-actions">
           {!!batch?.ids.length && <button className="solid" onClick={()=>continueBatch(batch.config,batch.ids,batch.used)}>继续本章下一批（{batch.ids.length} 题）</button>}
           {!!wrong.length && (
             <button className={batch?.ids.length?'outline':'solid'} onClick={() => retry(wrong)}>
