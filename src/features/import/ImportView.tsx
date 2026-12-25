@@ -1,6 +1,9 @@
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {useAiRequest,useAiSessionValue} from '../ai/useAiRequest.ts'
+import {getAiRequest} from '../ai/requestState.ts'
+import {activeImport,type BackgroundTask} from './tasks.ts'
 import {
   ArrowLeft,
   BookMarked,
@@ -259,6 +262,7 @@ export function ImportView({
   close,
   add,
   onEnqueue,
+  tasks=[],
 }: {
   keys: KeyProps
   backLabel: string
@@ -266,35 +270,32 @@ export function ImportView({
   banks: Bank[]
   usage: Usage[]
   add: (b: Bank, target?: string) => void
+  tasks?:BackgroundTask[]
   onEnqueue: (task: { name: string; file: string; plan: Plan; jobs: Job[] }) => void
 }) {
-  const [destination, setDestination] = useState('')
+  const [destination, setDestination] = useAiSessionValue<string>('import-draft:destination','')
   const target = banks.find(b => accountOf(b) === destination)
-  const [name, setName] = useState('')
-  const [docs, setDocs] = useState<SourceDoc[]>([])
-  const [pasted, setPasted] = useState('')
-  const [skip, setSkip] = useState<Set<string>>(() => new Set())
-  const [mode, setMode] = useState<Mode>('original')
-  const [generateMissingAnswers, setGenerateMissingAnswers] = useState(false)
-  const [strategy, setStrategy] = useState<Strategy>('combined')
-  const [split, setSplit] = useState(true)
-  const [count, setCount] = useState(10)
-  const [extra, setExtra] = useState('')
-  const [enableImageOcr, setEnableImageOcr] = useState(false)
-  const [templates, setTemplates] = useState<SourceDoc[]>([])
-  const [templateText, setTemplateText] = useState('')
-  const [reading, setReading] = useState('')
+  const [name, setName] = useAiSessionValue<string>('import-draft:name','')
+  const [docs, setDocs] = useAiSessionValue<SourceDoc[]>('import-draft:docs',[])
+  const [pasted, setPasted] = useAiSessionValue<string>('import-draft:pasted','')
+  const [skip, setSkip] = useAiSessionValue<Set<string>>('import-draft:skip',new Set<string>())
+  const [mode, setMode] = useAiSessionValue<Mode>('import-draft:mode','original')
+  const [generateMissingAnswers, setGenerateMissingAnswers] = useAiSessionValue<boolean>('import-draft:generateMissingAnswers',false)
+  const [strategy, setStrategy] = useAiSessionValue<Strategy>('import-draft:strategy','combined')
+  const [split, setSplit] = useAiSessionValue<boolean>('import-draft:split',true)
+  const [count, setCount] = useAiSessionValue<number>('import-draft:count',10)
+  const [extra, setExtra] = useAiSessionValue<string>('import-draft:extra','')
+  const [enableImageOcr, setEnableImageOcr] = useAiSessionValue<boolean>('import-draft:enableImageOcr',false)
+  const [templates, setTemplates] = useAiSessionValue<SourceDoc[]>('import-draft:templates',[])
+  const [templateText, setTemplateText] = useAiSessionValue<string>('import-draft:templateText','')
+  const readTask=useAiRequest<string>('import-read')
+  const reading=readTask.state.busy?(readTask.state.progress||'正在读取文件…'):''
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [preview, setPreview] = useState<Bank | null>(null)
   const [notice, setNotice] = useState('')
-  const stopRef = useRef(false)
-
-  useEffect(() => {
-    return () => {
-      stopRef.current = true
-      releaseFolder()
-    }
+  useEffect(() => () => {
+    if(!getAiRequest('import-read').busy)releaseFolder()
   }, [])
 
   const contentPages = flattenPages(docs, pasted, skip, '粘贴的资料')
@@ -335,10 +336,9 @@ export function ImportView({
 
   async function ingest(picked: Picked[], target: 'content' | 'template') {
     if (!picked.length || reading) return
-    stopRef.current = false
     setError('')
     setInfo('')
-    setReading('正在读取文件…')
+    await readTask.run(async(_,report)=>{
     try {
       const current = target === 'content' ? docs : templates
       const ocrImage = enableImageOcr
@@ -351,8 +351,8 @@ export function ImportView({
       const { docs: added, ignored, skippedImages } = await readDocuments(
         picked,
         current,
-        (s) => setReading(s),
-        () => stopRef.current,
+        report,
+        () => false,
         { ocrImage },
       )
       if (target === 'content') {
@@ -372,13 +372,11 @@ export function ImportView({
       const notes: string[] = []
       if (skippedImages) notes.push(`已跳过 ${skippedImages} 张图片（如需 AI 识图转文本，请先勾选下方图片识别选项）`)
       if (ignored) notes.push(`已忽略 ${ignored} 个不支持或重复的文件`)
-      if (notes.length) setInfo(notes.join('；') + '。')
-    } catch (e) {
-      setError(message(e))
+      return notes.length?notes.join('；')+'。':'资料文件读取完成。'
     } finally {
-      setReading('')
       releaseFolder()
     }
+    },message)
   }
 
   async function pickFolder(target: 'content' | 'template') {
@@ -427,6 +425,13 @@ export function ImportView({
     return '粘贴的资料'
   }
 
+  function importInput(){
+    const plan:Plan={merge:target&&mergeTarget(target),mode,generateMissingAnswers,strategy,split,count,notes:extra.trim(),templates:templatePages}
+    return {name:target?.name??defaultBankName(),file:defaultFileLabel(),plan,jobs:prepare(contentPages,plan)}
+  }
+  const existingImport=tasks.some(t=>['planning','running','retrying','organizing'].includes(t.status))&&
+    !!activeImport(tasks,importInput())
+
   function submitAI() {
     if (reading) return
     if (blockReason) {
@@ -435,28 +440,15 @@ export function ImportView({
       return
     }
     setError('')
-    const plan: Plan = {
-      merge: target && mergeTarget(target),
-      mode,
-      generateMissingAnswers,
-      strategy,
-      split,
-      count,
-      notes: extra.trim(),
-      templates: templatePages,
-    }
-    const jobList = prepare(contentPages, plan)
+    if(existingImport){setInfo('相同出题任务已在运行，请到后台任务查看。');return}
+    const request=importInput()
+    const jobList=request.jobs
     if (!jobList.length) {
       setError(isStyle ? '请先提供至少一份风格模板。' : '请先导入文件或粘贴学习资料。')
       return
     }
-    const bankName = target?.name ?? defaultBankName()
-    onEnqueue({
-      name: bankName,
-      file: defaultFileLabel(),
-      plan,
-      jobs: jobList,
-    })
+    const bankName=request.name
+    onEnqueue(request)
     setInfo(
       strategy === 'combined'
         ? `「${bankName}」已合并提交，本次仅请求一次。可在后台任务中查看结果。`
@@ -948,23 +940,23 @@ export function ImportView({
               data-pose="chat"
               type="button"
               className={blockReason ? 'solid muted-action' : 'solid'}
-              disabled={!!reading}
+              disabled={!!reading||existingImport}
               onClick={submitAI}
             >
               <Upload size={18} />
-              {mode === 'original'
+              {existingImport?'同一任务运行中…':mode === 'original'
                 ? '使用 DeepSeek 提取原题'
                 : mode === 'extend'
                   ? '使用 DeepSeek 出题'
                   : '使用 DeepSeek 按模板出题'}
             </button>
             {blockReason && !error && <small>{blockReason}</small>}
-            {info && (
+            {(info||readTask.state.value) && !reading && (
               <p className="info-banner" role="status">
-                {info}
+                {info||readTask.state.value}
               </p>
             )}
-            {error && <p role="alert">{error}</p>}
+            {(error||readTask.state.error) && <p role="alert">{error||readTask.state.error}</p>}
           </section>
 
           <section className="card stack">

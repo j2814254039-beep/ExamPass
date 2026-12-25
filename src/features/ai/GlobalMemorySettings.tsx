@@ -1,5 +1,6 @@
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useEffect, useState } from 'react'
+import {useAiRequest} from './useAiRequest.ts'
 import { hasKey, saveKey, switchGlobalMemoryMode, retryGlobalMemoryPending, addManualGlobalMemory, deleteGlobalMemory, editGlobalMemory, organizeGlobalMemory, undoGlobalMemoryOrganization, setGlobalMemoryAutoOrganize, updateGlobalUserProfile, native } from './ai.ts'
 import type { Data } from '../../core/quiz.ts'
 import type { AssistantState, AiProfile } from './assistant.ts'
@@ -11,8 +12,11 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
   data:Data;profiles:AiProfile[];updateAssistant:(patch:Partial<AssistantState>)=>void
 }){
   const st=data.assistant||{},s=storeOf(st,data.ai?.apiUrl),key=embeddingIndexKey(st,data.ai?.apiUrl)
-  const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[progress,setProgress]=useState('')
-  const [notice,setNotice]=useState(''),[error,setError]=useState('')
+  const [confirm,setConfirm]=useState(false)
+  const task=useAiRequest<string>('global-memory')
+  const {busy,progress,error}=task.state
+  const [localNotice,setNotice]=useState('')
+  const notice=localNotice||(!busy?task.state.value:'')
   const [rawKey,setRawKey]=useState(''),[keyReady,setKeyReady]=useState(false)
   const [newText,setNewText]=useState(''),[query,setQuery]=useState(''),[kind,setKind]=useState('all')
   const [editing,setEditing]=useState<{id:string;content:string}>()
@@ -22,10 +26,10 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
   const missing=plan.filter(r=>!r.vector).length
   const kinds={event:'近期摘要',preference:'长期偏好',learning:'学习记忆',manual:'手动记忆'}
   useEffect(()=>{hasKey('embedding').then(setKeyReady).catch(()=>setKeyReady(false))},[])
-  async function run(action:()=>Promise<unknown>,success:string){
+  async function run(action:(progress:(text:string)=>void)=>Promise<unknown>,success:string){
     if(busy)return
-    setBusy(true);setError('');setNotice('')
-    try{await action();setNotice(success)}catch(e){setError(message(e))}finally{setBusy(false)}
+    setNotice('')
+    await task.run(async(_,report)=>{await action(report);return success},message)
   }
   function chooseMode(value:MemoryMode){
     if(value==='vector'){setConfirm(true);return}
@@ -61,7 +65,7 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
       </div>
       {s.mode==='vector'&&<div className="row">
         <button type="button" className="outline" disabled={busy} onClick={()=>setConfirm(true)}>重新构建完全向量库</button>
-        {!!s.pending.length&&<button type="button" className="outline" disabled={busy} onClick={()=>void run(()=>retryGlobalMemoryPending((n,total)=>setProgress(`${n}/${total}`)),'待处理记忆同步完成。')}>重试待同步向量</button>}
+        {!!s.pending.length&&<button type="button" className="outline" disabled={busy} onClick={()=>void run(report=>retryGlobalMemoryPending((n,total)=>report(`${n}/${total}`)),'待处理记忆同步完成。')}>重试待同步向量</button>}
       </div>}
       <details open={s.mode!=='text'?true:undefined}>
         <summary>向量接口与密钥配置</summary>
@@ -135,7 +139,7 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
       {pages.controls}
       {!records.length&&<small>暂无符合条件的记忆。</small>}
     </div>
-    {progress&&busy&&<p aria-live="polite">向量迁移进度：{progress}</p>}
+    {busy&&<p role="status">{progress?`向量迁移进度：${progress}`:'全局记忆操作进行中…'}</p>}
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert">{error}</p>}
     {confirm&&<Panel title="确认启用完全向量模式" busy={busy} close={()=>setConfirm(false)}>
@@ -145,7 +149,7 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
       {busy&&<p aria-live="polite">迁移进度：{progress||'准备中'}</p>}
       {error&&<p role="alert">{error}</p>}
       <div className="row"><button type="button" className="outline" disabled={busy} onClick={()=>setConfirm(false)}>取消</button>
-        <button type="button" className="solid" disabled={busy} onClick={()=>void run(async()=>{await switchGlobalMemoryMode('vector',(n,total)=>setProgress(`${n}/${total}`));setConfirm(false)},'完全向量化迁移成功。')}>确认迁移并启用</button></div>
+        <button type="button" className="solid" disabled={busy} onClick={()=>void run(async report=>{await switchGlobalMemoryMode('vector',(n,total)=>report(`${n}/${total}`));setConfirm(false)},'完全向量化迁移成功。')}>确认迁移并启用</button></div>
     </Panel>}
   </div>
 }

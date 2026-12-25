@@ -1,6 +1,7 @@
 import { ReplyCost } from '../usage/UsageView.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {useAiRequest} from './useAiRequest.ts'
 import { MessageCircle, Plus, Send, Settings as Gear, Sparkles, Trash2, UserRound } from 'lucide-react'
 import {
   chatWithAssistant,
@@ -29,7 +30,9 @@ export function useAssistantRequests(assistant?: AssistantState) {
   const latest = useRef(assistant)
   useLayoutEffect(() => { latest.current = assistant }, [assistant])
   const [pending, setPending] = useState<Record<string, 'busy' | { error: string }>>({})
+  const claimed=useRef(new Set<string>())
   function finish(id: string, error?: string) {
+    claimed.current.delete(id)
     setPending((previous) => {
       const next = { ...previous }
       if (error) next[id] = { error }
@@ -40,7 +43,12 @@ export function useAssistantRequests(assistant?: AssistantState) {
   return {
     latest,
     pending,
-    start: (id: string) => setPending((previous) => ({ ...previous, [id]: 'busy' })),
+    start: (id: string) => {
+      if(claimed.current.has(id))return false
+      claimed.current.add(id)
+      setPending(previous=>({...previous,[id]:'busy'}))
+      return true
+    },
     finish,
   }
 }
@@ -89,8 +97,10 @@ export function AssistantView({
   const request = requests.pending[active.id]
   const busy = request === 'busy'
   const error = !busy && request?.error
-  const [reflecting, setReflecting] = useState(false)
-  const [status, setStatus] = useState('')
+  const memoryTask=useAiRequest<string>('global-memory')
+  const reflecting=memoryTask.state.busy
+  const status=memoryTask.state.error||memoryTask.state.value||''
+  const setStatus=(_:string)=>memoryTask.clear()
   const logRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -132,16 +142,13 @@ export function AssistantView({
 
   async function runReflect() {
     if (reflecting) return
-    setReflecting(true);setStatus('')
-    try { await organizeGlobalMemory(true,override);setStatus('全局记忆整理完成。') }
-    catch(e){setStatus(message(e))}
-    finally{setReflecting(false)}
+    await memoryTask.run(async()=>{await organizeGlobalMemory(true,override);return '全局记忆整理完成。'},message)
   }
 
   async function send(preset?: string) {
     const q = (preset ?? input).trim()
     if (!q || busy) return
-    requests.start(active.id)
+    if(!requests.start(active.id))return
     setStatus('')
     const now = Date.now()
     const nextTitle =
@@ -200,7 +207,7 @@ export function AssistantView({
             onClick={runReflect}
           >
             <UserRound size={16} />
-            {reflecting ? '提炼中…' : '整理全局记忆'}
+            {reflecting ? '记忆处理中…' : '整理全局记忆'}
           </button>
           <button type="button" className="outline" onClick={onOpenSettings}>
             <Gear size={16} />

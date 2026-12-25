@@ -6,6 +6,8 @@ import { manualAnswer } from '../../core/quiz.ts'
 import {lastAnswer} from '../practice/progress.ts'
 import {usePage} from '../practice/StudyViews.tsx'
 import { useState } from 'react'
+import {useAiRequest} from '../ai/useAiRequest.ts'
+import {aiScope} from '../ai/requestState.ts'
 import {
   ArrowLeft,
   BookOpen,
@@ -83,11 +85,13 @@ export function BankManageView({
   const [bankNameDraft, setBankNameDraft] = useState(bank.name)
   const [renamingSection, setRenamingSection] = useState<string | null>(null)
   const [sectionDraft, setSectionDraft] = useState('')
-  const [organizing, setOrganizing] = useState(false)
+  const orgTask=useAiRequest<{backup:Question[]|null;info:string}>(aiScope('organize-bank',bank.usageId??bank.id))
+  const organizing=orgTask.state.busy
   const [orgPrompt, setOrgPrompt] = useState('')
-  const [orgBackup, setOrgBackup] = useState<Question[] | null>(null)
-  const [orgMsg, setOrgMsg] = useState('')
-  const [orgErr, setOrgErr] = useState('')
+  const [localOrgErr,setOrgErr]=useState('')
+  const orgErr=localOrgErr||orgTask.state.error
+  const orgBackup=orgTask.state.value?.backup
+  const orgMsg=!organizing?orgTask.state.value?.info:undefined
 
   async function runOrganize() {
     if (organizing || bank.questions.length < 2) return
@@ -95,11 +99,9 @@ export function BankManageView({
       setOrgErr('请先在设置中配置 DeepSeek API Key 后再使用 AI 整理题库。')
       return
     }
-    setOrganizing(true)
     setOrgErr('')
-    setOrgMsg('')
     const snapshot = bank.questions.map((q) => ({ ...q }))
-    try {
+    await orgTask.run(async()=>{
       const nextSections = await organizeSections(
         bank.questions,
         bank.pages,
@@ -108,24 +110,18 @@ export function BankManageView({
         orgPrompt.trim(),
         bank.usageId ?? bank.id,
       )
-      setOrgBackup(snapshot)
-      onUpdateBank((b) => ({
+      onUpdateBank((b) => b.questions===bank.questions?{
         questions: b.questions.map((q, i) => ({ ...q, section: nextSections[i] || q.section })),
-      }))
+      }:{})
       setSectionFilter('all')
-      setOrgMsg(`已按你的要求重新整理为 ${new Set(nextSections).size} 个章节/知识点。`)
-    } catch (e) {
-      setOrgErr(message(e))
-    } finally {
-      setOrganizing(false)
-    }
+      return {backup:snapshot,info:`已按你的要求重新整理为 ${new Set(nextSections).size} 个章节/知识点。`}
+    },message)
   }
 
   function undoOrganize() {
     if (!orgBackup) return
-    onUpdateBank(() => ({ questions: orgBackup }))
-    setOrgBackup(null)
-    setOrgMsg('已撤销上次 AI 整理，恢复为原来的章节分类。')
+    onUpdateBank(b=>({questions:b.questions.map((q,i)=>orgBackup[i]?.stem===q.stem?{...q,section:orgBackup[i].section}:q)}))
+    orgTask.setValue({backup:null,info:'已撤销上次 AI 整理，恢复为原来的章节分类。'})
   }
 
   const items = bank.questions.map((q, i) => ({

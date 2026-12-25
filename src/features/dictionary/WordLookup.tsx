@@ -1,6 +1,8 @@
 import { ReplyCost } from '../usage/UsageView.tsx'
 import type { Usage } from '../usage/usage.ts'
 import { useState } from 'react'
+import {useAiRequest} from '../ai/useAiRequest.ts'
+import {aiScope} from '../ai/requestState.ts'
 import { lookupMissingWord, lookupWord } from '../ai/ai.ts'
 import { lookupWithAdditions, normalizeWord, type DictionaryAdditions } from './dictionary.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
@@ -23,9 +25,9 @@ export function WordLookup({
   onAdd: (word: string, explanation: string, usageId?:string) => void
 }) {
   const [input, setInput] = useState(initial.slice(0,80))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const key = normalizeWord(input.slice(0,80))
+  const task=useAiRequest<void>(aiScope('dictionary',key))
+  const {busy,error}=task.state
   const local = key ? lookupWithAdditions(key, additions) : undefined
   const entry = local?.entry
   const root = local?.root
@@ -33,26 +35,16 @@ export function WordLookup({
 
   function change(value: string) {
     setInput(value)
-    setError('')
   }
 
   async function askAI() {
     if (!key || busy || !ready || ai) return
-    setError('')
-    setBusy(true)
-    try {
+    await task.run(async()=>{
       let usageId:string|undefined
       const value = entry ? await lookupWord(key, bankId,r=>usageId=r.id) : await lookupMissingWord(key, bankId,r=>usageId=r.id)
-      if (!value) {
-        setError('AI 暂不能确认词义，未收录。请检查拼写或缩短短语。')
-        return
-      }
+      if (!value) throw Error('AI 暂不能确认词义，未收录。请检查拼写或缩短短语。')
       onAdd(key,value,usageId)
-    } catch (e) {
-      setError(message(e))
-    } finally {
-      setBusy(false)
-    }
+    },message)
   }
 
   return (

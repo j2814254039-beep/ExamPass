@@ -35,6 +35,8 @@ try {
       await click('首页')
     }
     await page.locator('html[data-theme="' + t + '"] .lab-meter').waitFor()
+    const decimal=page.locator('.nixie-display [data-decimal="true"]')
+    assert.ok(Number(await decimal.locator('rect').first().getAttribute('height'))<=24,'decimal point should not use a full-height tube')
     const terminal=page.locator('.lab-terminal--hero')
     await terminal.waitFor({state:'visible'})
     assert.equal(await terminal.getAttribute('aria-hidden'),'true')

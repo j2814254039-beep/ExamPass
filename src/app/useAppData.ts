@@ -1,3 +1,4 @@
+import {runAiRequest} from '../features/ai/requestState.ts'
 import { registerCustomFont } from '../features/reading/Reading.tsx'
 import { useState, useEffect, useLayoutEffect } from 'react'
 import { DEFAULT_SESSION_CONFIG } from '../features/practice/session.ts'
@@ -39,7 +40,7 @@ export function useAppData({ data: initial, save }: AppProps) {
   useEffect(() => {
     const check = () => {
       if (!guiding && ready && document.visibilityState === 'visible' && organizationDue(globalMemory))
-        void organizeGlobalMemory().catch(() => {})
+        void runAiRequest('global-memory',async()=>{await organizeGlobalMemory();return '全局记忆自动整理完成。'})
     }
     check()
     const timer = setInterval(check, 60000)

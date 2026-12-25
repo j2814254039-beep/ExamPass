@@ -151,6 +151,7 @@ function App(props: AppProps) {
           backLabel={backLabel}
           close={returnToStudy}
           add={(b, destination) => saveBank(b, undefined, destination)}
+          tasks={tasks}
           onEnqueue={(task) => manager.enqueue(task)}
         />
       )}
@@ -203,7 +204,7 @@ function App(props: AppProps) {
           keyReady={ready}
           onClearFocus={() => setMatFocus(null)}
           onReturnToQuestion={matFocus ? returnFromSource : returnToStudy}
-          onAddMaterials={(docs) => update({ materials: [...docs, ...(data.materials || [])] })}
+          onAddMaterials={(docs) => setData(d=>({...d,materials:[...docs,...(d.materials||[])]}))}
           onDeleteMaterial={(id) => update({ materials: (data.materials || []).filter((m) => m.id !== id) })}
           onSaveNotes={(bankId, notes) =>
             edit(

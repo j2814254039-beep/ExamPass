@@ -1,6 +1,7 @@
 import { ReplyCost } from '../usage/UsageView.tsx'
 import type { Usage } from '../usage/usage.ts'
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
+import {useAiRequest} from './useAiRequest.ts'
 import {ArrowUp, ChevronDown, ChevronRight, MessageCircle, Sparkles} from 'lucide-react'
 import {studyContextAsk} from './ai.ts'
 import {message} from '../../shared/Panels.tsx'
@@ -8,23 +9,24 @@ import {MarkdownText} from '../../shared/MarkdownText.tsx'
 import {CopyButton} from '../../shared/CopyText.tsx'
 import {PagedStudyText} from '../reading/PagedStudyText.tsx'
 
-export function StudyAiPanel({context,purpose,ready,openSettings,bankId,onReturnToMaterial}:{context:string;purpose:'资料问答'|'学习总结';ready:boolean;openSettings:()=>void;bankId?:string;onReturnToMaterial?:()=>void}) {
-  const [question,setQuestion]=useState('')
-  const [replies,setReplies]=useState<{question:string;answer:string;cost?:Usage}[]>([])
-  const [expanded,setExpanded]=useState<number|null>(null)
-  const [error,setError]=useState('')
-  const [busy,setBusy]=useState(false)
+export function StudyAiPanel({scope,context,purpose,ready,openSettings,bankId,onReturnToMaterial}:{scope:string;context:string;purpose:'资料问答'|'学习总结';ready:boolean;openSettings:()=>void;bankId?:string;onReturnToMaterial?:()=>void}) {
+  const task=useAiRequest<{question:string;answer:string;cost?:Usage}[]>(scope)
+  const {busy,error,pending}=task.state
+  const replies=task.state.value??[]
+  const [question,setQuestion]=useState(pending??'')
+  const [expanded,setExpanded]=useState<number|null>(replies.length?replies.length-1:null)
+  useEffect(()=>{
+    if(replies.length){setExpanded(replies.length-1);setQuestion('')}
+  },[replies.length])
   async function run() {
     const text=purpose==='学习总结'?'分析当前范围的答题情况，归纳薄弱点，给出优先复习任务。':question.trim()
     if(!text||busy||!context.trim())return
     if(!ready){openSettings();return}
-    const next=replies.length
-    setBusy(true);setError('')
-    try {
+    await task.run(async previous=>{
       let cost:Usage|undefined
       const answer=await studyContextAsk(context,text,purpose,bankId,r=>cost=r)
-      setReplies(r=>[...r,{question:text,answer,cost}]);setExpanded(next);setQuestion('')
-    } catch(e){setError(message(e))} finally{setBusy(false)}
+      return [...(previous??[]),{question:text,answer,cost}]
+    },message,text)
   }
   return <section className="card stack study-ai">
     <div className={"between study-ai-header"+(onReturnToMaterial?" study-ai-sticky":"")}>
@@ -55,7 +57,7 @@ export function StudyAiPanel({context,purpose,ready,openSettings,bankId,onReturn
     </div>}
     {busy&&<p className="muted" role="status">正在分析，请稍候…</p>}
     <div className="study-ai-compose stack">
-      {purpose==='资料问答'&&<label className="field">我的新提问<textarea aria-label="资料提问" placeholder="想了解这份资料中的什么？" maxLength={1500} value={question} onChange={e=>setQuestion(e.target.value)}/></label>}
+      {purpose==='资料问答'&&<label className="field">我的新提问<textarea aria-label="资料提问" placeholder="想了解这份资料中的什么？" maxLength={1500} disabled={busy} value={busy?(pending??question):question} onChange={e=>setQuestion(e.target.value)}/></label>}
       <button className="outline" disabled={busy||!context.trim()||(purpose==='资料问答'&&!question.trim())} onClick={run}>{busy?'分析中…':purpose==='资料问答'?'发送资料问题':'生成 AI 总结'}</button>
       {error && <p role="alert">{error}</p>}
     </div>

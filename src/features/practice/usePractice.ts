@@ -63,6 +63,7 @@ export function usePractice({
   const tutorWrap = useRef<HTMLDivElement>(null)
   const tutorInput = useRef<HTMLInputElement>(null)
   const [selfCheck, setSelfCheck] = useState(false)
+  const gradingClaimed=useRef(false)
 
   const timer = useQuestionTimer(activeScope?.id, index, visible && !answered && !busy)
   function change(patch: Partial<Entry>) {
@@ -126,11 +127,12 @@ export function usePractice({
     )
   }
   async function submit(self?: boolean) {
-    if (!bank || !q || !canSubmit || answered || busy) return
+    if (!bank || !q || !canSubmit || answered || busy || gradingClaimed.current) return
     setError('')
     if (!short && !missing) return finish({ values: draft, correct: correctAnswer(q, draft, answerMatch) })
     if (self !== undefined) return finish({ values: draft, correct: self, feedback: '已自行核对' })
     if (!ready) return openGrading()
+    gradingClaimed.current=true
     setBusy(true)
     try {
       let usageId:string|undefined
@@ -139,6 +141,7 @@ export function usePractice({
     } catch (e) {
       setError('待判定 · ' + message(e))
     } finally {
+      gradingClaimed.current=false
       setBusy(false)
     }
   }

@@ -36,7 +36,7 @@ export function LabMeter({ day }: { day: boolean }) {
           {[7,300].flatMap(x=>[7,81].map(y=><g key={x+':'+y}><circle cx={x} cy={y} r="2.3" fill="#655f4f"/><path d={`M${x-1.2} ${y+1.2}l2.4 -2.4`} stroke="#171a16" strokeWidth=".65"/></g>))}
           {Array.from(number, (n,i)=>{
             const x=n==='.'?49: i===0?10:64+(i-2)*39
-            if(n==='.')return <g key={i} transform={`translate(${x},6)`}><rect x="1" y="1" width="12" height="73" rx="6" fill="#21180f" stroke="#725139"/><circle cx="7" cy="59" r="5" fill="#f50" opacity=".7" filter="url(#nixie-glow)"/><circle cx="7" cy="59" r="2.2" fill="#ffcc7c"/></g>
+            if(n==='.')return <g key={i} data-decimal="true" transform={`translate(${x},6)`}><rect x="1" y="49" width="12" height="20" rx="6" fill="url(#nixie-glass)" stroke="#725139"/><rect x="1" y="68" width="12" height="6" rx="2" fill="url(#nixie-base)" stroke="#605a4a" strokeWidth=".7"/><circle cx="7" cy="59" r="5" fill="#f50" opacity=".7" filter="url(#nixie-glow)"/><circle cx="7" cy="59" r="2.2" fill="#ffcc7c"/></g>
             return <g key={i} transform={`translate(${x},6)`}>
               <path d="M2 64V20C2 8 10 1 19 1S36 8 36 20V64Z" fill="url(#nixie-glass)" stroke="#846c4f" strokeWidth=".75"/>
               <path d="M5 60V20C5 9 11 5 19 5S33 9 33 20V60Z" fill="url(#nixie-mesh)"/>

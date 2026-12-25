@@ -2,10 +2,10 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
-    version:'0.5.3',title:'长回复滚动修复',
-    announcement:'修复本题 AI 追问和助手聊天中的长回复无法上下滑动的问题，代码块仍可横向滚动。',
-    added:[],
-    fixed:['聊天消息按实际内容高度展开，长回复可上下滑动至末尾，同时保持手机端 Markdown 与代码块宽度。'],
+    version:'0.5.3',title:'AI 请求状态与学习体验',
+    announcement:'AI 请求跨页面保持进行中状态，避免重复扣费；修复长回复滚动，完善知识结构图操作。',
+    added:['知识结构图支持独立分支折叠、全部展开/收起、横纵布局、缩放与重置视图。'],
+    fixed:['AI 请求状态跨页面保持，防止相同任务重复提交，完成结果仍能查看。','聊天消息按实际内容高度展开，长回复可上下滑动至末尾，同时保持手机端 Markdown 与代码块宽度。','命运石之门世界线小数点采用独立短发光管。'],
   },
   {
     version:'0.5.2',title:'学习体验与资料可视化',

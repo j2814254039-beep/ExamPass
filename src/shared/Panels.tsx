@@ -1,3 +1,5 @@
+import { useAiRequest } from '../features/ai/useAiRequest.ts'
+import { aiScope } from '../features/ai/requestState.ts'
 import { customPersona, themePersona, resolvePersona } from '../features/ai/themePersona.ts'
 import { CopyButton } from './CopyText.tsx'
 import {MarkdownText} from './MarkdownText.tsx'
@@ -244,15 +246,11 @@ export function Settings({
 }) {
   const currentTheme: ThemeId = data.theme || 'minimal-light'
   const ai: Partial<AiConfig> = data.ai || {}
-  const [testing, setTesting] = useState(false)
-  const [models, setModels] = useState<string[]>([])
-  const [checkMsg, setCheckMsg] = useState('')
-  const [checkErr, setCheckErr] = useState('')
+  const [localCheckErr, setCheckErr] = useState('')
   const [backupMsg, setBackupMsg] = useState('')
   const [backupErr, setBackupErr] = useState('')
   const [backupBusy,setBackupBusy]=useState(false)
   const [newProfileName, setNewProfileName] = useState('')
-  const checkId = useRef(0)
 
   const st: AssistantState = data.assistant || {}
   const themeDefault = themePersona(currentTheme)
@@ -262,6 +260,10 @@ export function Settings({
     ? st.profiles
     : [{ ...ai, ...defaultProfileFromConfig(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl, ai.model ?? DEFAULT_AI_CONFIG.model) }]
   const activeProfileId = st.activeProfileId || profiles[0].id
+  const checkTask=useAiRequest<string[]>(aiScope('model-check',activeProfileId,ai.apiUrl??DEFAULT_AI_CONFIG.apiUrl))
+  const testing=checkTask.state.busy,models=checkTask.state.value??[]
+  const checkMsg=!testing&&!checkTask.state.error&&models.length?`连接成功，Key 有效（已获取 ${models.length} 个模型）`:''
+  const checkErr=localCheckErr||checkTask.state.error
 
   const updateAssistant = onUpdateAssistant
 
@@ -354,10 +356,7 @@ export function Settings({
     }
   }
   function resetCheck() {
-    checkId.current++
-    setTesting(false)
-    setModels([])
-    setCheckMsg('')
+    checkTask.clear()
     setCheckErr('')
   }
   const updateAi = (patch: Partial<AiConfig>) => {
@@ -389,22 +388,12 @@ export function Settings({
   }
   async function checkConnection() {
     if (testing) return
-    const id = ++checkId.current
-    setTesting(true)
-    setModels([])
-    setCheckMsg('')
     setCheckErr('')
-    try {
-      const list = await testAndFetchModels(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl)
-      if (id !== checkId.current) return
+    await checkTask.run(async()=>{
+      const list = await testAndFetchModels(ai.apiUrl ?? DEFAULT_AI_CONFIG.apiUrl,activeProfileId)
       if (!list.length) throw Error('没有获取到可用模型，请检查接口地址与账号权限。')
-      setModels(list)
-      setCheckMsg(`连接成功，Key 有效（已获取 ${list.length} 个模型）`)
-    } catch (e) {
-      if (id === checkId.current) setCheckErr(message(e))
-    } finally {
-      if (id === checkId.current) setTesting(false)
-    }
+      return list
+    },message)
   }
   const checkButton = (
     <button
@@ -846,18 +835,14 @@ export function Tutor({
   onToggle: () => void
   inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
+  const question = bank.questions.indexOf(q)
+  const task=useAiRequest<void>(aiScope('tutor',accountOf(bank),question,q.stem))
+  const {busy,error,pending:pendingText}=task.state
   const [input, setInput] = useState('')
-  const [pendingText, setPendingText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const log = useRef<HTMLDivElement>(null)
   const messages = entry.messages || []
   const expanded = open || messages.length > 0 || busy
-  const question = bank.questions.indexOf(q)
   const lastAsk = data.usage?.find(r => r.purpose === '题目追问' && r.bankId === accountOf(bank) && r.question === question)
-  useEffect(() => {
-    setError('')
-  }, [bank.id, q.stem])
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [messages.length, busy])
@@ -865,20 +850,12 @@ export function Tutor({
     const text = (override ?? input).trim()
     if (!text || busy) return
     const pending: DialogMessage[] = [...messages, { role: 'user', content: text }]
-    setBusy(true)
-    setPendingText(text)
-    setError('')
-    try {
+    const ok=await task.run(async()=>{
       let usageId:string|undefined
-      const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), bank.questions.indexOf(q),r=>usageId=r.id)
+      const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), question,r=>usageId=r.id)
       change({ messages: [...pending, { role: 'assistant', content, usageId }] })
-      if (!override) setInput('')
-    } catch (e) {
-      setError(message(e))
-    } finally {
-      setBusy(false)
-      setPendingText('')
-    }
+    },message,text)
+    if(ok&&!override)setInput('')
   }
   return (
     <section className={expanded ? 'paper tutor-card' : 'paper tutor-card collapsed'} aria-label="本题 AI 追问">
@@ -899,7 +876,7 @@ export function Tutor({
           )}
         </button>
         {expanded && !!messages.length && (
-          <button disabled={busy} className="link" onClick={() => change({ messages: [] })}>
+          <button disabled={busy} className="link" onClick={() => {task.clear();change({ messages: [] })}}>
             清空对话
           </button>
         )}

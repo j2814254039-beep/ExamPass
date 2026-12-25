@@ -1,5 +1,7 @@
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useMemo, useState } from 'react'
+import {useAiRequest} from '../ai/useAiRequest.ts'
+import {aiScope} from '../ai/requestState.ts'
 import { checkDuplicates } from '../ai/ai.ts'
 import { additions, maxChars, maxPairs, planChecks, similar, type Pair } from './dedupe.ts'
 import { message } from '../../shared/Panels.tsx'
@@ -17,11 +19,12 @@ function questionLabel(q: Question) {
 }
 
 export function useDuplicateReview(target: Bank | undefined, incoming: Bank, usage: Usage[]) {
-  const [enabled, setEnabled] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(0)
-  const [matches, setMatches] = useState<Pair[]>([])
+  const task=useAiRequest<{done:number;matches:Pair[]}>(aiScope('dedupe',target?.id,incoming.id))
+  const {busy,error}=task.state
+  const [selectedEnabled,setEnabled]=useState(busy||!!task.state.value)
+  const enabled=selectedEnabled||busy
+  const done=task.state.value?.done??0
+  const matches=task.state.value?.matches??[]
   const [skip, setSkip] = useState(new Set<number>())
   const indices = useMemo(
     () => (target ? additions(target.questions, incoming.questions) : []),
@@ -34,26 +37,17 @@ export function useDuplicateReview(target: Bank | undefined, incoming: Bank, usa
   }, [target?.questions, incoming.questions, indices, enabled])
 
   function reset() {
-    setDone(0)
-    setMatches([])
+    task.clear()
     setSkip(new Set())
     setEnabled(false)
-    setError('')
   }
   const next = batches[done]
   async function run() {
     if (!target || !next || busy) return
-    setBusy(true)
-    setError('')
-    try {
+    await task.run(async previous=>{
       const results = await checkDuplicates(accountOf(target), next)
-      setMatches((prev) => [...prev, ...results])
-      setDone(done + 1)
-    } catch (e) {
-      setError(message(e))
-    } finally {
-      setBusy(false)
-    }
+      return {done:(previous?.done??0)+1,matches:[...(previous?.matches??[]),...results]}
+    },message)
   }
   const active = target && enabled
   const kept = active && skip.size ? indices.filter((i) => !skip.has(i)) : indices

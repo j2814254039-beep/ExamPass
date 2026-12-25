@@ -30,6 +30,7 @@ export type BackgroundTask = {
   retriedFiles: string[]
   missedFiles: string[]
   createdAt: number
+  requestKey?:string
 }
 
 export type JobRunner = (
@@ -115,6 +116,15 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
     },
     notice: combined.notice,
   }
+}
+
+export type ImportRequest={name:string;file:string;plan:Plan;jobs:Job[]}
+export function importRequestKey(input:ImportRequest) {
+  return JSON.stringify([input.name,input.file,input.plan,input.jobs])
+}
+export function activeImport(tasks:BackgroundTask[],input:ImportRequest) {
+  const key=importRequestKey(input)
+  return tasks.find(t=>['planning','running','retrying','organizing'].includes(t.status)&&t.requestKey===key)
 }
 
 export function createTaskManager(
@@ -342,6 +352,8 @@ export function createTaskManager(
     enqueue(input: { name: string; file: string; plan: Plan; jobs: Job[] }) {
       if (input.plan.strategy === 'combined' && input.jobs.length !== 1)
         throw Error('合并模式只能提交一个任务。请重新选择资料。')
+      const existing=activeImport(tasks,input)
+      if(existing)return existing.id
       const id = crypto.randomUUID()
       const task: BackgroundTask = {
         id,
@@ -357,6 +369,7 @@ export function createTaskManager(
         retriedFiles: [],
         missedFiles: [],
         createdAt: Date.now(),
+        requestKey:importRequestKey(input),
       }
       tasks = [task, ...tasks]
       emit()

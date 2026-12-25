@@ -3,6 +3,8 @@ import type { Usage } from '../usage/usage.ts'
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
+import {useAiRequest} from '../ai/useAiRequest.ts'
+import {aiScope} from '../ai/requestState.ts'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
 import {usePage} from '../practice/StudyViews.tsx'
 import { StudyScope } from '../reading/Annotations.tsx'
@@ -98,7 +100,6 @@ export function MaterialsView({
   const [jump,setJump]=useState({id:'',seq:0})
   const [selectedKey, setSelectedKey] = useState('')
   const [reading, setReading] = useState('')
-  const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const highlightRef = useRef<HTMLDivElement>(null)
@@ -113,6 +114,8 @@ export function MaterialsView({
   }, [focus])
 
   const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0]
+  const notesTask=useAiRequest<string>(aiScope('generate-notes',activeBank?.usageId??activeBank?.id))
+  const generating=notesTask.state.busy
 
   const entries = useMemo<DocEntry[]>(() => {
     const standalone: DocEntry[] = (focus?[]:materials)
@@ -299,23 +302,18 @@ export function MaterialsView({
       setError('请先在设置中配置 DeepSeek API Key，即可一键生成结构化考点资料。')
       return
     }
-    setGenerating(true)
     setError('')
     setInfo('')
-    try {
+    await notesTask.run(async()=>{
       const notes = await generateChapterNotes(activeBank.questions, activeBank.pages, activeBank.name, activeBank.usageId ?? activeBank.id)
       const failed = notes.filter(note => note.fallback).length
       const finalNotes = notes.map(note => note.fallback
         ? activeBank.notes?.find(previous => previous.section === note.section && !previous.fallback) || note
         : note)
       onSaveNotes(activeBank.id, finalNotes)
-      setInfo(`已为「${activeBank.name}」完成 ${notes.length - failed} / ${notes.length} 章详细总结。` +
-        (failed ? `${failed} 章 AI 整理未成功，已保留已有章节笔记或原题摘要。` : ''))
-    } catch (e) {
-      setError(message(e))
-    } finally {
-      setGenerating(false)
-    }
+      return `已为「${activeBank.name}」完成 ${notes.length - failed} / ${notes.length} 章详细总结。` +
+        (failed ? `${failed} 章 AI 整理未成功，已保留已有章节笔记或原题摘要。` : '')
+    },message)
   }
 
   const files=usePage(fileHits,query)
@@ -448,7 +446,8 @@ export function MaterialsView({
           <span>{reading}</span>
         </div>
       )}
-      {info && <p role="status" className="info-banner">{info}</p>}
+      {(info||notesTask.state.value)&&!generating&&<p role="status" className="info-banner">{info||notesTask.state.value}</p>}
+      {notesTask.state.error&&<p role="alert" className="error-banner">{notesTask.state.error}</p>}
       {error && (
         <div className="soft-note between">
           <span>{error}</span>
@@ -661,7 +660,7 @@ export function MaterialsView({
                           </StudyScope>
                           {sourceLinks(note.refs)}
                           <LinkedNoteCost rows={usage} ids={note.usageIds}/>
-                          <StudyAiPanel key={activeBank.id+':'+note.section}
+                          <StudyAiPanel key={activeBank.id+':'+note.section} scope={JSON.stringify(['chapter-qa',activeBank.usageId??activeBank.id,note.section])}
                             context={JSON.stringify({section:note.section,summary:note.summary,topics:note.topics,trap:note.trap,code:note.code})}
                             purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeBank.usageId??activeBank.id} onReturnToMaterial={()=>returnToMaterial(chapterRefs.current.get(note.section))}/>
                         </>}
@@ -785,7 +784,7 @@ export function MaterialsView({
                         <StudyScope onLookup={lookup} items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
                           <PagedStudyText field="page" text={p.text} label="原文分段目标页码"/>
                         </StudyScope>
-                        <StudyAiPanel key={activeDoc.key+':'+p.id} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
+                        <StudyAiPanel key={activeDoc.key+':'+p.id} scope={JSON.stringify(['page-qa',activeDoc.bank?.usageId,activeDoc.key,p.id])} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
                         {!focus && linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>
