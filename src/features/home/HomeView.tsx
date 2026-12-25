@@ -1,3 +1,4 @@
+import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { progress } from '../practice/progress.ts'
 import { LabMeter, WorldLines } from '../../themes/LabMeter.tsx'
 import { BookOpen, ChevronRight, FolderOpen, NotebookPen, Play, SlidersHorizontal } from 'lucide-react'
@@ -35,7 +36,7 @@ export function HomeView({
         {lab && <WorldLines />}
         <div className="hero-copy stack">
           {lab && <LabMeter day={theme === 'steins-gate-light'} />}
-          <h1>{activeBank.name}</h1>
+          <h1><MarkdownText text={activeBank.name}/></h1>
           <p className="hero-meta">
             共 {activeBank.questions.length} 题 · {activeSections.length} 章 · 已答 {activeDone} 题
             {activeDone > 0 ? `（正确率 ${rate}）` : ''}
@@ -98,7 +99,7 @@ export function HomeView({
               >
                 <span className="ch-no">{String(idx + 1).padStart(2, '0')}</span>
                 <div className="chapter-body">
-                  <strong>{sec}</strong>
+                  <strong><MarkdownText text={sec} copy={false}/></strong>
                   {lab && (
                     <span className="lab-index">
                       LOG {String(idx + 1).padStart(2, '0')}　/　

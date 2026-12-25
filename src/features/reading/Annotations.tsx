@@ -1,3 +1,4 @@
+import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { GripHorizontal, Highlighter, NotebookPen, Plus, X } from 'lucide-react'
 import { THEMES, type ThemeId } from '../../core/quiz.ts'
@@ -64,7 +65,7 @@ export function useStudySelection() {
       }
       const r = range.getBoundingClientRect()
       notify?.({
-        anchor: { field: el.dataset.studyField!, start, quote:anchoredQuote },
+        anchor: { field: el.dataset.studyField!, start: start + Number(el.dataset.studyOffset || 0), quote:anchoredQuote },
         rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
       })
     }
@@ -417,7 +418,7 @@ export function StudyScope({
                   {item.anchor.quote}
                 </div>
               )}
-              {item.text && <div className="study-text">{item.text}</div>}
+              {item.text && <div className="study-text"><MarkdownText text={item.text}/></div>}
               <small>
                 创建于 <Time at={item.created} />
                 {!!item.history.length && (
@@ -436,7 +437,7 @@ export function StudyScope({
                         <Time at={v.at} />
                         {item.anchor && ' · ' + colorLabel(v.color, customColors)}
                       </small>
-                      <div>{v.text || '仅标注'}</div>
+                      <div><MarkdownText text={v.text || '仅标注'}/></div>
                     </div>
                   ))}
                 </details>

@@ -118,11 +118,12 @@ internal sealed class ExamPass : Form {
         public string value {get;set;}
         public string url {get;set;}
         public string slot {get;set;}
+        public string fileName {get;set;}
     }
     async void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs args) {
         if (args.Source != Home) return;
         // A 15 MiB image needs 20 MiB of base64 plus the nested JSON message.
-        var json = new JavaScriptSerializer { MaxJsonLength = 22 * 1024 * 1024 };
+        var json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
         int id=0, status=200;
         string body="";
         try {
@@ -142,6 +143,19 @@ internal sealed class ExamPass : Form {
                     break;
                 case "has": body=ReadKey(m.slot).Length>0 ? "true" : "false"; break;
                 case "save": StoreKey(m.value, m.slot); break;
+                case "export_backup":
+                    if (m.value == null || Encoding.UTF8.GetByteCount(m.value)>32*1024*1024) {status=413;body="备份过大，无法保存。";break;}
+                    using(var dialog = new SaveFileDialog()) {
+                        dialog.Filter="JSON 备份文件 (*.json)|*.json";
+                        dialog.DefaultExt="json";
+                        dialog.AddExtension=true;
+                        dialog.OverwritePrompt=true;
+                        dialog.FileName = System.Text.RegularExpressions.Regex.IsMatch(m.fileName??"","^ExamPass-backup-[0-9]{8}-[0-9]{6}\\.json$") ? m.fileName : "ExamPass-backup.json";
+                        if(dialog.ShowDialog(this)!=DialogResult.OK){status=499;break;}
+                        File.WriteAllText(dialog.FileName,m.value,new UTF8Encoding(false));
+                        body=Path.GetFileName(dialog.FileName);
+                    }
+                    break;
                 case "request":
                     var key=ReadKey(m.slot);
                     if (key.Length==0) { status=401; break; }

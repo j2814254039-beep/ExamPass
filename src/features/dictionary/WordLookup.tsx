@@ -1,37 +1,30 @@
 import { useState } from 'react'
-import { lookupWord } from '../ai/ai.ts'
-import { offlineLookup } from './dictionary.ts'
+import { lookupMissingWord, lookupWord } from '../ai/ai.ts'
+import { lookupWithAdditions, normalizeWord, type DictionaryAdditions } from './dictionary.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { message } from '../../shared/Panels.tsx'
-
-const CACHE = 'exampass_word_cache_v1'
-function readCache(): Record<string, string> {
-  try {
-    const value = JSON.parse(localStorage.getItem(CACHE) || '{}')
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-  } catch {
-    return {}
-  }
-}
 
 export function WordLookup({
   ready,
   bankId,
   initial = '',
+  additions,
+  onAdd,
 }: {
   ready: boolean
   bankId?: string
   initial?: string
+  additions: DictionaryAdditions
+  onAdd: (word: string, explanation: string) => void
 }) {
-  const [input, setInput] = useState(initial)
-  const [cache, setCache] = useState(readCache)
+  const [input, setInput] = useState(initial.slice(0,80))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const key = input.trim().toLowerCase().replace(/\s+/g, ' ')
-  const local = key ? offlineLookup(key) : undefined
+  const key = normalizeWord(input.slice(0,80))
+  const local = key ? lookupWithAdditions(key, additions) : undefined
   const entry = local?.entry
   const root = local?.root
-  const ai = Object.hasOwn(cache, key) && typeof cache[key] === 'string' ? cache[key] : ''
+  const ai = local?.addition
 
   function change(value: string) {
     setInput(value)
@@ -43,14 +36,12 @@ export function WordLookup({
     setError('')
     setBusy(true)
     try {
-      const value = await lookupWord(input.trim(), bankId)
-      const updated = Object.fromEntries([...Object.entries(readCache()), [key, value]].slice(-100))
-      setCache(updated)
-      try {
-        localStorage.setItem(CACHE, JSON.stringify(updated))
-      } catch {
-        // Still show this answer when local storage is full.
+      const value = entry ? await lookupWord(key, bankId) : await lookupMissingWord(key, bankId)
+      if (!value) {
+        setError('AI 暂不能确认词义，未收录。请检查拼写或缩短短语。')
+        return
       }
+      onAdd(key, value)
     } catch (e) {
       setError(message(e))
     } finally {
@@ -81,54 +72,44 @@ export function WordLookup({
             <div className="row">
               <strong lang="en">{entry.word}</strong>
               {entry.phonetic && <span>/{entry.phonetic}/</span>}
-              {root &&
-                (root === entry.word ? (
-                  <small>{key} 的原形</small>
-                ) : (
-                  <button className="link" disabled={busy} onClick={() => change(root)}>
-                    原形 {root}
-                  </button>
-                ))}
+              {root && (root === entry.word ? (
+                <small>{key} 的原形</small>
+              ) : (
+                <button className="link" disabled={busy} onClick={() => change(root)}>原形 {root}</button>
+              ))}
             </div>
-            <p>{entry.meaning}</p>
+            <p><MarkdownText text={entry.meaning}/></p>
           </div>
-        ) : (
-          key && (
-            <div>
-              <p>离线词典暂未收录这个词，可以检查拼写或试试原形。</p>
-              <div className="row">
-                {local?.suggestions.map((word) => (
-                  <button
-                    key={word}
-                    className="outline"
-                    lang="en"
-                    disabled={busy}
-                    onClick={() => change(word)}
-                  >
-                    {word}
-                  </button>
-                ))}
-              </div>
+        ) : key && ai ? (
+          <div className="dictionary-entry stack">
+            <div className="row"><strong lang="en">{key}</strong><small>AI 补充词条 · 已收录</small></div>
+            <MarkdownText text={ai} />
+          </div>
+        ) : key && (
+          <div>
+            <p>离线词典暂未收录这个词，可以检查拼写或试试原形。</p>
+            <div className="row">
+              {local?.suggestions.map(word => (
+                <button key={word} className="outline" lang="en" disabled={busy} onClick={() => change(word)}>{word}</button>
+              ))}
             </div>
-          )
+          </div>
         )}
       </div>
       {error && <p role="alert">{error}</p>}
-      {ai ? (
+      {entry && ai ? (
         <div className="stack">
-          <small>AI 释义 · 本机记录</small>
+          <small>AI 补充释义 · 已收录</small>
           <MarkdownText text={ai} />
         </div>
-      ) : key && ready ? (
+      ) : key && !ai && ready ? (
         <div className="row">
           <button type="button" className="outline" disabled={busy} onClick={askAI}>
-            {busy ? '查询中…' : entry ? '用 AI 补充释义' : '用 AI 查询'}
+            {busy ? '查询中…' : entry ? '用 AI 补充释义' : '用 AI 查询并收录'}
           </button>
-          <small>点击才会联网，按用量计费</small>
+          <small>点击才会联网，按用量计费；成功后可离线复用</small>
         </div>
-      ) : (
-        key && !entry && <small>配置 API Key 后，还可以用 AI 查询生词和短语。</small>
-      )}
+      ) : key && !entry && !ai && <small>配置 API Key 后，还可以用 AI 查询并收录生词和短语。</small>}
     </div>
   )
 }

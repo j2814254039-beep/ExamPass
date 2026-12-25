@@ -55,3 +55,47 @@ export function offlineLookup(input: string) {
   }
   return search(input)
 }
+
+// User additions are part of the normal study data, not a bounded lookup cache.
+export type DictionaryAdditions = Record<string, string>
+export const LEGACY_WORD_CACHE = 'exampass_word_cache_v1'
+
+export function normalizeDictionaryAdditions(raw: unknown): DictionaryAdditions {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const entries = new Map<string, string>()
+  for (const [word, value] of Object.entries(raw)) {
+    const key = normalizeWord(word)
+    if (!key || key.length > 80 || typeof value !== 'string' || !value.trim() || value.length > 12000) continue
+    entries.set(key, value.trim())
+  }
+  return Object.fromEntries(entries)
+}
+
+export function dictionaryAddition(additions: DictionaryAdditions, input: string) {
+  const key = normalizeWord(input)
+  return Object.hasOwn(additions, key) ? additions[key] : undefined
+}
+
+export function lookupWithAdditions(
+  input: string,
+  additions: DictionaryAdditions,
+  search = offlineLookup,
+) {
+  const key = normalizeWord(input)
+  const local = search(key)
+  const addition = dictionaryAddition(additions, key)
+  const suggestions = local.entry || addition || !key ? [] : [...new Set([
+    ...Object.keys(additions).filter(word => word.startsWith(key)).slice(0, 4),
+    ...local.suggestions,
+  ])].slice(0, 4)
+  return { ...local, addition, suggestions }
+}
+
+export function checkedWordAddition(raw: unknown): string | null {
+  if (!raw || typeof raw !== 'object') throw Error('AI 词典回复格式不完整，请重试。')
+  const value = raw as { found?: unknown; explanation?: unknown }
+  if (value.found === false) return null
+  if (value.found !== true || typeof value.explanation !== 'string' || !value.explanation.trim() || value.explanation.length > 12000)
+    throw Error('AI 词典回复格式不完整，请重试。')
+  return value.explanation.trim()
+}

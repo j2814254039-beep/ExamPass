@@ -15,3 +15,34 @@ test('bare consecutive code lines preserve exact source including indentation',(
  const code=markdownParts(raw).find(p=>p.kind==='block')
  assert.equal(raw.slice(code.start,code.end),'int a = 1;\n  return a;\n')
 })
+
+test('markdown formatting and tables keep exact original offsets and unsafe HTML literal',()=>{
+ const raw='# **Title**\n> Important `x`\n- *italic*\n2. ~~removed~~\n| Name | Value |\n|---|---|\n| A | `int` |\n~~~java\nint n = 7;\n~~~\n<img src=x onerror=alert(1)>'
+ const parts=markdownParts(raw)
+ assert.deepEqual(parts.map(x=>x.kind),['heading','quote','list','list','table','block','text'])
+ assert.equal(parts[0].children[0].kind,'bold')
+ assert.equal(parts[1].children[1].kind,'code')
+ assert.equal(parts[2].children[0].kind,'italic')
+ assert.equal(parts[3].children[0].kind,'strike')
+ const table=parts[4]
+ assert.equal(table.rows.length,2)
+ const cell=table.rows[1][1].children[0]
+ assert.equal(raw.slice(cell.start,cell.end),'int')
+ assert.equal(parts[5].language,'java')
+ assert.equal(raw.slice(parts[5].start,parts[5].end),'int n = 7;\n')
+ assert.equal(raw.slice(parts[6].start,parts[6].end),'<img src=x onerror=alert(1)>')
+})
+test('single bare code, unclosed fences, forced code and syntax coloring preserve exact text',async()=>{
+ const {codeTokens}=await import('../src/shared/markdown.ts')
+ const text='int count = 42; // hello'
+ assert.equal(markdownParts(text)[0].kind,'block')
+ const range=markdownParts('~~~python\nprint(1)')[0]
+ assert.equal(range.language,'python')
+ assert.equal(range.kind,'block')
+ assert.equal(markdownParts('x & y',true)[0].kind,'block')
+ const tokens=codeTokens(text)
+ assert.equal(tokens.map(t=>text.slice(t.start,t.end)).join(''),text)
+ assert.ok(tokens.some(t=>t.kind==='keyword'))
+ assert.ok(tokens.some(t=>t.kind==='number'))
+ assert.ok(tokens.some(t=>t.kind==='comment'))
+})

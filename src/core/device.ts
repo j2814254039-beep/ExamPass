@@ -32,19 +32,20 @@ webview?.addEventListener('message', (event) => {
   host.examReply!(id, status, body)
 })
 export function device(
-  action: 'version' | 'has' | 'save' | 'request' | 'models',
+  action: 'version' | 'has' | 'save' | 'request' | 'models' | 'export_backup',
   value = '',
   url = '',
   slot = '',
+  fileName = '',
 ) {
   return new Promise<{ status: number; body: string }>((resolve, reject) => {
     const id = ++sequence
     const timer = setTimeout(
       () => {
         waiting.delete(id)
-        reject(Error('操作超时，请检查网络并重试。'))
+        reject(Error(action === 'export_backup' ? '保存操作超时，请关闭系统文件选择界面后重试。' : '操作超时，请检查网络并重试。'))
       },
-      action === 'request' ? 125000 : action === 'models' ? 35000 : action === 'version' ? 16000 : 5000,
+      action === 'export_backup' ? 300000 : action === 'request' ? 125000 : action === 'models' ? 35000 : action === 'version' ? 16000 : 5000,
     )
     waiting.set(id, (result) => {
       clearTimeout(timer)
@@ -53,8 +54,15 @@ export function device(
     const payload: Record<string, unknown> = action === 'version' ? { id, action } : { id, action, value }
     if (url) payload.url = url
     if (slot && slot !== 'default') payload.slot = slot
+    if (fileName) payload.fileName = fileName
     const message = JSON.stringify(payload)
-    if (host.ExamPass) host.ExamPass.send(message)
-    else webview!.postMessage(message)
+    try {
+      if (host.ExamPass) host.ExamPass.send(message)
+      else webview!.postMessage(message)
+    } catch (error) {
+      clearTimeout(timer)
+      waiting.delete(id)
+      reject(error)
+    }
   })
 }

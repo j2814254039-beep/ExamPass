@@ -18,7 +18,7 @@ export type Purpose =
   | 'AI 助手'
   | '记忆整理'
   | '记忆向量化'
-export type Source = { purpose: Purpose; bankId?: string; question?: number }
+export type Source = { purpose: Purpose; bankId?: string; question?: number; section?: string; sessionId?: string }
 export type Rate = { input: number; output: number; cached?: number }
 export type Usage = Source & {
   id: string
@@ -31,7 +31,7 @@ export type Usage = Source & {
   total?: number
   cny?: number
   usd?: number
-  method?: '服务商返回' | '高峰估算' | '空闲估算' | '自定估算' | '仅校验'
+  method?: '服务商返回' | '高峰估算' | '空闲估算' | '自定估算' | '标价估算' | '仅校验'
 }
 export const accountOf = (bank: Bank) => bank.usageId ?? bank.id
 
@@ -82,7 +82,9 @@ export function measure(record: Usage, endpoint: string, raw: unknown, custom?: 
   const u = raw as Record<string, unknown>
   const detail = u.prompt_tokens_details as { cached_tokens?: unknown } | undefined
   let input = count(u.prompt_tokens ?? u.input_tokens)
-  const output = count(u.completion_tokens ?? u.output_tokens)
+  const embedding = record.purpose === '记忆向量化'
+  if (embedding && input === undefined) input = count(u.total_tokens)
+  const output = count(u.completion_tokens ?? u.output_tokens) ?? (embedding && input !== undefined ? 0 : undefined)
   let cached = count(u.prompt_cache_hit_tokens ?? detail?.cached_tokens)
   const miss = count(u.prompt_cache_miss_tokens)
   if (input === undefined && cached !== undefined && miss !== undefined) input = cached + miss
@@ -115,12 +117,20 @@ export function measure(record: Usage, endpoint: string, raw: unknown, custom?: 
     if (record.model === 'deepseek-v4-pro')
       rate = peak ? { input: 9, cached: 0.3, output: 27 } : { input: 4.5, cached: 0.15, output: 13.5 }
   }
+  const host=new URL(endpoint).hostname
+  const ali=embedding&&(host==='dashscope.aliyuncs.com'||host.endsWith('.maas.aliyuncs.com'))
+  if(!rate&&ali){
+    // Alibaba Cloud Model Studio published rates per million input tokens, 2026-12-24.
+    // Estimate original list price, not actual deductions from a free quota.
+    if(record.model==='qwen3.7-text-embedding-flash')rate={input:.125,output:0}
+    if(['qwen3.7-text-embedding','text-embedding-v4'].includes(record.model))rate={input:.5,output:0}
+  }
   if (!rate || price(rate.input) === undefined || price(rate.output) === undefined) return parsed
   const hits = cached ?? 0
   const cny = round(
     ((input - hits) * rate.input + hits * (price(rate.cached) ?? rate.input) + output * rate.output) / 1e6,
   )
-  return { ...parsed, cny, method: custom ? '自定估算' : peak ? '高峰估算' : '空闲估算' }
+  return { ...parsed, cny, method: custom ? '自定估算' : ali ? '标价估算' : peak ? '高峰估算' : '空闲估算' }
 }
 
 let notify: ((item: Usage) => void) | undefined

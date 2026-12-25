@@ -1,3 +1,5 @@
+import { MarkdownText } from '../../shared/MarkdownText.tsx'
+import { CharacterLoader } from '../../themes/Motion.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -8,7 +10,6 @@ import {
   FileUp,
   FolderOpen,
   Layers,
-  LoaderCircle,
   Sparkles,
   Trash2,
   Upload,
@@ -192,7 +193,7 @@ export function ReviewView({
               {preview.review.map((r, i) => (
                 <div key={i} className="soft-note">
                   {r.refs.length ? r.refs.join('、') + ' · ' : ''}
-                  {r.reason}
+                  <MarkdownText text={r.reason}/>
                 </div>
               ))}
             </div>
@@ -211,27 +212,25 @@ export function ReviewView({
               <span className="badge">{sectionOf(q, preview.pages)}</span>{' '}
               <span className="badge">{types[q.type]}</span>{' '}
               {q.source.kind === 'derived' && <span className="badge derived">非原题</span>}{' '}
-              {i + 1}. {q.stem}
+              {i + 1}. <MarkdownText text={q.stem} copy={false}/>
             </summary>
             <div className="preview-body stack">
               {q.type === 'matching' && q.left && (
                 <p className="muted">
-                  配对项：{q.left.map((l) => `${l.id}. ${l.text}`).join('；')}
+                  配对项：{q.left.map(l=><span key={l.id} className="md-option-row">{l.id}. <MarkdownText text={l.text}/></span>)}
                 </p>
               )}
               {q.options.length > 0 && (
-                <p>{q.options.map((o) => `${o.id}. ${o.text}`).join('　')}</p>
+                <p>{q.options.map(o=><span key={o.id} className="md-option-row">{o.id}. <MarkdownText text={o.text}/></span>)}</p>
               )}
               <p>
                 <b>{q.answer.origin === 'ai' ? 'AI 参考答案：' : '参考答案：'}</b>
                 {!q.answer.values.length && '暂无答案 · 待补充'}
-                {q.answer.values
-                  .map((v, idx) => (q.type === 'matching' ? q.left![idx].id + ' → ' + v : v))
-                  .join('、')}
+                {q.answer.values.map((v,idx)=><MarkdownText key={idx} text={(q.type==='matching'?q.left![idx].id+' → ':'')+v+(idx<q.answer.values.length-1?'\n':'')}/>)}
               </p>
               <p>
                 <b>解析：</b>
-                {q.explanation.text}
+                <MarkdownText text={q.explanation.text}/>
               </p>
               <Sources bank={preview} q={q} answered={true} />
             </div>
@@ -689,7 +688,7 @@ export function ImportView({
                                   onChange={(e) => togglePage(doc.path, p.id, e.target.checked)}
                                 />
                                 <span>
-                                  <b>{p.label}</b>　{p.text || '未识别到文字'}
+                                  <b>{p.label}</b>　<MarkdownText text={p.text || '未识别到文字'} copy={false}/>
                                 </span>
                               </label>
                             ))}
@@ -1000,7 +999,7 @@ export function ImportView({
 
       {reading && (
         <div className="card row" role="status">
-          <LoaderCircle className="spin" />
+          <CharacterLoader size={30}/>
           <span>{reading}</span>
         </div>
       )}

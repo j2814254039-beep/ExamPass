@@ -1,3 +1,4 @@
+import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useMemo, useState } from 'react'
 import { checkDuplicates } from '../ai/ai.ts'
 import { additions, maxChars, maxPairs, planChecks, similar, type Pair } from './dedupe.ts'
@@ -12,7 +13,7 @@ function questionLabel(q: Question) {
     ...(q.left ?? []).map((o) => o.id + '. ' + o.text),
     ...q.options.map((o) => o.id + '. ' + o.text),
     '答案 ' + q.answer.values.join('、'),
-  ].join('  ')
+  ].join('\n')
 }
 
 export function useDuplicateReview(target: Bank | undefined, incoming: Bank, usage: Usage[]) {
@@ -101,11 +102,11 @@ export function useDuplicateReview(target: Bank | undefined, incoming: Bank, usa
             <div className="stack duplicate-pair" key={index}>
               <p>
                 <b>新题 #{index + 1}　</b>
-                {questionLabel(incoming.questions[index])}
+                <MarkdownText text={questionLabel(incoming.questions[index])}/>
               </p>
               <p>
                 <b>库内 #{old + 1}　</b>
-                {questionLabel(target.questions[old])}
+                <MarkdownText text={questionLabel(target.questions[old])}/>
               </p>
               <label className="row check-row">
                 <input

@@ -30,7 +30,7 @@ test('merges append, keep progress, deduplicate, and relocate every reference ev
     notes: [
       {
         section: old.notes[0].section,
-        topics: [{ title: '补充', content: '内容' }],
+        topics: [{ title: '补充', content: '内容', refs:['P1'], points:[{title:'细节',content:'资料',refs:['P1']}] }],
         summary: '新增',
         refs: ['P1'],
       },
@@ -48,6 +48,9 @@ test('merges append, keep progress, deduplicate, and relocate every reference ev
     assert.deepEqual(merged.questions.at(-1)[part].refs, [id])
   assert.deepEqual(merged.review.at(-1).refs, [id])
   assert.ok(merged.notes[0].refs.includes(id))
+  const topic = merged.notes[0].topics.find(t=>t.title==='补充')
+  assert.deepEqual(topic.refs,[id])
+  assert.deepEqual(topic.points[0].refs,[id])
   assert.match(merged.notes[0].summary, /新增/)
   assert.equal(mergeBank(merged, incoming).questions.length, merged.questions.length)
 })

@@ -72,38 +72,29 @@ export function readingStyle(theme: ThemeId, prefs?: ReadingPrefs) {
   } as CSSProperties
 }
 
-export function StudyText({ text, field, keywords }: { text: string; field: string; keywords?: Keyword[] }) {
+export function StudyText({ text, field, keywords, range, copy = true, code = false }: {
+  text: string; field: string; keywords?: Keyword[]; range?: { start: number; end: number }; copy?: boolean; code?: boolean
+}) {
   const { owner, items } = useContext(StudyContext)
   const { customColors } = useContext(HighlightPaletteContext)
+  const start = range?.start ?? 0, end = range?.end ?? text.length
+  const visible = text.slice(start, end)
   const parts = fragments(text, field, items, keywords)
-  const formatted=markdownParts(text).some(p=>p.kind!=='text')
-  if(formatted) return <span className="study-text" data-study-owner={owner} data-study-field={field} data-study-raw={text}>
-    <MarkdownText text={text} render={(start,end)=>parts ? parts.filter(p=>p.start<end&&p.start+p.text.length>start).map(p=>{
-      const content=text.slice(Math.max(start,p.start),Math.min(end,p.start+p.text.length))
-      const attrs=p.color?highlightAttrs(p.color,customColors,p.style):undefined
-      return p.kind?<mark key={p.start} data-kind={p.kind} {...attrs}>{content}</mark>:attrs?<span key={p.start} {...attrs}>{content}</span>:content
-    }):text.slice(start,end)}/>
+  function render(a: number, b: number) {
+    if (!parts) return text.slice(a, b)
+    return parts.filter(p => p.start < b && p.start + p.text.length > a).map(p => {
+      const content = text.slice(Math.max(a, p.start), Math.min(b, p.start + p.text.length))
+      const attrs = p.color ? highlightAttrs(p.color, customColors, p.style) : undefined
+      return p.kind ? <mark key={p.start} data-kind={p.kind} {...attrs}>{content}</mark>
+        : attrs ? <span key={p.start} {...attrs}>{content}</span> : content
+    })
+  }
+  const tokens = markdownParts(visible,code)
+  const formatted = tokens.some(p => p.kind !== 'text')
+  return <span className="study-text" data-study-owner={owner} data-study-field={field}
+    data-study-offset={start || undefined} data-study-raw={formatted ? visible : undefined}>
+    {formatted ? <MarkdownText text={visible} parts={tokens} copy={copy} render={(a,b) => render(start+a,start+b)}/> : render(start,end)}
   </span>
-  return (
-    <span className="study-text" data-study-owner={owner} data-study-field={field}>
-      {parts
-        ? parts.map((p) => {
-            const hl = p.color ? highlightAttrs(p.color, customColors, p.style) : undefined
-            return p.kind ? (
-              <mark key={p.start} data-kind={p.kind} {...hl}>
-                {p.text}
-              </mark>
-            ) : hl ? (
-              <span {...hl} key={p.start}>
-                {p.text}
-              </span>
-            ) : (
-              p.text
-            )
-          })
-        : text}
-    </span>
-  )
 }
 
 const sample: Keyword[] = [
