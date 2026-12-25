@@ -100,3 +100,18 @@
     flex-direction: column;
   }
 }
+
+/* An existing batch may contain a very long chapter name. Do not let its
+   nowrap label set the intrinsic width of the entire practice-setup grid. */
+.practice-setup-view > *{min-width:0;max-width:100%}
+.practice-setup-view h1,.practice-setup-view h1 > .markdown-text,
+.practice-setup-view > div > small{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.practice-setup-view .resume-session{white-space:normal;min-width:0;max-width:100%;height:auto;text-align:left;padding:10px 14px;overflow-wrap:anywhere}
+.practice-setup-view .resume-session > span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.practice-setup-view .setup-grid .field select{min-width:0;max-width:100%;width:100%}
+.practice-setup-view .setup-foot > .stack{min-width:0;overflow-wrap:anywhere}
+.practice-setup-view .setup-foot .solid{min-width:0;max-width:100%;white-space:normal}
+.scope-banner > span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:480px){
+  .practice-setup-view .setup-foot .solid{width:100%}
+}

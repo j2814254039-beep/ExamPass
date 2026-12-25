@@ -488,3 +488,31 @@
 @keyframes dot-pulse{0%,60%,100%{opacity:.32}30%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.waiting-dots i{animation:none;opacity:1}}
 @media(max-width:600px){.inline-messages .msg{padding:10px 11px}.inline-messages .msg.assistant{margin-right:0}.inline-messages .msg.user{margin-left:12px}}
+
+/* Chat content is a bounded column, not a min-content-sized grid. Both
+   assistant and question tutor reserve space for bubble padding/margins.
+   Only fenced code and tables are allowed their own horizontal scroller. */
+.tutor-card,.messages,.msg{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+.messages{overflow-y:auto;overflow-x:hidden;min-width:0}
+.messages > .msg{min-width:0;width:auto;max-width:100%;justify-self:stretch}
+.inline-messages .msg.assistant{overflow:hidden}
+.msg > .msg-head,.msg > .msg-body,.msg > p,.msg > small{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.msg-head{flex-wrap:wrap}
+.msg-head small{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.msg-head .copy-action{flex:none;max-width:100%;margin-left:auto}
+.msg-body > .markdown-text,.msg p > .markdown-text,.study-ai .stack > .markdown-text{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.msg .md-code,.study-ai .md-code{
+  white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;
+}
+.msg .md-list,.msg .md-quote,.msg .md-heading,.msg .md-codebox,.msg .md-table-scroll{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.msg .md-codebox .md-block{white-space:pre;overflow-wrap:normal;word-break:normal}
+.msg .md-codebar{min-width:0;flex-wrap:wrap}
+.msg .md-codebar > span:first-child{min-width:0;overflow-wrap:anywhere}
+.tutor-chips .outline{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.study-ai{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+@media(max-width:600px){
+  .inline-messages{padding-inline:3px}
+  .inline-messages .msg.assistant{margin-inline:0}
+  .inline-messages .msg.user{margin-left:12px;margin-right:0}
+}

@@ -2,7 +2,7 @@ import { CopyButton } from './CopyText.tsx'
 import {MarkdownText} from './MarkdownText.tsx'
 import { ReadingSettings, StudyText } from '../features/reading/Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload, Plus, SlidersHorizontal } from 'lucide-react'
+import { X, FileText, KeyRound, Send, Trash2, ShieldCheck, Sparkles, BookOpen, Palette, RefreshCw, Wallet, Download, Upload, Plus, SlidersHorizontal, Pencil } from 'lucide-react'
 import { defaultProfileFromConfig, type AiProfile, type AssistantState } from '../features/ai/assistant.ts'
 import { exportBackupJson, parseBackupJson } from '../core/storage.ts'
 import { saveBackupFile } from '../core/backup.ts'
@@ -165,6 +165,68 @@ const PERSONA_PRESETS: { label: string; pose: string; prompt: string }[] = [
     prompt: '你是考前急救教练，直接给核心结论、口诀和常见坑点，尽量控制在 3 句话以内。',
   },
 ]
+
+const tutorPhaseLabels: Record<TutorTemplate['phase'], string> = {before:'答题前', after:'答题后', all:'任何时候'}
+
+function TutorTemplateSettings({templates,save}:{templates?:TutorTemplate[];save:(templates?:TutorTemplate[])=>void}) {
+  const items=templates??DEFAULT_TUTOR_TEMPLATES
+  const [draft,setDraft]=useState<TutorTemplate|null>(null)
+  const [confirmReset,setConfirmReset]=useState(false)
+  const [confirmDelete,setConfirmDelete]=useState(false)
+  const existing=draft?items.some(t=>t.id===draft.id):false
+  function open(t?:TutorTemplate){
+    setConfirmDelete(false)
+    setDraft(t?{...t}:{id:crypto.randomUUID(),label:'',prompt:'',phase:'all'})
+  }
+  function close(){setDraft(null);setConfirmDelete(false)}
+  function commit(){
+    if(!draft||!draft.label.trim()||!draft.prompt.trim())return
+    const next={...draft,label:draft.label.trim(),prompt:draft.prompt.trim()}
+    save(existing?items.map(t=>t.id===next.id?next:t):[...items,next])
+    close()
+  }
+  return <section className="card stack tutor-template-settings">
+    <div className="between tutor-template-heading">
+      <h3>快捷 AI 问答模板</h3>
+      <button type="button" className="link" onClick={()=>setConfirmReset(true)}>恢复默认</button>
+    </div>
+    <small>点击模板即可编辑。新增、修改后会同步到题目问答区。</small>
+    <div className="tutor-template-grid">
+      {items.map(t=><button key={t.id} type="button" className="tutor-template-card"
+        aria-label={`编辑模板 ${t.label||'未命名模板'}`} onClick={()=>open(t)}>
+        <span className="tutor-template-name"><strong>{t.label||'未命名模板'}</strong><Pencil size={14} aria-hidden="true"/></span>
+        <small>{tutorPhaseLabels[t.phase]??'任何时候'}</small>
+      </button>)}
+      <button type="button" className="tutor-template-card tutor-template-add" aria-label="添加快捷问答模板" onClick={()=>open()}>
+        <Plus size={22}/><small>添加</small>
+      </button>
+    </div>
+    {draft&&<Panel title={existing?'编辑快捷问答模板':'添加快捷问答模板'} close={close}>
+      <form className="stack tutor-template-editor" onSubmit={e=>{e.preventDefault();commit()}}>
+        <label className="field">按钮名称<input autoFocus value={draft.label} maxLength={30} placeholder="例如：给我一个例子" onChange={e=>setDraft({...draft,label:e.target.value})}/></label>
+        <label className="field">提问内容<textarea value={draft.prompt} maxLength={1500} rows={5} placeholder="填写发送给 AI 的提问内容" onChange={e=>setDraft({...draft,prompt:e.target.value})}/></label>
+        <label className="field">显示时机<select value={draft.phase} onChange={e=>setDraft({...draft,phase:e.target.value as TutorTemplate['phase']})}>
+          {Object.entries(tutorPhaseLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select></label>
+        <div className="between tutor-template-actions">
+          {existing&&<button type="button" className="link" onClick={()=>setConfirmDelete(true)}><Trash2 size={16}/>删除模板</button>}
+          <div className="row">
+            <button type="button" className="outline" onClick={close}>取消</button>
+            <button type="submit" className="solid" disabled={!draft.label.trim()||!draft.prompt.trim()}>保存模板</button>
+          </div>
+        </div>
+        {confirmDelete&&<div className="soft-note stack">
+          <p>确定删除「{draft.label||'未命名模板'}」？</p>
+          <div className="row"><button type="button" className="outline" onClick={()=>setConfirmDelete(false)}>取消删除</button><button type="button" className="danger" onClick={()=>{save(items.filter(t=>t.id!==draft.id));close()}}>确认删除</button></div>
+        </div>}
+      </form>
+    </Panel>}
+    {confirmReset&&<Panel title="恢复默认快捷模板" close={()=>setConfirmReset(false)}>
+      <p>恢复默认会替换全部自定义模板。确定继续吗？</p>
+      <div className="row"><button type="button" className="outline" onClick={()=>setConfirmReset(false)}>取消</button><button type="button" className="solid" onClick={()=>{save(undefined);setConfirmReset(false)}}>确认恢复</button></div>
+    </Panel>}
+  </section>
+}
 
 export function Settings({
   keys,
@@ -421,19 +483,7 @@ export function Settings({
         </label>
         <small>仅影响文本填空；选择、判断、配对仍按正确选项判题。首字母模式仅忽略第一个英文字母的大小写。</small>
       </section>
-      <section className="card stack">
-        <div className="between"><h3>快捷 AI 问答模板</h3><button className="link" onClick={()=>update({tutorTemplates:undefined})}>恢复默认</button></div>
-        {(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).map(t=>{
-          const edit=(patch:Partial<TutorTemplate>)=>update({tutorTemplates:(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).map(x=>x.id===t.id?{...x,...patch}:x)})
-          return <div key={t.id} className="card stack">
-            <label className="field">按钮名称<input value={t.label} maxLength={30} onChange={e=>edit({label:e.target.value})}/></label>
-            <label className="field">提问内容<textarea value={t.prompt} maxLength={1500} onChange={e=>edit({prompt:e.target.value})}/></label>
-            <label className="field">显示时机<select value={t.phase} onChange={e=>edit({phase:e.target.value as TutorTemplate['phase']})}><option value="before">答题前</option><option value="after">答题后</option><option value="all">任何时候</option></select></label>
-            <button className="link" onClick={()=>update({tutorTemplates:(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES).filter(x=>x.id!==t.id)})}>删除模板</button>
-          </div>
-        })}
-        <button className="outline" onClick={()=>update({tutorTemplates:[...(data.tutorTemplates??DEFAULT_TUTOR_TEMPLATES),{id:crypto.randomUUID(),label:'新模板',prompt:'',phase:'all'}]})}>添加快捷问答模板</button>
-      </section>
+      <TutorTemplateSettings templates={data.tutorTemplates} save={tutorTemplates=>update({tutorTemplates})}/>
       <ReadingSettings theme={currentTheme} prefs={data.reading} save={reading=>update({reading})}/>
       <div className="settings-grid">
         <section className="card stack">

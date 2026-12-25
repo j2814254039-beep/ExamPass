@@ -70,7 +70,7 @@ export function PracticeSetupView({
     if (ids.length) onStart(config, ids)
   }
   return (
-    <div className="page-view">
+    <div className="page-view practice-setup-view">
       <div className="between">
         <button className="outline" onClick={onOpenBanks}>
           <ArrowLeft />
@@ -101,8 +101,8 @@ export function PracticeSetupView({
         </div>
       )}
       {activeSessionSummary && (
-        <button className="outline" onClick={onResume}>
-          继续当前答题 · {activeSessionSummary}
+        <button className="outline resume-session" onClick={onResume}>
+          <span>继续当前答题 · {activeSessionSummary}</span>
         </button>
       )}
       <section className="card stack">
