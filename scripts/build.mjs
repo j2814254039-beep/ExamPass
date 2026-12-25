@@ -55,8 +55,30 @@ const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const hash = createHash('sha256').update(js).digest('base64')
 // Embed each image once. Theme previews reuse the same variables as the active theme.
 const poses = ['main', 'go', 'write', 'books', 'read', 'chat', 'love', 'hint', 'cheer', 'oops']
+// Maintain the cascade across the shared layout, feature styles and theme overrides.
+const layout = [
+  'src/shared/base.css',
+  'src/app/style.css',
+  'src/features/practice/practice.css',
+  'src/shared/dialogs.css',
+  'src/app/responsive.css',
+].map(text).join('')
 const style = [
-  text('src/app/style.css'),
+  layout,
+  text('src/features/import/import.css'),
+  text('src/shared/panels.css'),
+  text('src/features/import/task-dock.css'),
+  text('src/features/banks/banks.css'),
+  text('src/features/materials/materials.css'),
+  text('src/features/practice/practice-setup.css'),
+  text('src/features/home/home.css'),
+  text('src/themes/manga.css'),
+  text('src/themes/theme-system.css'),
+  text('src/app/hierarchy.css'),
+  text('src/features/usage/usage.css'),
+  text('src/themes/minimal.css'),
+  text('src/features/ai/assistant.css'),
+  text('src/app/motion.css'),
   ...THEMES.filter((t) => !t.minimal).map((t) => {
     const dir = t.artFrom || t.id
     const images = [...poses, 'scene'].map((name) => {

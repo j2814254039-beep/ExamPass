@@ -1,0 +1,196 @@
+dialog {
+  border: 0;
+  border-radius: 18px;
+  background: white;
+  padding: 0;
+  width: min(562px, 94vw);
+  max-width: none;
+  color: var(--ink);
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #10203f66;
+}
+.panel > header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 22px 14px 27px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.panel h2 {
+  font-size: 20px;
+}
+.inner {
+  padding: 24px 27px 28px;
+}
+.inner,
+fieldset,
+.keybox,
+.inner label:not(.row) {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+fieldset {
+  padding: 0;
+  border: 0;
+}
+.inner label:not(.row) {
+  gap: 8px;
+}
+.inner label {
+  font-size: 15px;
+  font-weight: 550;
+}
+.inner input:not([type='checkbox']),
+textarea,
+.options input {
+  font-size: 16px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--paper);
+  min-width: 0;
+  width: 100%;
+  padding: 11px 13px;
+  font-weight: 400;
+}
+::placeholder {
+  color: var(--muted);
+}
+textarea {
+  min-height: 102px;
+  resize: vertical;
+  display: block;
+}
+.options textarea {
+  min-height: 185px;
+}
+.keybox {
+  gap: 9px;
+}
+.inner label[for='secret'] {
+  display: flex;
+}
+.inner small {
+  font-weight: 400;
+}
+.inner .row {
+  gap: 9px;
+}
+.inner .row .icon {
+  flex: none;
+}
+.extract,
+.messages p,
+pre {
+  background: var(--bg);
+  font-size: 15px;
+  padding: 16px;
+  border-radius: 10px;
+}
+.extract p {
+  margin-top: 10px;
+}
+.messages {
+  max-height: 33dvh;
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+}
+.messages:empty {
+  display: none;
+}
+.messages .user {
+  margin-left: 35px;
+  background: var(--wash);
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  padding: 8px 0;
+}
+.inner details {
+  display: block;
+}
+.inner details > *:not(summary) {
+  margin-top: 10px;
+}
+.inner .excerpt {
+  white-space: pre-wrap;
+  align-items: start;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 14px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.upload {
+  position: relative;
+  cursor: pointer;
+  justify-items: center;
+  text-align: center;
+  color: var(--accent);
+  padding: 22px;
+  background: var(--surface-tint);
+  border: 1px dashed #9eb5e6;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.mode {
+  background: #f0f4fa;
+  border-radius: 9px;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 14px;
+}
+.mode button {
+  padding: 10px 0;
+}
+.library,
+.list-item {
+  border-bottom: 1px solid var(--line);
+  padding-block: 10px;
+}
+.library button:first-child,
+.list-item > button:first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  width: 100%;
+  justify-content: start;
+  gap: 15px;
+}
+.library small,
+.list-item small,
+.list-item > button:first-child {
+  display: block;
+}
+.library svg:last-child {
+  margin-left: auto;
+}
+.list-item small {
+  margin-bottom: 5px;
+}
+.spin {
+  animation: spin 1.5s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

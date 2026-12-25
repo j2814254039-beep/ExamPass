@@ -1,0 +1,593 @@
+/* ==========================================================================
+   Manga Study Zine / Anime Visual System + Persistent Side Navigation Rail
+   ========================================================================== */
+:root {
+  --bg: #fffaeb;
+  --ink: #241e28;
+  --muted: #655862;
+  --accent: #29212e;
+  --on-accent: #fff;
+  --wash: #fff0af;
+  --line: #302633;
+  --green: #136740;
+  --mint: #dff7eb;
+  --red: #b72838;
+  --rose: #ffebee;
+  --paper: #fffefa;
+  --manga-yellow: #ffcf29;
+  --manga-shadow: 3px 3px 0 var(--ink);
+  --manga-shadow-lg: 5px 5px 0 var(--ink);
+  --surface-tint: #fffae5;
+  --border-color: var(--ink);
+  --accent-soft: var(--wash);
+  --track: color-mix(in srgb, var(--accent) 15%, var(--paper));
+  --on-action: var(--on-accent);
+  --hero-focus: white;
+}
+:root[data-theme='manga'] {
+  --action: var(--manga-yellow);
+  --on-action: var(--ink);
+  --launch: var(--ink);
+  --on-launch: var(--manga-yellow);
+  --resume: white;
+  --on-resume: var(--ink);
+  --hero-focus: var(--ink);
+  --assist: var(--ink);
+  --on-assist: var(--manga-yellow);
+  --track: #f3e5c6;
+  --hero-bg: linear-gradient(120deg, #fff8da, var(--manga-yellow));
+}
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(#2f19221a 1.1px, transparent 1.1px);
+  background-size: 20px 20px;
+}
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+.rail {
+  width: 232px;
+  flex: none;
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: #ffffff;
+  border-right: 2.5px solid var(--ink);
+  padding: 22px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  z-index: 10;
+}
+.rail .brand {
+  justify-content: flex-start;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+.brand .app-logo {
+  flex: none;
+  height: auto;
+  border-radius: 22.5%;
+}
+.brand-text {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
+}
+.brand-text b {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  color: var(--ink);
+}
+.brand-text small {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.4px;
+}
+.rail-nav {
+  display: grid;
+  gap: 8px;
+  height: auto;
+}
+.rail-nav button {
+  width: 100%;
+  height: auto;
+  min-height: 46px;
+  padding: 10px 14px;
+  justify-content: flex-start;
+  gap: 12px;
+  border-radius: 11px;
+  border: 2px solid transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  background: transparent;
+}
+.rail-nav button:hover:not(:disabled) {
+  background: var(--wash);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.rail-nav button[aria-current='page'] {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: var(--manga-shadow);
+}
+.rail-nav button[aria-current='page']:after {
+  display: none;
+}
+.rail-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 2px dashed #c8c1b0;
+}
+.rail-import,
+.rail-setting {
+  width: 100%;
+}
+.rail-setting.active-setting {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  margin-left: 232px;
+}
+.focused .rail {
+  display: none;
+}
+.focused .stage {
+  margin-left: 0;
+}
+.mobile-bar {
+  display: none;
+}
+.wrap {
+  max-width: 1120px;
+  padding: 0 32px;
+}
+
+/* Manga Panels & Cards */
+.card,
+.paper,
+.sheet.desktop,
+dialog,
+.task-dock {
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--manga-shadow);
+}
+.bank-card.active,
+.note-card.active-note {
+  border-color: var(--ink);
+  box-shadow: 5px 5px 0 var(--accent);
+}
+.source {
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: var(--manga-shadow);
+  background: #fffdf5;
+}
+.source:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--manga-shadow-lg);
+}
+
+/* Action colors are independent from links, answer marks and other text. */
+.solid {
+  --btn-bg: var(--action);
+  --btn-fg: var(--on-action);
+}
+.outline {
+  --btn-bg: var(--paper);
+  --btn-fg: var(--ink);
+  --btn-border: var(--border-color);
+  --btn-hover: var(--wash);
+}
+.hero-light {
+  --btn-bg: var(--launch);
+  --btn-fg: var(--on-launch);
+}
+.hero-ghost {
+  --btn-bg: var(--resume);
+  --btn-fg: var(--on-resume);
+  --btn-border: color-mix(in srgb, var(--resume), var(--on-resume));
+  --btn-hover: color-mix(in srgb, var(--resume) 86%, var(--on-resume));
+}
+.tinted,
+.upload-btns .outline {
+  --btn-bg: var(--wash);
+  --btn-fg: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  --btn-border: color-mix(in srgb, var(--accent) 46%, var(--paper));
+  --btn-hover: color-mix(in srgb, var(--wash) 86%, var(--accent));
+}
+.ask,
+.tutor-form .solid {
+  --btn-bg: var(--assist);
+  --btn-fg: var(--on-assist);
+  --btn-border: color-mix(in srgb, var(--assist) 64%, var(--on-assist));
+}
+.tutor-chips .outline {
+  --btn-bg: var(--accent-pop, var(--wash));
+  --btn-fg: var(--accent-pop-ink, var(--ink));
+  --btn-border: color-mix(in srgb, var(--btn-fg) 38%, var(--btn-bg));
+  --btn-hover: color-mix(in srgb, var(--btn-bg) 90%, var(--btn-fg));
+}
+.review-action,
+.danger-outline {
+  --btn-bg: var(--rose);
+  --btn-fg: color-mix(in srgb, var(--red) 75%, var(--ink));
+  --btn-border: color-mix(in srgb, var(--red) 45%, var(--rose));
+  --btn-hover: color-mix(in srgb, var(--rose) 90%, var(--red));
+}
+.danger {
+  --btn-bg: var(--red);
+  --btn-fg: var(--on-accent);
+}
+.solid,
+.outline,
+.danger,
+.ask {
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  border: 1.5px solid var(--btn-border, var(--btn-bg));
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 2px 4px rgb(var(--shade) / 0.14);
+  transition:
+    transform 0.1s,
+    box-shadow 0.1s,
+    background-color 0.14s,
+    border-color 0.14s;
+}
+@media (hover: hover) {
+  :is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
+    background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
+    color: var(--btn-fg);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgb(var(--shade) / 0.2);
+  }
+}
+:is(.solid, .outline, .danger, .ask):active:not(:disabled) {
+  background: var(--btn-hover, color-mix(in srgb, var(--btn-bg) 87%, var(--ink)));
+  opacity: 1;
+  transform: translateY(1px);
+  box-shadow: none;
+}
+:root[data-theme='manga'] :is(.solid, .outline, .danger, .ask) {
+  border: 2px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+}
+@media (hover: hover) {
+  :root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+}
+:root[data-theme='manga'] :is(.solid, .outline, .danger, .ask):active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0.5px 0.5px 0 var(--ink);
+}
+/* Blocked imports still explain missing prerequisites on click. */
+.solid.muted-action,
+:is(.solid, .outline, .danger, .ask):disabled {
+  --btn-bg: var(--track);
+  --btn-fg: color-mix(in srgb, var(--muted) 74%, var(--ink));
+  --btn-border: var(--border-color);
+  --btn-hover: var(--wash);
+}
+:root :is(.solid, .outline, .danger, .ask):disabled {
+  box-shadow: none;
+  opacity: 1;
+}
+.icon {
+  border: 1.5px solid transparent;
+  color: var(--ink);
+}
+.icon:hover,
+.icon[aria-pressed='true'] {
+  background: var(--manga-yellow);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* Manga Hero Cover */
+.home-hero {
+  background-color: var(--accent);
+  background-image:
+    radial-gradient(#ffffff24 1.3px, transparent 1.3px),
+    var(--hero-bg);
+  background-size: 16px 16px, 100% 100%;
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 28px 30px;
+}
+.hero-eyebrow {
+  display: inline-block;
+  width: fit-content;
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.home-hero h1 {
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+/* Manga Badges, Tags, Options & Speech Bubbles */
+.badge,
+.type,
+.origin,
+.section-tag {
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  border-radius: 7px;
+}
+.badge {
+  background: var(--wash);
+  color: var(--ink);
+}
+.badge.active-badge {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+.badge.derived,
+.origin.derived {
+  background: #ffe8c2;
+  color: var(--ink);
+}
+.section-tag {
+  background: #fff3b0;
+  color: var(--ink);
+}
+.type {
+  background: var(--wash);
+  color: var(--ink);
+}
+.origin {
+  background: #dff7eb;
+  color: var(--ink);
+}
+.ch-no {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-weight: 900;
+}
+.chapter-card:hover,
+.stat-btn:hover,
+.preset-card:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--manga-shadow-lg);
+  background: #fffdf4;
+}
+.preset-card {
+  border: 2px solid var(--ink);
+  box-shadow: var(--manga-shadow);
+  background: white;
+}
+.options > button {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+@media (hover: hover) {
+  .options > button:hover:not(:disabled):where(:not([aria-disabled="true"])) {
+    background: #fffbe6;
+    transform: translate(-1px, -1px);
+    box-shadow: 3.5px 3.5px 0 var(--ink);
+  }
+}
+.options > button[aria-pressed='true'] {
+  background: var(--wash);
+  border-color: var(--ink);
+}
+.options > button[aria-pressed='true'] .letter {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+}
+.options > button.right {
+  background: var(--mint);
+  border-color: var(--ink);
+}
+.options > button.wrong {
+  background: var(--rose);
+  border-color: var(--ink);
+}
+.letter {
+  border: 1.5px solid var(--ink);
+  background: var(--surface-tint);
+  color: var(--ink);
+  font-weight: 800;
+}
+.feedback {
+  background: #fffdf5;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+.msg {
+  border: 2px solid var(--ink);
+  box-shadow: 2.5px 2.5px 0 var(--ink);
+  border-radius: 14px;
+}
+.msg.user {
+  background: var(--wash);
+}
+.msg.assistant {
+  background: #fffdf5;
+}
+.mode {
+  background: #efeae0;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  padding: 4px;
+}
+.mode button {
+  border-radius: 7px;
+}
+.mode button[aria-pressed='false']:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.mode button[aria-pressed='true'] {
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 800;
+  opacity: 1;
+}
+:root[data-theme='manga'] .mode button[aria-pressed='true'] {
+  border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+}
+.scope-banner {
+  background: var(--manga-yellow);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  box-shadow: var(--manga-shadow);
+}
+.scope-banner .link {
+  color: var(--ink);
+  text-decoration: underline;
+  font-weight: 700;
+}
+.field input:not([type='checkbox']),
+.page-view input:not([type='checkbox']),
+.page-view select,
+.page-view textarea,
+.keybox input,
+.tutor-form input,
+.sheet-section select {
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  border-radius: 10px;
+}
+.upload {
+  border: 2px dashed var(--ink);
+  background: #fffdf5;
+  color: var(--ink);
+}
+.numbers button {
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+}
+.numbers button[aria-current='step'] {
+  background: var(--manga-yellow);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.trap-box {
+  background: #fff5cc;
+  border: 2px solid var(--ink);
+  border-left: 6px solid #e64553;
+  color: var(--ink);
+}
+.task-dock-head {
+  background: var(--manga-yellow);
+  border-bottom: 2px solid var(--ink);
+}
+
+/* Mobile & Tablet Responsive Shell (Zero Horizontal Overflow) */
+@media (max-width: 860px) {
+  .app {
+    display: block;
+  }
+  .stage {
+    margin-left: 0;
+  }
+  .mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    padding: 0 14px;
+    background: white;
+    border-bottom: 2px solid var(--ink);
+    position: sticky;
+    top: 0;
+    z-index: 8;
+  }
+  .mobile-bar .brand {
+    font-size: 19px;
+    font-weight: 900;
+  }
+  .mobile-bar .solid {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .rail {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100%;
+    height: 66px;
+    padding: 6px 6px;
+    border-right: 0;
+    border-top: 2px solid var(--ink);
+    flex-direction: row;
+    gap: 0;
+    z-index: 12;
+  }
+  .rail .brand,
+  .rail-foot {
+    display: none;
+  }
+  .rail-nav {
+    display: flex;
+    width: 100%;
+    gap: 4px;
+  }
+  .rail-nav button {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 4px 2px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  .rail-nav button .lucide {
+    width: 20px;
+    height: 20px;
+  }
+  .rail-nav button[aria-current='page'] {
+    box-shadow: 1.5px 1.5px 0 var(--ink);
+  }
+  .wrap {
+    padding: 0 14px;
+  }
+  .page-view {
+    padding: 16px 0 88px;
+  }
+  .workspace {
+    padding-bottom: 88px;
+  }
+}
+@media (max-width: 390px) {
+  .wrap {
+    padding: 0 10px;
+  }
+  .card,
+  .paper {
+    padding: 14px;
+  }
+  .home-hero {
+    padding: 16px 14px;
+  }
+}

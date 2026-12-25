@@ -1,0 +1,102 @@
+/* Practice setup view & practice navigation shortcuts */
+.heading-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.compact-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.sheet-actions .outline {
+  min-height: 36px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.foot-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.preset-card {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  justify-items: start;
+  white-space: normal;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-tint);
+  color: var(--ink);
+}
+.preset-card:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--ink);
+}
+.preset-card strong {
+  font-size: 15px;
+  color: var(--accent);
+}
+.setup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.setup-foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .preset-grid,
+  .setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .compact-btn {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
+/* Experimental prompt-driven AI bank organizer */
+.ai-org-card {
+  border-color: var(--border-color);
+  background: linear-gradient(180deg, var(--surface-tint) 0%, #ffffff 45%);
+}
+.ai-org-card > .between {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ai-org-form {
+  align-items: stretch;
+}
+.ai-org-form .solid {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .ai-org-form {
+    flex-direction: column;
+  }
+}

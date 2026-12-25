@@ -1,0 +1,132 @@
+/* Materials library & bidirectional citation linking */
+.mat-search-bar {
+  padding: 12px 16px;
+}
+.mat-search-bar input {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+}
+.mat-search-bar input:focus-visible {
+  outline: none;
+}
+.materials-grid {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.mat-sidebar {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+}
+.mat-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 6px 8px;
+  background: var(--surface-tint);
+}
+.mat-group {
+  gap: 8px;
+}
+.mat-group-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 4px 2px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.mat-item.active {
+  border-color: var(--accent);
+  background: var(--wash);
+}
+.mat-item-btn {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  text-align: left;
+  padding: 4px;
+  white-space: normal;
+}
+.mat-reader-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.linked-qs {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 8px;
+}
+.linked-qs-list {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.linked-qs-list .outline {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .materials-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mat-sidebar {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* Structured AI chapter study notes */
+.note-card.active-note {
+  border-color: var(--accent);
+  box-shadow: 0 4px 18px #245ce614;
+}
+.note-topic {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+.note-topic h4 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--accent);
+}
+.note-topic p {
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.trap-box {
+  background: #fff7e6;
+  border-left: 3px solid #e3a329;
+  color: #744f0d;
+  padding: 12px 14px;
+  border-radius: 9px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.trap-box strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.code-block {
+  background: #132238;
+  color: #dcebff;
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow: auto;
+}

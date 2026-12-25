@@ -1,0 +1,398 @@
+/* ==========================================================================
+   Theme Switcher System: anime (default), sakura, night, manga (backup)
+   ========================================================================== */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.theme-card {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  justify-items: start;
+  white-space: normal;
+  padding: 14px;
+  border-radius: 12px;
+  border: 2px solid var(--border-color, #d0dced);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--panel-shadow, 0 3px 10px #1e2d4d0e);
+}
+.theme-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft, var(--wash));
+}
+.swatches {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.swatches span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #1c243440;
+}
+@media (max-width: 900px) {
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Shared semantic override layer for anime / sakura / night themes */
+:root[data-theme='anime'],
+:root:not([data-theme]) {
+  --bg: #f0faff;
+  --ink: #123756;
+  --muted: #496980;
+  --accent: #006b9e;
+  --wash: #daf3ff;
+  --line: #cce5f0;
+  --green: #08714c;
+  --mint: #def7ec;
+  --red: #bb3456;
+  --rose: #ffedf2;
+  --paper: #ffffff;
+  --border-color: #baddeb;
+  --accent-pop: #ffebef;
+  --accent-pop-ink: #ae3959;
+  --hero-bg: linear-gradient(125deg, #005180, #087da5);
+  --rail-bg: #fafdff;
+  --surface-tint: #f4fbff;
+  --shade: 5 65 115;
+  --action: #0067bd;
+  --launch: #65efff;
+  --on-launch: #063557;
+  --resume: #084874;
+  --on-resume: white;
+  --assist: #ffcae0;
+  --on-assist: #842051;
+}
+:root[data-theme='sakura'] {
+  --bg: #fff6f2;
+  --ink: #492735;
+  --muted: #805665;
+  --accent: #ae385b;
+  --wash: #ffe3e7;
+  --line: #f0d9d6;
+  --green: #326a47;
+  --mint: #e1f4df;
+  --red: #ab2938;
+  --rose: #ffe6e0;
+  --paper: #fffdfa;
+  --border-color: #efc5c9;
+  --accent-pop: #ffead3;
+  --accent-pop-ink: #883f25;
+  --hero-bg: linear-gradient(125deg, #8a294b, #be4b71);
+  --rail-bg: #fffaf7;
+  --surface-tint: #fff5f1;
+  --shade: 121 42 69;
+  --action: #c12c5b;
+  --launch: #ffdf94;
+  --on-launch: #662339;
+  --resume: #802846;
+  --on-resume: white;
+  --assist: #ffd1a7;
+  --on-assist: #732c12;
+}
+:root[data-theme='night'] {
+  color-scheme: dark;
+  --bg: #151329;
+  --ink: #f5efff;
+  --muted: #c2b9d9;
+  --accent: #c8b9ff;
+  --on-accent: #21193b;
+  --wash: #3b3158;
+  --line: #484162;
+  --green: #76deb3;
+  --mint: #1a3939;
+  --red: #ff94aa;
+  --rose: #462431;
+  --paper: #251f3e;
+  --border-color: #51456e;
+  --accent-pop: #43344b;
+  --accent-pop-ink: #ffdc88;
+  --hero-bg: linear-gradient(125deg, #1e183c, #563d83);
+  --rail-bg: #1d1932;
+  --surface-tint: #2e2848;
+  --shade: 24 16 54;
+  --action: #bba6ff;
+  --launch: #ffda7c;
+  --on-launch: var(--on-accent);
+  --resume: #382863;
+  --on-resume: #f5efff;
+  --assist: var(--launch);
+  --on-assist: var(--on-launch);
+}
+:root:not([data-theme='manga']) {
+  --panel-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 7%, transparent);
+  --panel-shadow-lg: 0 6px 18px color-mix(in srgb, var(--accent) 13%, transparent);
+}
+:root:not([data-theme='manga']) body {
+  background-color: var(--bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .rail {
+  background: var(--rail-bg);
+  border-right: 1.5px solid var(--border-color);
+}
+:root:not([data-theme='manga']) .rail-foot {
+  border-top: 1.5px dashed var(--line);
+}
+:root:not([data-theme='manga']) .brand-text b,
+:root:not([data-theme='manga']) .mobile-bar .brand {
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .rail-nav button {
+  color: var(--muted);
+  border-width: 1.5px;
+}
+:root:not([data-theme='manga']) .rail-nav button:hover:not(:disabled) {
+  background: var(--surface-tint);
+  border-color: var(--border-color);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .rail-nav button[aria-current='page'] {
+  background: var(--wash);
+  color: var(--accent);
+  border-color: var(--border-color);
+  box-shadow: var(--panel-shadow);
+}
+:root:not([data-theme='manga']) .rail-setting.active-setting {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+:root:not([data-theme='manga']) .card,
+:root:not([data-theme='manga']) .paper,
+:root:not([data-theme='manga']) .sheet.desktop,
+:root:not([data-theme='manga']) dialog,
+:root:not([data-theme='manga']) .task-dock,
+:root:not([data-theme='manga']) .source,
+:root:not([data-theme='manga']) .preset-card {
+  background: var(--paper);
+  border: 1.5px solid var(--border-color);
+  box-shadow: var(--panel-shadow);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .bank-card.active,
+:root:not([data-theme='manga']) .note-card.active-note {
+  border-color: var(--accent);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--accent) 35%, transparent);
+}
+:root:not([data-theme='manga']) .home-hero {
+  background-image:
+    radial-gradient(#ffffff20 1.2px, transparent 1.2px),
+    var(--hero-bg);
+  background-size: 18px 18px, 100% 100%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--ink));
+  box-shadow: var(--panel-shadow-lg);
+}
+:root:not([data-theme='manga']) .hero-eyebrow {
+  background: #ffffff24;
+  color: #ffffff;
+  border: 1px solid #ffffff50;
+  box-shadow: none;
+}
+:root:not([data-theme='manga']) .badge,
+:root:not([data-theme='manga']) .type,
+:root:not([data-theme='manga']) .origin,
+:root:not([data-theme='manga']) .section-tag {
+  border-width: 1px;
+  border-color: var(--border-color);
+}
+:root:not([data-theme='manga']) .badge.active-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+:root:not([data-theme='manga']) .section-tag {
+  background: var(--accent-pop);
+  color: var(--accent-pop-ink);
+  border-color: color-mix(in srgb, var(--accent-pop-ink) 28%, transparent);
+}
+:root:not([data-theme='manga']) .ch-no {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1.5px solid var(--border-color);
+  box-shadow: none;
+}
+:root:not([data-theme='manga']) .chapter-card:hover,
+:root:not([data-theme='manga']) .stat-btn:hover,
+:root:not([data-theme='manga']) .preset-card:hover:not(:disabled) {
+  background: var(--surface-tint);
+  border-color: var(--accent);
+  box-shadow: var(--panel-shadow-lg);
+}
+:root:not([data-theme='manga']) .options > button {
+  background: var(--paper);
+  border: 1.5px solid var(--border-color);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--border-color) 65%, transparent);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  :root:not([data-theme='manga']) .options > button:hover:not(:disabled):where(:not([aria-disabled="true"])) {
+    background: var(--surface-tint);
+    border-color: var(--accent);
+  }
+}
+:root:not([data-theme='manga']) .options > button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+:root:not([data-theme='manga']) .options > button[aria-pressed='true'] .letter {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+:root:not([data-theme='manga']) .letter {
+  background: var(--surface-tint);
+  border: 1px solid var(--border-color);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .feedback,
+:root:not([data-theme='manga']) .doc-item,
+:root:not([data-theme='manga']) .q-row,
+:root:not([data-theme='manga']) .preview-q,
+:root:not([data-theme='manga']) .note-topic,
+:root:not([data-theme='manga']) .mat-item,
+:root:not([data-theme='manga']) .extract,
+:root:not([data-theme='manga']) .dock-task,
+:root:not([data-theme='manga']) .dock-job,
+:root:not([data-theme='manga']) .type-stat-row,
+:root:not([data-theme='manga']) .bank-meta,
+:root:not([data-theme='manga']) .record-options,
+:root:not([data-theme='manga']) .soft-note,
+:root:not([data-theme='manga']) .tutor-empty,
+:root:not([data-theme='manga']) .upload {
+  background: var(--surface-tint);
+  border-color: var(--border-color);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .msg {
+  border: 1.5px solid var(--border-color);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--border-color) 60%, transparent);
+}
+:root:not([data-theme='manga']) .msg.user {
+  background: var(--accent-soft);
+}
+:root:not([data-theme='manga']) .msg.assistant {
+  background: var(--surface-tint);
+}
+:root:not([data-theme='manga']) .mode {
+  background: var(--surface-tint);
+  border: 1.5px solid var(--border-color);
+}
+:root:not([data-theme='manga']) .scope-banner {
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent);
+  color: var(--ink);
+  box-shadow: var(--panel-shadow);
+}
+:root:not([data-theme='manga']) .scope-banner .link {
+  color: var(--accent);
+}
+:root:not([data-theme='manga']) .field input:not([type='checkbox']),
+:root:not([data-theme='manga']) .page-view input:not([type='checkbox']),
+:root:not([data-theme='manga']) .page-view select,
+:root:not([data-theme='manga']) .page-view textarea,
+:root:not([data-theme='manga']) .keybox input,
+:root:not([data-theme='manga']) .tutor-form input,
+:root:not([data-theme='manga']) .sheet-section select,
+:root:not([data-theme='manga']) .options textarea,
+:root:not([data-theme='manga']) .options input,
+:root:not([data-theme='manga']) .pair select {
+  background: var(--paper);
+  border: 1.5px solid var(--border-color);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .numbers button {
+  background: var(--paper);
+  border: 1.5px solid var(--border-color);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .numbers button[aria-current='step'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+:root:not([data-theme='manga']) .task-dock-head {
+  background: var(--accent-soft);
+  border-bottom: 1.5px solid var(--border-color);
+}
+:root:not([data-theme='manga']) .panel > header {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+:root:not([data-theme='manga']) .mobile-bar {
+  background: var(--rail-bg);
+  border-bottom: 1.5px solid var(--border-color);
+}
+:root:not([data-theme='manga']) .trap-box {
+  background: var(--accent-pop);
+  border: 1.5px solid color-mix(in srgb, var(--accent-pop-ink) 30%, transparent);
+  border-left: 4px solid var(--accent-pop-ink);
+  color: var(--ink);
+}
+:root:not([data-theme='manga']) .icon {
+  color: var(--muted);
+}
+:root:not([data-theme='manga']) .icon:hover,
+:root:not([data-theme='manga']) .icon[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--border-color);
+  color: var(--accent);
+}
+/* Theme-specific reading and answer states. */
+:root[data-theme='manga'] .home-hero :is(h1, p) {
+  color: var(--ink);
+}
+:root[data-theme='manga'] .numbers button[aria-current='step'] {
+  background: var(--manga-yellow);
+  color: var(--ink);
+}
+:root[data-theme='night'] .numbers button[aria-current='step'] {
+  color: var(--on-accent);
+}
+:root[data-theme='night'] .brand-text small {
+  color: var(--accent-pop-ink);
+}
+:root[data-theme='night'] .origin {
+  background: var(--mint);
+  color: var(--green);
+}
+:root[data-theme='night'] :is(.origin, .badge).derived {
+  background: var(--accent-pop);
+  color: var(--accent-pop-ink);
+}
+
+:root:not([data-theme='manga']) .options > button.right,
+:root:not([data-theme='manga']) .numbers button.right:not([aria-current]) {
+  background: var(--mint);
+  border-color: var(--green);
+}
+:root:not([data-theme='manga']) .options > button.wrong,
+:root:not([data-theme='manga']) .numbers button.wrong:not([aria-current]) {
+  background: var(--rose);
+  border-color: var(--red);
+}
+:root[data-theme='night'] .info-banner {
+  background: var(--wash);
+  color: var(--accent);
+}
+:root[data-theme='night'] .warning {
+  background: #3a2b17;
+  color: #fde68a;
+}
+:root[data-theme='night'] .rail-nav {
+  background: var(--rail-bg);
+}
+@media (max-width: 860px) {
+  :root:not([data-theme='manga']) .rail {
+    border-top: 1.5px solid var(--border-color);
+  }
+}
