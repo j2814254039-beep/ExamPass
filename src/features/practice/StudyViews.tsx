@@ -1,3 +1,5 @@
+import { ReplyCost } from '../usage/UsageView.tsx'
+import type { Usage } from '../usage/usage.ts'
 import { HistoryCharts } from './HistoryCharts.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
@@ -230,7 +232,7 @@ export function LearningHistory({ banks, open,ready,openSettings }: { banks: Ban
   )
 }
 export function RoundDetail({
-  banks,
+  banks,usage=[],
   bank: b,
   round: r,
   retry,
@@ -243,6 +245,7 @@ export function RoundDetail({
   banks: Bank[]
   bank: Bank
   round: Round
+  usage?:Usage[]
   retry: (ids: number[]) => void
   next: (sec: string) => void
   continueBatch: (config:SessionConfig,ids:number[],used:string[])=>void
@@ -320,6 +323,7 @@ export function RoundDetail({
             {i.attempt.correct===null ? '待判定' : i.attempt.correct ? '正确' : '错误'} · 你的答案　<MarkdownText text={i.attempt.values.join('\n')}/>
           </p>
           {i.attempt.feedback && <p><MarkdownText text={i.attempt.feedback}/></p>}
+          {i.attempt.usageId&&<ReplyCost label="本次判题" row={usage.find(r=>r.id===i.attempt.usageId)}/>}
         </article>
       ))}
       {page.controls}

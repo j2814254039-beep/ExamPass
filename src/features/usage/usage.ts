@@ -154,6 +154,7 @@ export function beginUsage(source: Source, model: string, endpoint: string, cust
       // Billing metadata must not invalidate a usable answer.
     }
     notify?.(row)
+    return row
   }
 }
 

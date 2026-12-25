@@ -133,7 +133,9 @@ export function usePractice({
     if (!ready) return openGrading()
     setBusy(true)
     try {
-      finish({ values: draft, ...(await grade(q, bank.pages, draft, accountOf(bank), index)) })
+      let usageId:string|undefined
+      const result=await grade(q,bank.pages,draft,accountOf(bank),index,r=>usageId=r.id)
+      finish({values:draft,...result,usageId})
     } catch (e) {
       setError('待判定 · ' + message(e))
     } finally {

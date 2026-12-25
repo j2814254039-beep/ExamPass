@@ -1,3 +1,5 @@
+import { ReplyCost } from '../usage/UsageView.tsx'
+import type { Usage } from '../usage/usage.ts'
 import { useState } from 'react'
 import { lookupMissingWord, lookupWord } from '../ai/ai.ts'
 import { lookupWithAdditions, normalizeWord, type DictionaryAdditions } from './dictionary.ts'
@@ -9,13 +11,16 @@ export function WordLookup({
   bankId,
   initial = '',
   additions,
+  usage=[],usageIds={},
   onAdd,
 }: {
   ready: boolean
   bankId?: string
   initial?: string
   additions: DictionaryAdditions
-  onAdd: (word: string, explanation: string) => void
+  usage?:Usage[]
+  usageIds?:Record<string,string>
+  onAdd: (word: string, explanation: string, usageId?:string) => void
 }) {
   const [input, setInput] = useState(initial.slice(0,80))
   const [busy, setBusy] = useState(false)
@@ -36,12 +41,13 @@ export function WordLookup({
     setError('')
     setBusy(true)
     try {
-      const value = entry ? await lookupWord(key, bankId) : await lookupMissingWord(key, bankId)
+      let usageId:string|undefined
+      const value = entry ? await lookupWord(key, bankId,r=>usageId=r.id) : await lookupMissingWord(key, bankId,r=>usageId=r.id)
       if (!value) {
         setError('AI 暂不能确认词义，未收录。请检查拼写或缩短短语。')
         return
       }
-      onAdd(key, value)
+      onAdd(key,value,usageId)
     } catch (e) {
       setError(message(e))
     } finally {
@@ -84,6 +90,7 @@ export function WordLookup({
           <div className="dictionary-entry stack">
             <div className="row"><strong lang="en">{key}</strong><small>AI 补充词条 · 已收录</small></div>
             <MarkdownText text={ai} />
+            <ReplyCost label="词条收录" row={usage.find(r=>r.id===usageIds[key])}/>
           </div>
         ) : key && (
           <div>
@@ -101,6 +108,7 @@ export function WordLookup({
         <div className="stack">
           <small>AI 补充释义 · 已收录</small>
           <MarkdownText text={ai} />
+            <ReplyCost label="词条收录" row={usage.find(r=>r.id===usageIds[key])}/>
         </div>
       ) : key && !ai && ready ? (
         <div className="row">

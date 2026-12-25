@@ -10,6 +10,7 @@ export const updateKey = 'exampass.updates.v1'
 export type UpdatePrefs = {
   auto: boolean
   skipped: string
+  announcementDismissed?: string
 }
 
 export function validVersion(value: unknown): value is string {
@@ -31,10 +32,15 @@ export function loadUpdates(): UpdatePrefs {
     return {
       auto: saved.auto !== false,
       skipped: validVersion(saved.skipped) ? saved.skipped : '',
+      ...(validVersion(saved.announcementDismissed)?{announcementDismissed:saved.announcementDismissed}:{}),
     }
   } catch {
     return defaults
   }
+}
+
+export function shouldShowAnnouncement(prefs: UpdatePrefs, current: string) {
+  return validVersion(current) && prefs.announcementDismissed !== current
 }
 
 async function webVersion() {

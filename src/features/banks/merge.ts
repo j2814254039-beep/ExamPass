@@ -99,6 +99,7 @@ export function mergeBank(bank: Bank, incoming: Bank): Bank {
       }
       notes[i] = {
         ...prev,
+        usageIds:[...new Set([...(prev.usageIds??[]),...(note.usageIds??[])])],
         keywords: [...new Map([...(note.keywords ?? []), ...(prev.keywords ?? [])].map(k => [k.term, k])).values()],
         topics,
         refs: [...new Set([...prev.refs, ...refs])],

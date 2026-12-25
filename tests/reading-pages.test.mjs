@@ -28,6 +28,7 @@ test('chapter notes retain structured points and allow only verified source link
 
 import { generateChapterNotes, saveKey, setAiConfig } from '../src/features/ai/ai.ts'
 import { example } from '../src/features/banks/example.ts'
+import { onUsage } from '../src/features/usage/usage.ts'
 test('chapter generation requests detailed nested notes once per chapter and samples beyond the first pages', async t => {
   setAiConfig()
   await saveKey('test-key')
@@ -35,7 +36,8 @@ test('chapter generation requests detailed nested notes once per chapter and sam
   const source = example().questions[0]
   const pages = Array.from({length: 32}, (_,i) => ({id:'PX'+i,label:'第'+i+'页',file:'第一章.txt',text:'材料'+i+'。'.repeat(1000)}))
   const q = {...source,section:'第一章',source:{...source.source,refs:pages.map(p=>p.id)}}
-  const calls = []
+  const calls = [], costs=[]
+  const unsub=onUsage(item=>costs.push(item));t.after(unsub)
   t.mock.method(globalThis,'fetch',async (_,init)=>{
     calls.push(JSON.parse(init.body))
     return Response.json({choices:[{message:{content:JSON.stringify({summary:'完整重点',topics:[{
@@ -52,5 +54,7 @@ test('chapter generation requests detailed nested notes once per chapter and sam
   assert.match(payload[0].content,/keywords/)
   assert.match(payload[1].content,/PX31/)
   assert.equal(notes[0].topics[0].points[0].content,'细致说明')
+  assert.deepEqual(notes[0].usageIds,[costs.at(-1).id])
+  assert.equal(costs.at(-1).status,'已返回')
   assert.deepEqual(notes[0].topics[0].points[0].refs,['PX31'])
 })

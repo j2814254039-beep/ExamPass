@@ -75,3 +75,13 @@ test('request a fixed public version file without credentials or release-control
   assert.equal(request.mock.calls.length, 5)
   await saveKey('')
 })
+test('announcement dismissal is specific to installed version and release notes accompany the current version',async()=>{
+ const {shouldShowAnnouncement}=await import('../src/features/updates/updates.ts')
+ const {releaseFor}=await import('../src/features/updates/releaseNotes.ts')
+ const {readFileSync}=await import('node:fs')
+ const version=JSON.parse(readFileSync('package.json','utf8')).version
+ assert.ok(releaseFor(version))
+ assert.ok(shouldShowAnnouncement({auto:false,skipped:''},version))
+ assert.equal(shouldShowAnnouncement({auto:false,skipped:'',announcementDismissed:version},version),false)
+ assert.ok(shouldShowAnnouncement({auto:false,skipped:'',announcementDismissed:'0.5.1'},version))
+})

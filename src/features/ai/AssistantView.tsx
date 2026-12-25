@@ -1,3 +1,4 @@
+import { ReplyCost } from '../usage/UsageView.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MessageCircle, Plus, Send, Settings as Gear, Sparkles, Trash2, UserRound } from 'lucide-react'
@@ -158,8 +159,9 @@ export function AssistantView({
     if (!preset) setInput('')
 
     try {
-      const reply = await chatWithAssistant(data, active, q, override)
-      const completedMessages: DialogMessage[] = [...optimistic.messages, { role: 'assistant', content: reply }]
+      let usageId:string|undefined
+      const reply = await chatWithAssistant(data, active, q, override,r=>usageId=r.id)
+      const completedMessages: DialogMessage[] = [...optimistic.messages, { role: 'assistant', content: reply,usageId }]
       const updatedSession: ChatSession = {
         ...optimistic,
         messages: completedMessages,
@@ -290,6 +292,7 @@ export function AssistantView({
                     <div key={i} className={m.role === 'user' ? 'msg user' : 'msg assistant'}>
                       <small>{m.role === 'user' ? '我' : 'AI 助手'}</small>
                       <p><MarkdownText text={m.content}/></p>
+                      {m.role==='assistant'&&<ReplyCost row={data.usage?.find(r=>r.id===m.usageId)}/>}
                     </div>
                   ))
                 )}

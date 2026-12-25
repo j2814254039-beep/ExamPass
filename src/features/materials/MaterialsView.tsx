@@ -1,3 +1,5 @@
+import { LinkedNoteCost } from '../usage/UsageView.tsx'
+import type { Usage } from '../usage/usage.ts'
 import { ChapterKnowledgeMap } from './ChapterKnowledgeMap.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
@@ -57,6 +59,7 @@ type DocEntry = {
 
 export function MaterialsView({
   banks,
+  usage=[],
   materials,
   focus,
   keyReady,
@@ -71,6 +74,7 @@ export function MaterialsView({
   onLookup,
 }: {
   banks: Bank[]
+  usage?:Usage[]
   materials: MaterialDoc[]
   focus: MaterialFocus | null
   keyReady: boolean
@@ -98,6 +102,8 @@ export function MaterialsView({
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const highlightRef = useRef<HTMLDivElement>(null)
+  const sourcePageRef=useRef<HTMLDivElement>(null)
+  function returnToMaterial(el?:HTMLElement|null){el?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}
 
   useEffect(() => {
     if (focus) {
@@ -654,9 +660,10 @@ export function MaterialsView({
                             {note.code && <PagedStudyText field="code" text={note.code} code/>}
                           </StudyScope>
                           {sourceLinks(note.refs)}
+                          <LinkedNoteCost rows={usage} ids={note.usageIds}/>
                           <StudyAiPanel key={activeBank.id+':'+note.section}
                             context={JSON.stringify({section:note.section,summary:note.summary,topics:note.topics,trap:note.trap,code:note.code})}
-                            purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeBank.usageId??activeBank.id}/>
+                            purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeBank.usageId??activeBank.id} onReturnToMaterial={()=>returnToMaterial(chapterRefs.current.get(note.section))}/>
                         </>}
                       </article>
                     })}
@@ -761,8 +768,8 @@ export function MaterialsView({
                     return (
                       <div
                         key={activeDoc.key+":"+p.id}
-                        ref={isCited && focus?.pageIds[0] === p.id ? highlightRef : undefined}
-                        className={isCited ? 'extract cited' : 'extract'}
+                        ref={node=>{sourcePageRef.current=node;if(isCited&&focus?.pageIds[0]===p.id)highlightRef.current=node}}
+                        className={isCited ? 'extract cited material-page-anchor' : 'extract material-page-anchor'}
                       >
                         <div className="between">
                           <strong>
@@ -778,7 +785,7 @@ export function MaterialsView({
                         <StudyScope onLookup={lookup} items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
                           <PagedStudyText field="page" text={p.text} label="原文分段目标页码"/>
                         </StudyScope>
-                        <StudyAiPanel key={activeDoc.key+':'+p.id} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id}/>
+                        <StudyAiPanel key={activeDoc.key+':'+p.id} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
                         {!focus && linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>

@@ -57,3 +57,12 @@ test('bold recognizes Dart async* and literal underscores without leaking format
  assert.equal(bold[0].rawStart,0)
  assert.equal(text.slice(bold[0].rawStart,bold[0].rawEnd),'**2. Stream + async* + yield：随时间到达的事件序列**')
 })
+test('numbered list can combine bold and inline code delimiters independently',()=>{
+ const raw='1. **`return`**\n2. **`yield`（在生成器中）**'
+ const items=markdownParts(raw)
+ for(const [i,word] of ['return','yield'].entries()){
+  const list=items[i], strong=list.children[0], code=strong.children[0]
+  assert.equal(list.kind,'list');assert.equal(strong.kind,'bold');assert.equal(code.kind,'code')
+  assert.equal(raw.slice(code.start,code.end),word)
+ }
+})

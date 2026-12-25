@@ -1,3 +1,5 @@
+import { ReplyCost } from '../usage/UsageView.tsx'
+import type { Usage } from '../usage/usage.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
 import { manualAnswer } from '../../core/quiz.ts'
@@ -47,7 +49,7 @@ function removeQuestionFromBank(bank: Bank, targetIdx: number): Partial<Bank> {
 }
 
 export function BankManageView({
-  bank,
+  bank,usage=[],
   initialTab = 'chapters',
   keyReady,
   onOpenSettings,
@@ -60,6 +62,7 @@ export function BankManageView({
   onDelete,
 }: {
   bank: Bank
+  usage?:Usage[]
   initialTab?: ManageTab
   keyReady: boolean
   onOpenSettings: () => void
@@ -669,6 +672,7 @@ export function BankManageView({
                             <p key={n} className={a.correct===null ? 'muted' : a.correct ? 'good' : 'bad'}>
                               第 {n + 1} 次：{a.correct===null ? '待判定' : a.correct ? '正确' : '有误'}　作答：<MarkdownText text={a.values.join('\n')}/>
                               {a.feedback && <span className="md-option-row"><MarkdownText text={a.feedback}/></span>}
+                              {a.usageId&&<ReplyCost label="本次判题" row={usage.find(r=>r.id===a.usageId)}/>}
                             </p>
                           ))}
                         </div>

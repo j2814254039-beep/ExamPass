@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AssistantView, useAssistantRequests } from '../features/ai/AssistantView.tsx'
 import { ImportView, ReviewView } from '../features/import/ImportView.tsx'
-import { UpdateNotice, useUpdates } from '../features/updates/UpdateNotice.tsx'
+import { AnnouncementDialog, UpdateNotice, useUpdates } from '../features/updates/UpdateNotice.tsx'
 import { QuickStart } from '../features/home/QuickStart.tsx'
 import { MaterialsView } from '../features/materials/MaterialsView.tsx'
 import { TaskDock } from '../features/import/TaskDock.tsx'
@@ -52,6 +52,7 @@ function App(props: AppProps) {
   } = nav
   const study = useStudy(app, nav, busy, setBusy)
   const { practice, select, lookupSelection } = study
+  const openUpdateLog=()=>{navigate('设置');requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('update-center')?.scrollIntoView({block:'start'})))}
   const { step, tourMove, resetTour, replayIntro } = useTour(app, nav, study.resetStudy)
   const { tasks, reviewData, manager, saveBank, openTaskReview, saveTaskDirect } = useImportTasks(
     setData,
@@ -75,6 +76,7 @@ function App(props: AppProps) {
         else resetTour(true)
         return true
       }
+      if (updates.announcementVisible) {updates.dismissAnnouncement(false);return true}
       if (ledger !== null) {
         closeLedger()
         return true
@@ -104,7 +106,7 @@ function App(props: AppProps) {
     return () => {
       delete win.examBack
     }
-  }, [view, modal, busy, ledger, matFocus, bank, guiding, step])
+  }, [view, modal, busy, ledger, matFocus, bank, guiding, step, updates.announcementVisible, updates.dismissAnnouncement])
 
   const sheet = bank && (
     <AnswerSheet bank={bank} practice={practice} onSetup={() => openBankSetup(bank, bank.run?.section)} />
@@ -129,6 +131,7 @@ function App(props: AppProps) {
       />
 
       <AppDialogs app={app} nav={nav} study={study} sheet={sheet} />
+      {!guiding&&updates.announcementVisible&&<AnnouncementDialog updates={updates} openLog={openUpdateLog}/>}
     </>
   )
   const focused = ledger === null && !!bank && practice.focus && view === '练习'
@@ -136,7 +139,7 @@ function App(props: AppProps) {
     <AppShell data={data} setData={setData} nav={nav} tasks={tasks} focused={focused} overlays={overlays}>
       {storageError && <p role="alert">设备存储不可用，当前更改可能无法保留。请检查可用空间与权限。</p>}
 
-      {view === '首页' && <UpdateNotice updates={updates} />}
+      {view === '首页' && <UpdateNotice updates={updates} openLog={openUpdateLog}/>}
       {guiding && <QuickStart step={step} move={tourMove} exit={() => resetTour(true)} />}
 
       <StudyPages app={app} nav={nav} study={study} replayIntro={replayIntro} sheet={sheet} />
@@ -191,6 +194,7 @@ function App(props: AppProps) {
       {view === '资料库' && (
         <MaterialsView
           banks={data.banks}
+          usage={data.usage??[]}
           materials={data.materials || []}
           focus={matFocus}
           backLabel={

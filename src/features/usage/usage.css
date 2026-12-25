@@ -127,3 +127,8 @@
     gap: 5px;
   }
 }
+
+.reply-cost{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.45;color:var(--muted);font-weight:550;margin:6px 0 0}
+.msg>.reply-cost,.study-ai-answer>.reply-cost{padding-top:7px;border-top:1px solid var(--line)}
+
+.illustrated .msg.assistant .reply-cost::before{content:none;display:none}

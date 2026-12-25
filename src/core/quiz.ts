@@ -25,8 +25,8 @@ export type Question = {
   explanation: Evidence & { text: string; comparison?: boolean }
   rubric: null | (Evidence & { criteria: { criterion: string; points: number }[] })
 }
-export type DialogMessage = { role: 'user' | 'assistant'; content: string }
-export type Attempt = { at?: number; ms?: number; values: string[]; correct: boolean | null; feedback?: string }
+export type DialogMessage = { role: 'user' | 'assistant'; content: string; usageId?: string }
+export type Attempt = { at?: number; ms?: number; values: string[]; correct: boolean | null; feedback?: string; usageId?: string }
 export type Entry = {
   uid?:string
   annotations?: Annotation[]
@@ -41,6 +41,7 @@ export type Review = { refs: string[]; reason: string }
 export type ChapterPoint = { title: string; content: string; refs?: string[] }
 export type ChapterTopic = ChapterPoint & { points?: ChapterPoint[] }
 export type ChapterNote = {
+  usageIds?: string[]
   fallback?: boolean
   keywords?: Keyword[]
   section: string
@@ -137,6 +138,7 @@ export const DEFAULT_TUTOR_TEMPLATES:TutorTemplate[]=[
 ]
 export type Data = {
   dictionaryAdditions?: import('../features/dictionary/dictionary.ts').DictionaryAdditions
+  dictionaryUsageIds?: Record<string,string>
   tutorTemplates?:TutorTemplate[]
   answerMatch?: AnswerMatch
   instant?:boolean

@@ -8,7 +8,7 @@ import { defaultProfileFromConfig, type AiProfile, type AssistantState } from '.
 import { exportBackupJson, parseBackupJson } from '../core/storage.ts'
 import { saveBackupFile } from '../core/backup.ts'
 import { ApiGuide, serviceOrigin } from '../features/settings/ApiGuide.tsx'
-import { RateSettings, RequestCost } from '../features/usage/UsageView.tsx'
+import { RateSettings, RequestCost, ReplyCost } from '../features/usage/UsageView.tsx'
 import { GlobalMemorySettings } from '../features/ai/GlobalMemorySettings.tsx'
 import { accountOf } from '../features/usage/usage.ts'
 import { citations, DEFAULT_AI_CONFIG, THEMES, ANSWER_MATCHES, DEFAULT_TUTOR_TEMPLATES, type TutorTemplate, type AnswerMatch, type AiConfig, type ThemeId } from '../core/quiz.ts'
@@ -869,8 +869,9 @@ export function Tutor({
     setPendingText(text)
     setError('')
     try {
-      const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), bank.questions.indexOf(q))
-      change({ messages: [...pending, { role: 'assistant', content }] })
+      let usageId:string|undefined
+      const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), bank.questions.indexOf(q),r=>usageId=r.id)
+      change({ messages: [...pending, { role: 'assistant', content, usageId }] })
       if (!override) setInput('')
     } catch (e) {
       setError(message(e))
@@ -914,6 +915,7 @@ export function Tutor({
                 <div key={i} className={`msg ${m.role}`}>
                   <div className="between msg-head"><small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>{m.role==='assistant'&&<CopyButton text={m.content} label="复制回复"/>}</div>
                   <div className="msg-body"><MarkdownText text={m.content}/></div>
+                  {m.role==='assistant'&&<ReplyCost row={data.usage?.find(r=>r.id===m.usageId)}/>}
                 </div>
               ))}
               {busy && pendingText && <div className="msg user pending-message"><small>我的提问</small><p>{pendingText}</p></div>}
@@ -934,7 +936,7 @@ export function Tutor({
 
           {error && <p role="alert">{error}</p>}
 
-          <RequestCost row={lastAsk} />
+          {(busy||error)&&<RequestCost row={lastAsk} />}
           <form
             className="row tutor-form"
             onSubmit={(e) => {

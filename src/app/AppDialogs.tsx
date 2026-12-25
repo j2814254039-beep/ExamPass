@@ -30,10 +30,12 @@ export function AppDialogs({
           ready={ready}
           {...lookup}
           additions={stored.dictionaryAdditions ?? {}}
-          onAdd={(word, explanation) =>
+          usage={stored.usage??[]} usageIds={stored.dictionaryUsageIds??{}}
+          onAdd={(word, explanation, usageId) =>
             setStored((d) => ({
               ...d,
               dictionaryAdditions: { ...d.dictionaryAdditions, [word]: explanation },
+              ...(usageId?{dictionaryUsageIds:{...d.dictionaryUsageIds,[word]:usageId}}:{}),
             }))
           }
         />

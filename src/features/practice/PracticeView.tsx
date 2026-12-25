@@ -17,7 +17,7 @@ import { Books } from '../../themes/Artwork.tsx'
 import { Tutor } from '../../shared/Panels.tsx'
 import type { Bank, Data, Question } from '../../core/quiz.ts'
 import { types, sectionOf } from '../../core/quiz.ts'
-import { RequestCost } from '../usage/UsageView.tsx'
+import { RequestCost, ReplyCost } from '../usage/UsageView.tsx'
 import { accountOf } from '../usage/usage.ts'
 import type { ReactNode } from 'react'
 import type { KeyProps } from '../../shared/Panels.tsx'
@@ -221,13 +221,8 @@ export function PracticeView({
                   submit={submit}
                 />
               )}
-              {(short || missing) && (
-                <RequestCost
-                  row={usage.find(
-                    (r) => r.purpose === 'AI 判题' && r.bankId === accountOf(bank) && r.question === index,
-                  )}
-                />
-              )}
+              {entry.result?.usageId?<ReplyCost label="本次判题" row={usage.find(r=>r.id===entry.result?.usageId)}/>:(short||missing)&&(busy||error)?<RequestCost row={usage.find(r=>r.purpose==='AI 判题'&&r.bankId===accountOf(bank)&&r.question===index)}/>:null}
+
             </StudyScope>
           </div>
 

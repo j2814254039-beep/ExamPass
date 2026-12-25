@@ -1,4 +1,4 @@
-# ExamPass 0.5.1 试用与构建
+# ExamPass 0.5.2 试用与构建
 
 [项目首页](../README.md) · [产品需求](requirements.md) · [验收场景](acceptance.md)
 
@@ -6,23 +6,23 @@
 
 | 设备 | 本机构建产物 | 使用方式 |
 | --- | --- | --- |
-| Android | `release/ExamPass-0.5.1-android.apk` | Android 8 及以上，需要较新的系统 WebView。使用本地预览签名，覆盖安装需保留同一签名。 |
-| Windows x64 | `release/ExamPass-0.5.1-windows-x64.exe` | 当前用户安装，依赖 .NET Framework 4.8 和 Edge WebView2 运行时。安装包未做商业代码签名。 |
+| Android | `release/ExamPass-0.5.2-android.apk` | Android 8 及以上，需要较新的系统 WebView。使用本地预览签名，覆盖安装需保留同一签名。 |
+| Windows x64 | `release/ExamPass-0.5.2-windows-x64.exe` | 当前用户安装，依赖 .NET Framework 4.8 和 Edge WebView2 运行时。安装包未做商业代码签名。 |
 | 免安装 | `release/ExamPass.html` | 用较新的 Chrome 或 Edge 打开。与 `dist/ExamPass.html` 内容相同。 |
 
 本版继续使用原应用标识与本地数据库。更新前请保留旧版数据和签名。浏览器移动文件、换浏览器或清除站点数据可能导致原进度不可见。本机三个版本不互相同步。浏览器预览仅在当前页面会话保留密钥，AI 请求只允许访问 `https://api.deepseek.com`，跨域请求仍可能受浏览器限制。安装版通过 Android Keystore 或 Windows DPAPI 保护密钥。Windows 卸载会清除密钥，保留本地题库和练习数据。
 
-完整发布由 `npm run release` 一次生成，`release/SHA256SUMS.txt` 列出本版两个安装包和一份 HTML 的 SHA-256。Linux 下可进入 `release` 执行 `sha256sum -c SHA256SUMS.txt`。Windows 下用 PowerShell 执行 `Get-FileHash .\ExamPass-0.5.1-windows-x64.exe -Algorithm SHA256` 并与清单对应项比较。
+完整发布由 `npm run release` 一次生成，`release/SHA256SUMS.txt` 列出本版两个安装包和一份 HTML 的 SHA-256。Linux 下可进入 `release` 执行 `sha256sum -c SHA256SUMS.txt`。Windows 下用 PowerShell 执行 `Get-FileHash .\ExamPass-0.5.2-windows-x64.exe -Algorithm SHA256` 并与清单对应项比较。
 
 ## 分享下载页
 
-本地构建会生成 `release/download-0.5.1/` 以及 `release/ExamPass-0.5.1-download-page.zip`。包内有下载页、APK、EXE 和版本文件，不含用户资料、密钥和签名私钥。保留这四个文件的相对位置。构建不会发布到公网。
+本地构建会生成 `release/download-0.5.2/` 以及 `release/ExamPass-0.5.2-download-page.zip`。包内有下载页、APK、EXE 和版本文件，不含用户资料、密钥和签名私钥。保留这四个文件的相对位置。构建不会发布到公网。
 
 可由发布者登录 [Cloudflare Pages 直接上传](https://developers.cloudflare.com/pages/get-started/direct-upload/)，在控制台创建项目并上传这个 ZIP，部署后将生成的网址发给同学。收件人只需浏览器。也可解压后放在已有静态网站的同一目录。
 
 ### 更新提醒
 
-下载地址为 [ExamPass 下载页](https://orzzz.ltd/exampass/)。部署时先上传两个安装包和首页，检查链接可下载，最后更新同目录的 `version.json`。它应返回与安装包相同的版本号，例如 `{"version":"0.5.1"}`。只对公开版本文件允许跨域读取（`Access-Control-Allow-Origin: *`），方便离线 HTML 检查更新。旧版没有检查功能的用户仍需手动安装一次。
+下载地址为 [ExamPass 下载页](https://orzzz.ltd/exampass/)。部署时先上传两个安装包和首页，检查链接可下载，最后更新同目录的 `version.json`。它应返回与安装包相同的版本号，例如 `{"version":"0.5.2"}`。只对公开版本文件允许跨域读取（`Access-Control-Allow-Origin: *`），方便离线 HTML 检查更新。旧版没有检查功能的用户仍需手动安装一次。
 
 自动检查更新默认开启，每次启动应用自动检查一次，不设每日限制。应用内普通切页以及短暂切到后台再回到前台不会重复触发检查。用户可在设置关闭自动检查，仍可随时手动检查；首页发现新版本时可前往下载页，或跳过此次版本的提醒。
 
@@ -59,7 +59,7 @@
 
 ## 验证范围
 
-| 范围 | 0.5.1 的检查 |
+| 范围 | 0.5.2 的检查 |
 | --- | --- |
 | 核心逻辑 | 包括新题不足、错题补充、跨章节限制、历史保留与计时。详见[重构验收场景](refactor-0.5.md)。 |
 | 浏览器 | 在手机和电脑宽度上走完示例、实际练习、原文返回、完成页和记录。测试使用离线题库及模拟请求。 |
@@ -93,7 +93,7 @@ npm run build
 ANDROID_PLATFORM=android-36 EXAMPASS_PREVIEW=1 npm run android
 ```
 
-生成 `release/ExamPass-0.5.1-android-preview.apk`，独立包名 `app.exampass.local.preview`，应用名称「ExamPass 验收版」。默认使用独立开发签名（`build/acceptance-preview.keystore`），可用 `EXAMPASS_KEYSTORE` 指向私有、持续保留的验收签名。签名文件不提交、不上传。每次预览采用递增时间戳 versionCode（可通过 `EXAMPASS_PREVIEW_CODE` 指定），同签名验收包可覆盖升级；原有正式版保持独立。验收版首次安装需重新配资料与 AI Key，正式版更新及发布流程不变。
+生成 `release/ExamPass-0.5.2-android-preview.apk`，独立包名 `app.exampass.local.preview`，应用名称「ExamPass 验收版」。默认使用独立开发签名（`build/acceptance-preview.keystore`），可用 `EXAMPASS_KEYSTORE` 指向私有、持续保留的验收签名。签名文件不提交、不上传。每次预览采用递增时间戳 versionCode（可通过 `EXAMPASS_PREVIEW_CODE` 指定），同签名验收包可覆盖升级；原有正式版保持独立。验收版首次安装需重新配资料与 AI Key，正式版更新及发布流程不变。
 
 ### Android 高刷新率验收
 

@@ -140,6 +140,7 @@ export function StudyPages({
           bank={reporting}
           banks={data.banks}
           round={report.round}
+          usage={usage}
           retry={(ids) => begin(reporting, ids, '重练错题', report.round.section)}
           ready={ready}
           openSettings={() => navigate('设置')}
@@ -197,6 +198,7 @@ export function StudyPages({
 
       {view === '题库管理' && managedBank && (
         <BankManageView
+          usage={usage}
           key={managedBank.id + '-' + manageTab}
           bank={managedBank}
           initialTab={manageTab}

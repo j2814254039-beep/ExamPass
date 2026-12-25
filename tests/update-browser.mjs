@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
-import { versionURL, downloadPage, repositories } from '../src/features/updates/updates.ts'
+import { versionURL, downloadPage, repositories, updateKey } from '../src/features/updates/updates.ts'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const [major, minor, patch] = version.split('.').map(Number)
@@ -52,6 +52,7 @@ try {
       assert.equal(await link.getAttribute('target'), target)
     }
   }
+  await page.addInitScript(({key,version})=>{const p=JSON.parse(localStorage.getItem(key)||'{}');localStorage.setItem(key,JSON.stringify({...p,announcementDismissed:version}))},{key:updateKey,version})
   await page.goto(pathToFileURL('dist/ExamPass.html').href)
   await click('跳过引导')
   await click('打开设置')
@@ -122,6 +123,7 @@ try {
       },
     }
   }, nextVersion(1))
+  await host.addInitScript(({key,version})=>localStorage.setItem(key,JSON.stringify({announcementDismissed:version})),{key:updateKey,version})
   await host.goto(pathToFileURL('dist/index.html').href)
   const press = (name) => host.getByRole('button', { name, exact: true }).click()
   await press('跳过引导')

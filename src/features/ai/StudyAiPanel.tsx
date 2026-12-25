@@ -1,14 +1,16 @@
+import { ReplyCost } from '../usage/UsageView.tsx'
+import type { Usage } from '../usage/usage.ts'
 import {useState} from 'react'
-import {ChevronDown, ChevronRight, MessageCircle, Sparkles} from 'lucide-react'
+import {ArrowUp, ChevronDown, ChevronRight, MessageCircle, Sparkles} from 'lucide-react'
 import {studyContextAsk} from './ai.ts'
 import {message} from '../../shared/Panels.tsx'
 import {MarkdownText} from '../../shared/MarkdownText.tsx'
 import {CopyButton} from '../../shared/CopyText.tsx'
 import {PagedStudyText} from '../reading/PagedStudyText.tsx'
 
-export function StudyAiPanel({context,purpose,ready,openSettings,bankId}:{context:string;purpose:'资料问答'|'学习总结';ready:boolean;openSettings:()=>void;bankId?:string}) {
+export function StudyAiPanel({context,purpose,ready,openSettings,bankId,onReturnToMaterial}:{context:string;purpose:'资料问答'|'学习总结';ready:boolean;openSettings:()=>void;bankId?:string;onReturnToMaterial?:()=>void}) {
   const [question,setQuestion]=useState('')
-  const [replies,setReplies]=useState<{question:string;answer:string}[]>([])
+  const [replies,setReplies]=useState<{question:string;answer:string;cost?:Usage}[]>([])
   const [expanded,setExpanded]=useState<number|null>(null)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
@@ -19,14 +21,15 @@ export function StudyAiPanel({context,purpose,ready,openSettings,bankId}:{contex
     const next=replies.length
     setBusy(true);setError('')
     try {
-      const answer=await studyContextAsk(context,text,purpose,bankId)
-      setReplies(r=>[...r,{question:text,answer}]);setExpanded(next);setQuestion('')
+      let cost:Usage|undefined
+      const answer=await studyContextAsk(context,text,purpose,bankId,r=>cost=r)
+      setReplies(r=>[...r,{question:text,answer,cost}]);setExpanded(next);setQuestion('')
     } catch(e){setError(message(e))} finally{setBusy(false)}
   }
   return <section className="card stack study-ai">
-    <div className="between study-ai-header">
+    <div className={"between study-ai-header"+(onReturnToMaterial?" study-ai-sticky":"")}>
       <h3><Sparkles size={17}/>{purpose==='资料问答'?'就当前资料问 AI':'AI 学习总结'}</h3>
-      {!!replies.length&&<span className="badge">{replies.length} 轮</span>}
+      <div className="row study-ai-header-actions">{!!replies.length&&<span className="badge">{replies.length} 轮</span>}{onReturnToMaterial&&<button type="button" className="outline" onClick={onReturnToMaterial}><ArrowUp size={15}/>返回资料</button>}</div>
     </div>
     <small>{purpose==='资料问答'?'这一区域是独立的资料问答，回复不会改写原资料；点击才调用已设置的 AI。':'基于当前范围的练习摘要与最近作答记录，点击才调用已设置的 AI。'}</small>
     {!!replies.length&&<div className="stack study-ai-turns" aria-label={purpose==='资料问答'?'资料问答记录':'学习总结记录'}>
@@ -43,6 +46,7 @@ export function StudyAiPanel({context,purpose,ready,openSettings,bankId}:{contex
             <div className="study-ai-question"><MarkdownText text={r.question}/></div>
             <div className="study-ai-answer stack">
               <div className="between study-ai-answer-head"><strong><Sparkles size={16}/> {purpose==='资料问答'?'AI 回复':'AI 总结'}</strong><CopyButton text={r.answer} label="复制完整回复"/></div>
+              <ReplyCost row={r.cost}/>
               <PagedStudyText key={i} field={'study-ai-reply-'+i} text={r.answer} target={650} label="AI 回复目标页码"/>
             </div>
           </>}

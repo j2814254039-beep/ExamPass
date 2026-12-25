@@ -619,3 +619,12 @@
 .study-ai-answer .md-block{white-space:pre;overflow-wrap:normal;word-break:normal}
 .study-ai-answer .pager{flex-wrap:wrap}
 .study-ai-compose{border-top:1px solid var(--line);padding-top:10px;gap:8px}
+
+.study-ai-header-actions{flex-wrap:wrap;gap:6px;margin-left:auto}
+.study-ai-header-actions .outline{min-height:34px;padding:5px 8px;font-size:12px;gap:4px}
+.study-ai-header.study-ai-sticky{
+  position:sticky;top:0;z-index:5;padding:7px 0;background:var(--paper);
+  border-bottom:1px solid var(--line);align-self:start;
+}
+.note-card,.material-page-anchor{scroll-margin-top:76px}
+@media(max-width:860px){.study-ai-header.study-ai-sticky{top:60px}}
