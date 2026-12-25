@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import {StudyAiPanel} from './StudyAiPanel.tsx'
 import { progress } from './progress.ts'
 import { Stats } from './StudyViews.tsx'
@@ -81,7 +82,7 @@ export function PracticeSetupView({
       </div>
       <div>
         <small>{bank.name}</small>
-        <h1>{config.section === 'all' ? '跨章节综合练习' : config.section}</h1>
+        <h1><MarkdownText text={config.section === 'all' ? '跨章节综合练习' : config.section}/></h1>
       </div>
       <Stats values={{ 已练: p.done + '/' + p.total, 未做新题: p.left, 正确率: p.rate, 待复习: p.wrong }} />
       {config.section !== 'all' && (
@@ -89,7 +90,7 @@ export function PracticeSetupView({
           {note && (
             <details className="card">
               <summary>本章总结</summary>
-              {note.summary}
+              <MarkdownText text={note.summary}/>
             </details>
           )}
           <StudyAiPanel key={config.section} context={JSON.stringify({题库:bank.name,章节:config.section,进度:p,最近作答:(bank.rounds??[]).filter(r=>r.section===config.section).flatMap(r=>r.items).slice(0,40).map(i=>({题干:i.stem,正确:i.attempt.correct,反馈:i.attempt.feedback}))})} purpose="学习总结" ready={ready} openSettings={openSettings} bankId={bank.usageId??bank.id}/>

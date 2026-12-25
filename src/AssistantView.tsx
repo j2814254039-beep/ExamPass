@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MessageCircle, Plus, Send, Settings as Gear, Sparkles, Trash2, UserRound } from 'lucide-react'
 import {
@@ -208,7 +209,7 @@ export function AssistantView({
 
       <div className="soft-note between">
         <small><b>全局记忆：</b>{allRecords(storeOf(st,data.ai?.apiUrl)).length} 条 · 待整理 {unreviewed(storeOf(st,data.ai?.apiUrl)).length} 条</small>
-        {st.userProfile?.summary&&<small className="muted">当前适配画像：{st.userProfile.summary}{st.userProfile.style?` · ${st.userProfile.style}`:''}</small>}
+        {st.userProfile?.summary&&<small className="muted">当前适配画像：<MarkdownText text={st.userProfile.summary+(st.userProfile.style?"\n"+st.userProfile.style:"")}/></small>}
       </div>
 
       <div className="assistant-layout">
@@ -236,7 +237,7 @@ export function AssistantView({
                   }}
                 >
                   <MessageCircle size={15} />
-                  <span>{s.title}</span>
+                  <span><MarkdownText text={s.title} copy={false}/></span>
                 </button>
                 <button
                   type="button"
@@ -288,7 +289,7 @@ export function AssistantView({
                   active.messages.map((m, i) => (
                     <div key={i} className={m.role === 'user' ? 'msg user' : 'msg assistant'}>
                       <small>{m.role === 'user' ? '我' : 'AI 助手'}</small>
-                      <p>{m.content}</p>
+                      <p><MarkdownText text={m.content}/></p>
                     </div>
                   ))
                 )}

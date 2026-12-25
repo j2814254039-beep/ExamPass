@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import {StudyAiPanel} from './StudyAiPanel.tsx'
 import { nextChapterBatch, type SessionConfig } from './session.ts'
 import { useState } from 'react'
@@ -122,7 +123,7 @@ export function Dashboard({
           return (
             <article key={b.id} className="card study-bank">
               <button className="bank-link" onClick={() => open(b)}>
-                <strong>{b.name}</strong>
+                <strong><MarkdownText text={b.name} copy={false}/></strong>
                 <ChevronRight />
                 <span>
                   {new Set(b.questions.map((q) => sectionOf(q, b.pages))).size} 章 · 已练 {p.done}/{p.total}{' '}
@@ -309,12 +310,12 @@ export function RoundDetail({
             {new Date(i.at).toLocaleString()} · {duration(i.ms)}
           </small>
           <strong>
-            {page.start + n + 1}. {i.stem}
+            {page.start + n + 1}. <MarkdownText text={i.stem}/>
           </strong>
           <p className={i.attempt.correct===null ? 'muted' : i.attempt.correct ? 'good' : 'bad'}>
-            {i.attempt.correct===null ? '待判定' : i.attempt.correct ? '正确' : '错误'} · 你的答案　{i.attempt.values.join('、')}
+            {i.attempt.correct===null ? '待判定' : i.attempt.correct ? '正确' : '错误'} · 你的答案　<MarkdownText text={i.attempt.values.join('\n')}/>
           </p>
-          {i.attempt.feedback && <p>{i.attempt.feedback}</p>}
+          {i.attempt.feedback && <p><MarkdownText text={i.attempt.feedback}/></p>}
         </article>
       ))}
       {page.controls}

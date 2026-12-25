@@ -750,7 +750,7 @@ export function Sources({
                   {p.label}
                   {citedIds.has(p.id) && ' · 本题引用'}
                 </strong>
-                <p>{p.text}</p>
+                <p><StudyText field="source" text={p.text}/></p>
               </div>
             ))}
           </div>
@@ -845,7 +845,7 @@ export function Tutor({
               {messages.map((m, i) => (
                 <div key={i} className={`msg ${m.role}`}>
                   <small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>
-                  <p>{m.role==='assistant'?<MarkdownText text={m.content}/>:m.content}</p>
+                  <p><MarkdownText text={m.content}/></p>
                 </div>
               ))}
               {busy && (

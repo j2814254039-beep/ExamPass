@@ -78,7 +78,7 @@ export function WordLookup({
                 <button className="link" disabled={busy} onClick={() => change(root)}>原形 {root}</button>
               ))}
             </div>
-            <p>{entry.meaning}</p>
+            <p><MarkdownText text={entry.meaning}/></p>
           </div>
         ) : key && ai ? (
           <div className="dictionary-entry stack">

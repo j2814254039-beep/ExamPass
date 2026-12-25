@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import { CharacterLoader } from './Motion.tsx'
 import {StudyAiPanel} from './StudyAiPanel.tsx'
 import {usePage} from './StudyViews.tsx'
@@ -478,7 +479,7 @@ export function MaterialsView({
                   <div className="between">
                     <div className="row">
                       <span className="badge">{bank.name}</span>
-                      <strong>{note.section}</strong>
+                      <strong><MarkdownText text={note.section}/></strong>
                     </div>
                     <button
                       className="link"
@@ -492,7 +493,7 @@ export function MaterialsView({
                       查看本章资料
                     </button>
                   </div>
-                  <p className="q-row-stem">{note.summary}</p>
+                  <p className="q-row-stem"><MarkdownText text={note.summary}/></p>
                 </div>
               ))}
             </section>
@@ -525,7 +526,7 @@ export function MaterialsView({
                     </button>
                   </div>
                   <p className="q-row-stem">
-                    {page.text.slice(0, 260)}
+                    <MarkdownText text={page.text.slice(0,260)}/>
                     {page.text.length > 260 ? '…' : ''}
                   </p>
                 </div>
@@ -610,7 +611,7 @@ export function MaterialsView({
                         className={isFocusedSection ? 'card note-card active-note stack' : 'card note-card stack'}>
                         <button type="button" className="note-tree-toggle" aria-expanded={opened} onClick={() => toggleChapter(note.section)}>
                           {opened ? <ChevronDown size={18}/> : <ChevronRight size={18}/>}
-                          <span className="note-title">{note.section}</span>
+                          <span className="note-title"><MarkdownText text={note.section} copy={false}/></span>
                           <small>{note.topics.length} 个重点</small>
                         </button>
                         {opened && <>
@@ -620,7 +621,7 @@ export function MaterialsView({
                               {note.topics.map((t, ti) => (
                                 <details key={ti} className="note-topic">
                                   <summary className="note-tree-topic">
-                                    <StudyText field={"title-"+ti} text={t.title} keywords={note.keywords}/>
+                                    <StudyText field={"title-"+ti} text={t.title} keywords={note.keywords} copy={false}/>
                                     {t.points?.length ? <small>{t.points.length} 个细分要点</small> : null}
                                   </summary>
                                   <div className="stack note-topic-content">
@@ -780,7 +781,7 @@ export function MaterialsView({
                                   className="outline"
                                   onClick={() => onOpenQuestion(activeDoc.bank!, qi)}
                                 >
-                                  #{qi + 1} {types[q.type]} · {q.stem.slice(0, 22)}
+                                  #{qi + 1} {types[q.type]} · <MarkdownText text={q.stem.slice(0,22)} copy={false}/>
                                   {q.stem.length > 22 ? '…' : ''}
                                 </button>
                               ))}

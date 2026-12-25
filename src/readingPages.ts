@@ -8,11 +8,10 @@ export function splitReadingPages(text: string, target = 900): ReadingRange[] {
   if (!text.length) return [{ start: 0, end: 0 }]
   if (text.length <= target) return [{ start: 0, end: text.length }]
   // Do not divide a Markdown fence, an inline expression, or a bare code block.
-  const protectedRanges = [
-    ...Array.from(text.matchAll(/^```[^\n]*\n[\s\S]*?^```[ \t]*(?:\r?$)/gm), m => ({ start: m.index!, end: m.index! + m[0].length })),
-    ...Array.from(text.matchAll(/`[^`\n]+`|\*\*[^*\n]+\*\*/g), m => ({ start: m.index!, end: m.index! + m[0].length })),
-    ...markdownParts(text).filter(p => p.kind === 'block'),
-  ].sort((a,b) => a.start-b.start)
+  const protectedRanges = markdownParts(text)
+    .filter(p => p.kind!=='text')
+    .map(p=>({start:p.rawStart??p.start,end:p.rawEnd??p.end}))
+    .sort((a,b)=>a.start-b.start)
   const spans: ReadingRange[] = []
   for (const r of protectedRanges) {
     const last = spans.at(-1)

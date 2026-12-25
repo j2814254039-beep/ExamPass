@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import {WordLookup} from './WordLookup.tsx'
 import {Dashboard, LearningHistory, RoundDetail, usePage} from './StudyViews.tsx'
 import {newRun, record,type Round} from './progress.ts'
@@ -1091,13 +1092,13 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         </small>
                       </div>
 
-                      <h3 className="record-stem">{item.stem}</h3>
+                      <h3 className="record-stem"><MarkdownText text={item.stem}/></h3>
 
                       {item.options.length > 0 && item.type !== 'matching' && (
                         <div className="record-options">
                           {item.options.map((o) => (
                             <span key={o.id}>
-                              <b>{o.id}.</b> {o.text}
+                              <b>{o.id}.</b> <MarkdownText text={o.text}/>
                             </span>
                           ))}
                         </div>
@@ -1108,11 +1109,11 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                         <div className="stack">
                           <p>
                             <b>参考答案：</b>
-                            {ansText}
+                            <MarkdownText text={ansText}/>
                           </p>
                           <p>
                             <b>解析：</b>
-                            {item.explanation.text}
+                            <MarkdownText text={item.explanation.text}/>
                           </p>
                         </div>
                       </details>
@@ -1249,7 +1250,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       q.left!.map((item, i) => (
                         <label className="pair" key={item.id}>
                           <span>
-                            {item.id}. <StudyText field={"left-"+item.id} text={item.text}/>
+                            {item.id}. <StudyText field={"left-"+item.id} text={item.text} copy={false}/>
                           </span>
                           <select
                             value={draft[i] || ''}
@@ -1277,7 +1278,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                               className={answered && !missing ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}
                             >
                               {answered && !missing ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
-                              {q.options.find((o) => o.id === draft[i])?.text}
+                              <MarkdownText text={q.options.find((o) => o.id === draft[i])?.text ?? ""} copy={false}/>
                             </small>
                           )}
                         </label>
@@ -1296,7 +1297,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                           <span className={many ? 'letter square' : 'letter'}>
                             {q.type === 'true_false' ? 'AB'[i] : o.id}
                           </span>
-                          <StudyText field={"option-"+o.id} text={o.text}/>
+                          <StudyText field={"option-"+o.id} text={o.text} copy={false}/>
                           <span className="choice-state">
                             {right ? <Check /> : answered && !missing && selected ? <XCircle /> : selected ? <Check /> : null}
                           </span>
@@ -1403,7 +1404,7 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       <p>
                         <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}</b>
                         {missing && '暂无参考答案，可在题库管理中补充。'}
-                        <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
+                        <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + " → " + v : v)).join("、")}/>
                       </p>
                       <p>
                         <b>

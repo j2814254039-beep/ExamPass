@@ -16,9 +16,9 @@ export function PagedStudyText({ text, field, keywords, code = false, label = 'æ
     previousPage.current = page.start
     container.current?.scrollIntoView({ block: 'start' })
   }, [page.start])
-  const body = <StudyText field={field} text={text} keywords={keywords} range={page.items[0]}/>
+  const body = <StudyText field={field} text={text} keywords={keywords} range={page.items[0]} code={code}/>
   return <div className="paged-study-text" ref={container}>
-    {code ? <pre className="code-block">{body}</pre> : <p>{body}</p>}
+    <p>{body}</p>
     {page.controls}
   </div>
 }

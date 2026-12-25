@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import { useEffect, useState } from 'react'
 import { hasKey, saveKey, switchGlobalMemoryMode, retryGlobalMemoryPending, addManualGlobalMemory, deleteGlobalMemory, editGlobalMemory, organizeGlobalMemory, undoGlobalMemoryOrganization, setGlobalMemoryAutoOrganize, updateGlobalUserProfile, native } from './ai.ts'
 import type { Data } from './quiz.ts'
@@ -128,7 +129,7 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
         {editing?.id===r.id?<><textarea maxLength={240} value={editing.content} onChange={e=>setEditing({id:r.id,content:e.target.value})}/>
           <div className="row"><button type="button" className="outline" disabled={busy||!editing.content.trim()} onClick={()=>void run(async()=>{await editGlobalMemory(r.id,editing.content);setEditing(undefined)},'已修改。')}>保存修改</button>
             <button type="button" className="link" onClick={()=>setEditing(undefined)}>取消</button></div></>:<>
-          <p>{r.content}</p><div className="row"><button type="button" className="link" disabled={busy} onClick={()=>setEditing({id:r.id,content:r.content})}>编辑</button>
+          <p><MarkdownText text={r.content}/></p><div className="row"><button type="button" className="link" disabled={busy} onClick={()=>setEditing({id:r.id,content:r.content})}>编辑</button>
             <button type="button" className="link" disabled={busy} aria-label="删除记忆" onClick={()=>deleteGlobalMemory(r.id)}>删除</button></div></>}
       </div>)}
       {pages.controls}

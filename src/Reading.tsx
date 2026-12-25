@@ -72,8 +72,8 @@ export function readingStyle(theme: ThemeId, prefs?: ReadingPrefs) {
   } as CSSProperties
 }
 
-export function StudyText({ text, field, keywords, range }: {
-  text: string; field: string; keywords?: Keyword[]; range?: { start: number; end: number }
+export function StudyText({ text, field, keywords, range, copy = true, code = false }: {
+  text: string; field: string; keywords?: Keyword[]; range?: { start: number; end: number }; copy?: boolean; code?: boolean
 }) {
   const { owner, items } = useContext(StudyContext)
   const { customColors } = useContext(HighlightPaletteContext)
@@ -89,10 +89,11 @@ export function StudyText({ text, field, keywords, range }: {
         : attrs ? <span key={p.start} {...attrs}>{content}</span> : content
     })
   }
-  const formatted = markdownParts(visible).some(p => p.kind !== 'text')
+  const tokens = markdownParts(visible,code)
+  const formatted = tokens.some(p => p.kind !== 'text')
   return <span className="study-text" data-study-owner={owner} data-study-field={field}
     data-study-offset={start || undefined} data-study-raw={formatted ? visible : undefined}>
-    {formatted ? <MarkdownText text={visible} render={(a,b) => render(start+a,start+b)}/> : render(start,end)}
+    {formatted ? <MarkdownText text={visible} parts={tokens} copy={copy} render={(a,b) => render(start+a,start+b)}/> : render(start,end)}
   </span>
 }
 

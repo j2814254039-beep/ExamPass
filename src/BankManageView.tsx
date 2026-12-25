@@ -1,3 +1,4 @@
+import { MarkdownText } from './MarkdownText.tsx'
 import { CharacterLoader } from './Motion.tsx'
 import { manualAnswer } from './quiz.ts'
 import {lastAnswer} from './progress.ts'
@@ -238,7 +239,7 @@ export function BankManageView({
               </form>
             ) : (
               <div className="row">
-                <h1 data-pose={tab === 'wrong' ? 'write' : 'books'}>{bank.name}</h1>
+                <h1 data-pose={tab === 'wrong' ? 'write' : 'books'}><MarkdownText text={bank.name}/></h1>
                 {bank.id !== 'sample' && (
                   <button
                     className="icon"
@@ -563,7 +564,7 @@ export function BankManageView({
                             )}
                           </div>
                         </div>
-                        <p className="q-row-stem">{q.stem}</p>
+                        <p className="q-row-stem"><MarkdownText text={q.stem}/></p>
                         {q.source.kind==='original' && (q.answer.origin==='missing'||q.answer.origin==='ai'||q.answer.origin==='user') &&
                           <AnswerEditor key={q.answer.values.join('、')} q={q} save={next=>onUpdateBank(b=>({questions:b.questions.map((x,j)=>i===j?next:x)}))}/>}
                         <small className="muted">出处：{originSummary(q, bank)}</small>
@@ -634,13 +635,13 @@ export function BankManageView({
                       <small>历史作答 {e?.history?.length || 0} 次</small>
                     </div>
 
-                    <h3 className="record-stem">{q.stem}</h3>
+                    <h3 className="record-stem"><MarkdownText text={q.stem}/></h3>
 
                     {q.options.length > 0 && q.type !== 'matching' && (
                       <div className="record-options">
                         {q.options.map((o) => (
                           <span key={o.id}>
-                            <b>{o.id}.</b> {o.text}
+                            <b>{o.id}.</b> <MarkdownText text={o.text}/>
                           </span>
                         ))}
                       </div>
@@ -651,11 +652,11 @@ export function BankManageView({
                       <div className="stack">
                         <p>
                           <b>参考答案：</b>
-                          {ansText}
+                          <MarkdownText text={ansText}/>
                         </p>
                         <p>
                           <b>解析：</b>
-                          {q.explanation.text}
+                          <MarkdownText text={q.explanation.text}/>
                         </p>
                       </div>
                     </details>
@@ -666,7 +667,8 @@ export function BankManageView({
                         <div className="stack">
                           {e.history.map((a, n) => (
                             <p key={n} className={a.correct===null ? 'muted' : a.correct ? 'good' : 'bad'}>
-                              第 {n + 1} 次：{a.correct===null ? '待判定' : a.correct ? '正确' : '有误'}　作答：{a.values.join('、')}
+                              第 {n + 1} 次：{a.correct===null ? '待判定' : a.correct ? '正确' : '有误'}　作答：<MarkdownText text={a.values.join('\n')}/>
+                              {a.feedback && <span className="md-option-row"><MarkdownText text={a.feedback}/></span>}
                             </p>
                           ))}
                         </div>
@@ -792,7 +794,7 @@ function AnswerEditor({q,save}:{q:Question;save:(q:Question)=>void}) {
       try { save(manualAnswer(q,value));setError('') } catch(e) { setError(e instanceof Error?e.message:String(e)) }
     }}>
       <small>选择与配对题填选项编号，多项用顿号或换行分隔；填空按顺序填写；判断题填正确或错误。保存后可重新练习，历史作答不会被改写。</small>
-      {q.options.length>0&&<p>{q.options.map(o=>o.id+'. '+o.text).join('；')}</p>}
+      {q.options.length>0&&<p>{q.options.map(o=><span key={o.id} className="md-option-row">{o.id}. <MarkdownText text={o.text}/></span>)}</p>}
       <textarea aria-label="参考答案" value={value} onChange={e=>setValue(e.target.value)}/>
       <button className="outline" type="submit">保存参考答案</button>
       {error&&<p role="alert">{error}</p>}
