@@ -41,6 +41,8 @@ import org.json.JSONArray;
 public final class MainActivity extends Activity {
     private static final String START = "https://exampass.invalid/index.html";
     private static final String DOWNLOAD = "https://orzzz.ltd/exampass/";
+    private static final String GITHUB_REPOSITORY = "https://github.com/j2814254039-beep/ExamPass";
+    private static final String GITEE_REPOSITORY = "https://gitee.com/itMy_go/exam-pass";
     private static final String ENDPOINT = "https://api.deepseek.com/chat/completions";
     private final ExecutorService worker = Executors.newFixedThreadPool(4);
     private WebView view;
@@ -91,7 +93,8 @@ public final class MainActivity extends Activity {
         view.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.hasGesture() && START.equals(v.getUrl())
-                        && (DOWNLOAD.equals(r.getUrl().toString()) || "https://www.deepseek.com/".equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString())
+                        && (DOWNLOAD.equals(r.getUrl().toString()) || GITHUB_REPOSITORY.equals(r.getUrl().toString()) || GITEE_REPOSITORY.equals(r.getUrl().toString())
+                            || "https://www.deepseek.com/".equals(r.getUrl().toString()) || "https://platform.deepseek.com/api_keys".equals(r.getUrl().toString())
                             || "https://help.aliyun.com/zh/model-studio/embedding-interfaces-compatible-with-openai".equals(r.getUrl().toString())
                             || "https://help.aliyun.com/zh/model-studio/new-free-quota".equals(r.getUrl().toString()))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }

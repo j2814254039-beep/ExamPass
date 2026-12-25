@@ -64,6 +64,13 @@
   margin-top: 10px;
   color: var(--ink);
 }
+.update-settings .update-projects {
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+.update-settings [role='status'] p {
+  font-weight: 650;
+}
 @media (max-width: 560px) {
   .update-settings {
     padding: 15px;

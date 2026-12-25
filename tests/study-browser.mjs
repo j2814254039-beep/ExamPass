@@ -1,4 +1,5 @@
 import {startOrdered} from './practice-helper.mjs'
+import { newOfflinePage } from './browser-helper.mjs'
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
@@ -7,7 +8,7 @@ import { mkdirSync } from 'node:fs'
 const browser = await chromium.launch({executablePath: process.env.CHROME || '/usr/bin/google-chrome',headless:true,chromiumSandbox:true})
 try {
   mkdirSync('release',{recursive:true})
-  const page=await browser.newPage({viewport:{width:390,height:850},locale:'zh-CN'})
+  const page=await newOfflinePage(browser,{viewport:{width:390,height:850},locale:'zh-CN'})
   page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||5000))
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))

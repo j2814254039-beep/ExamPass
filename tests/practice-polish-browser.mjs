@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core'
+import { newOfflinePage } from './browser-helper.mjs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { startOrdered } from './practice-helper.mjs'
@@ -9,7 +10,7 @@ const b = await chromium.launch({
   chromiumSandbox: true,
 })
 try {
-  const page = await b.newPage({ viewport: { width: 390, height: 850 }, locale: 'zh-CN' })
+  const page = await newOfflinePage(b, { viewport: { width: 390, height: 850 }, locale: 'zh-CN' })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 12000))

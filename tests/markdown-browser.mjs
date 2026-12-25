@@ -1,11 +1,12 @@
 import { chromium } from 'playwright-core'
+import { newOfflinePage } from './browser-helper.mjs'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { initialData } from '../src/features/banks/example.ts'
 import {startOrdered} from './practice-helper.mjs'
 const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,chromiumSandbox:true})
 try{
- const page=await browser.newPage({viewport:{width:390,height:850},locale:'zh-CN'})
+ const page=await newOfflinePage(browser,{viewport:{width:390,height:850},locale:'zh-CN'})
  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||15000))
  const errors=[];page.on('pageerror',e=>errors.push(e.message))
  const click=(name,scope=page)=>scope.getByRole('button',{name,exact:true}).click()

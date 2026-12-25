@@ -1,11 +1,12 @@
 import { chromium } from 'playwright-core'
+import { newOfflinePage } from './browser-helper.mjs'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { startOrdered } from './practice-helper.mjs'
 
 const browser = await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,chromiumSandbox:true})
 try {
-  const page=await browser.newPage({viewport:{width:390,height:850},hasTouch:true,locale:'zh-CN'})
+  const page=await newOfflinePage(browser,{viewport:{width:390,height:850},hasTouch:true,locale:'zh-CN'})
   const errors=[],requests=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})

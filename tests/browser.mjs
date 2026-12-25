@@ -1,4 +1,5 @@
 import { startOrdered } from './practice-helper.mjs'
+import { newOfflinePage } from './browser-helper.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -13,7 +14,7 @@ const browser = await chromium.launch({
   chromiumSandbox: true,
 })
 try {
-  const page = await browser.newPage({ viewport: { width: 1400, height: 920 }, locale: 'zh-CN' })
+  const page = await newOfflinePage(browser, { viewport: { width: 1400, height: 920 }, locale: 'zh-CN' })
   const errors = [],
     requests = []
   page.on('console', (msg) => {
@@ -643,7 +644,7 @@ try {
   console.log('Simulated native per-file AI, style template generation, inline tutor and settings passed')
 
   // Cancel and confirm deletion must work when the built-in bank is the last one.
-  const fresh = await browser.newPage({ viewport: { width: 360, height: 800 }, locale: 'zh-CN' })
+  const fresh = await newOfflinePage(browser, { viewport: { width: 360, height: 800 }, locale: 'zh-CN' })
   fresh.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||5000))
   fresh.on('pageerror', (err) => errors.push(err.message))
   const press = (name) => fresh.getByRole('button', { name, exact: true }).click()

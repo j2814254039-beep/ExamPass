@@ -11,11 +11,13 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("ExamPass")]
-[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.5.1.0")]
 
 internal sealed class ExamPass : Form {
     const string Home = "https://exampass.invalid/index.html";
     const string DownloadPage = "https://orzzz.ltd/exampass/";
+    const string GitHubRepository = "https://github.com/j2814254039-beep/ExamPass";
+    const string GiteeRepository = "https://gitee.com/itMy_go/exam-pass";
     const string Endpoint = "https://api.deepseek.com/chat/completions";
     static readonly string DataDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExamPass", "LocalData");
@@ -61,7 +63,7 @@ internal sealed class ExamPass : Form {
                 if (e.Uri == Home) return;
                 e.Cancel = true;
                 const string KeysPage = "https://platform.deepseek.com/api_keys";
-                if (e.IsUserInitiated && core.Source == Home && (e.Uri == KeysPage || e.Uri == "https://www.deepseek.com/" || e.Uri == DownloadPage)) {
+                if (e.IsUserInitiated && core.Source == Home && (e.Uri == KeysPage || e.Uri == "https://www.deepseek.com/" || e.Uri == DownloadPage || e.Uri == GitHubRepository || e.Uri == GiteeRepository)) {
                     try {
                         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri) {
                             UseShellExecute = true

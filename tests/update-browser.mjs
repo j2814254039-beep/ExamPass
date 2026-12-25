@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
-import { updateKey, versionURL, downloadPage, interval } from '../src/features/updates/updates.ts'
+import { versionURL, downloadPage, repositories } from '../src/features/updates/updates.ts'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const [major, minor, patch] = version.split('.').map(Number)
@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 })
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 840 }, locale: 'zh-CN' })
-  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||4500))
+  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 4500))
   const errors = [],
     calls = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -39,23 +39,26 @@ try {
     await page.reload()
     await page.locator('.home-hero').waitFor()
   }
-  const expire = () =>
-    page.evaluate(
-      ([key, day]) => {
-        const prefs = JSON.parse(localStorage.getItem(key))
-        prefs.attempt -= day
-        prefs.checked -= day
-        localStorage.setItem(key, JSON.stringify(prefs))
-      },
-      [updateKey, interval],
-    )
+  async function assertResult(text, color) {
+    const result = settings.getByRole('status').getByText(text)
+    await result.waitFor()
+    const [red, green] = await result.evaluate((el) => getComputedStyle(el).color.match(/\d+/g).map(Number))
+    assert.ok(color === 'green' ? green > red : red > green, text + ' expected ' + color)
+  }
+  async function assertLinks(region, target) {
+    for (const [name, href] of Object.entries(repositories)) {
+      const link = region.getByRole('link', { name, exact: true })
+      assert.equal(await link.getAttribute('href'), href)
+      assert.equal(await link.getAttribute('target'), target)
+    }
+  }
   await page.goto(pathToFileURL('dist/ExamPass.html').href)
   await click('跳过引导')
   await click('打开设置')
-  assert.equal(await auto.isChecked(), false)
-  assert.deepEqual(calls, [])
-  await auto.check()
-  await settings.getByText('发现新版本 ' + nextVersion(1)).waitFor()
+  assert.equal(await auto.isChecked(), true)
+  await assertResult('发现新版本 ' + nextVersion(1), 'red')
+  await assertLinks(settings, '_blank')
+  assert.deepEqual(calls, [['GET', versionURL]])
   await settings.screenshot({ path: 'release/updates-settings.png', animations: 'disabled' })
   await click('首页')
   await banner.waitFor()
@@ -70,28 +73,43 @@ try {
   await click('跳过此版本')
   await home()
   assert.equal(await banner.count(), 0)
-  assert.deepEqual(calls, [['GET', versionURL]])
-  await expire()
+  await click('设置')
+  await assertResult(/已跳过此版本/, 'red')
+  assert.deepEqual(calls, [
+    ['GET', versionURL],
+    ['GET', versionURL],
+  ])
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  assert.equal(calls.length, 2)
   published = nextVersion(2)
   await home()
   await banner.getByText('ExamPass ' + nextVersion(2) + ' 已发布').waitFor()
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 3)
   await click('设置')
   await auto.uncheck()
+  published = nextVersion(3)
+  await click('立即检查')
+  await assertResult('发现新版本 ' + published, 'red')
   published = version
   await click('立即检查')
-  await settings.getByText('当前已是最新版本').waitFor()
+  await assertResult('当前已是最新版本', 'green')
+  published = '0.1.0'
+  await click('立即检查')
+  await assertResult(/无需降级/, 'red')
+  assert.equal(await settings.getByRole('link', { name: '前往下载' }).count(), 0)
   published = null
   await click('立即检查')
-  await settings.getByText(/暂时无法检查更新/).waitFor()
-  await expire()
+  await assertResult(/暂时无法检查更新/, 'red')
+  await assertLinks(settings, '_blank')
   await home()
-  assert.equal(calls.length, 4)
+  await click('设置')
+  assert.equal(await auto.isChecked(), false)
+  assert.equal(calls.length, 7)
   assert.equal(await banner.count(), 0)
   assert.deepEqual(errors, [])
   // An installed app checks through the host, never the model request path.
   const host = await browser.newPage({ viewport: { width: 1200, height: 800 } })
-  host.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||5000))
+  host.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 5000))
   await host.addInitScript((latest) => {
     window.versionCalls = []
     window.ExamPass = {
@@ -108,13 +126,14 @@ try {
   const press = (name) => host.getByRole('button', { name, exact: true }).click()
   await press('跳过引导')
   await press('设置')
-  await press('立即检查')
   await host.getByText('发现新版本 ' + nextVersion(1)).waitFor()
-  assert.equal(await host.locator('.update-link').getAttribute('target'), '_self')
+  const region = host.getByRole('region', { name: '应用更新' })
+  await assertLinks(region, '_self')
+  assert.equal(await region.getByRole('link', { name: '前往下载' }).getAttribute('target'), '_self')
   const messages = await host.evaluate(() => window.versionCalls)
   assert.equal(messages.length, 1)
   assert.deepEqual(messages[0], { id: messages[0].id, action: 'version' })
-  console.log('No default request, manual, daily, skip, link, offline and native version checks OK')
+  console.log('Startup checks, opt-out, skip, manual colors, links, offline and native version checks OK')
 } finally {
   await browser.close()
 }

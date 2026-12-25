@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { due, interval, isNewer, loadUpdates, publishedVersion, versionURL } from '../src/features/updates/updates.ts'
+import {
+  updateKey,
+  repositories,
+  isNewer,
+  loadUpdates,
+  publishedVersion,
+  versionURL,
+} from '../src/features/updates/updates.ts'
 import { saveKey, testAndFetchModels } from '../src/features/ai/ai.ts'
 
 test('compare published versions numerically, no downgrade or invalid releases', () => {
@@ -11,12 +18,37 @@ test('compare published versions numerically, no downgrade or invalid releases',
     assert.equal(isNewer(value, '0.4.1'), false)
   }
 })
-test('checks require opt-in and are throttled after attempts even when offline', () => {
-  const now = Date.now()
-  assert.equal(due(loadUpdates(), now), false)
-  const prefs = { ...loadUpdates(), auto: true, attempt: now }
-  assert.equal(due(prefs, now + interval - 1), false)
-  assert.equal(due(prefs, now + interval), true)
+test('check on each launch by default, retaining previous explicit opt-outs and skipped releases', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  let saved = null
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => {
+        assert.equal(key, updateKey)
+        return saved
+      },
+    },
+  })
+  try {
+    assert.equal(loadUpdates().auto, true)
+    saved = JSON.stringify({ auto: true, attempt: Date.now(), latest: '1.2.3', skipped: '1.2.3' })
+    assert.deepEqual(loadUpdates(), { auto: true, skipped: '1.2.3' })
+    saved = JSON.stringify({ auto: false, skipped: 'oops' })
+    assert.deepEqual(loadUpdates(), { auto: false, skipped: '' })
+    saved = 'invalid'
+    assert.equal(loadUpdates().auto, true)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  }
+})
+test('installed hosts allow both exact repository links', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const path of ['android/MainActivity.java', 'windows/ExamPass.cs']) {
+    const source = readFileSync(path, 'utf8')
+    for (const url of Object.values(repositories)) assert.ok(source.includes(JSON.stringify(url)))
+  }
 })
 test('request a fixed public version file without credentials or release-controlled links', async (t) => {
   const request = t.mock.method(globalThis, 'fetch', async (url, config) => {

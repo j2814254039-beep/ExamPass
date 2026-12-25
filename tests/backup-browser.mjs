@@ -1,4 +1,5 @@
 import {chromium} from 'playwright-core'
+import { newOfflinePage } from './browser-helper.mjs'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -12,7 +13,7 @@ try{
     await page.getByRole('button',{name:'跳过引导',exact:true}).click()
     await page.getByRole('button',{name:'打开设置',exact:true}).click()
   }
-  const web=await b.newPage({viewport:{width:390,height:850},acceptDownloads:true})
+  const web=await newOfflinePage(b,{viewport:{width:390,height:850},acceptDownloads:true})
   await openSettings(web)
   const [download]=await Promise.all([web.waitForEvent('download'),web.getByRole('button',{name:'导出全部数据备份'}).click()])
   assert.match(download.suggestedFilename(),/^ExamPass-backup-\d{8}-\d{6}\.json$/)
@@ -22,7 +23,7 @@ try{
   await web.getByText(/已发起下载/).waitFor()
   await web.close()
 
-  const page=await b.newPage({viewport:{width:390,height:850}})
+  const page=await newOfflinePage(b,{viewport:{width:390,height:850}})
   await page.addInitScript(()=>{
     window.backupCalls=[]
     window.backupStatus=200

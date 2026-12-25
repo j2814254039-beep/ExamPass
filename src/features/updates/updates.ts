@@ -2,13 +2,13 @@ import { device, native } from '../../core/device.ts'
 
 export const downloadPage = 'https://orzzz.ltd/exampass/'
 export const versionURL = downloadPage + 'version.json'
-export const interval = 24 * 60 * 60 * 1000
+export const repositories = {
+  GitHub: 'https://github.com/j2814254039-beep/ExamPass',
+  Gitee: 'https://gitee.com/itMy_go/exam-pass',
+}
 export const updateKey = 'exampass.updates.v1'
 export type UpdatePrefs = {
   auto: boolean
-  attempt: number
-  checked: number
-  latest: string
   skipped: string
 }
 
@@ -24,22 +24,17 @@ export function isNewer(latest: string, current: string) {
   return false
 }
 export function loadUpdates(): UpdatePrefs {
-  const empty = { auto: false, attempt: 0, checked: 0, latest: '', skipped: '' }
+  const defaults = { auto: true, skipped: '' }
   try {
     const saved = JSON.parse(localStorage.getItem(updateKey) || '{}')
+    // Keep explicit opt-outs and skipped releases, but never reuse a prior launch's check.
     return {
-      auto: saved.auto === true,
-      attempt: Number.isSafeInteger(saved.attempt) ? saved.attempt : 0,
-      checked: Number.isSafeInteger(saved.checked) ? saved.checked : 0,
-      latest: validVersion(saved.latest) ? saved.latest : '',
+      auto: saved.auto !== false,
       skipped: validVersion(saved.skipped) ? saved.skipped : '',
     }
   } catch {
-    return empty
+    return defaults
   }
-}
-export function due(prefs: UpdatePrefs, now: number) {
-  return prefs.auto && (!prefs.attempt || now < prefs.attempt || now - prefs.attempt >= interval)
 }
 
 async function webVersion() {

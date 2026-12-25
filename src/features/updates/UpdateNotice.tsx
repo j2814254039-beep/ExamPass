@@ -3,7 +3,7 @@ import { ArrowUpRight, BellRing, RefreshCw } from 'lucide-react'
 import { native } from '../../core/device.ts'
 import {
   downloadPage,
-  due,
+  repositories,
   isNewer,
   loadUpdates,
   publishedVersion,
@@ -14,10 +14,12 @@ import {
 declare const __APP_VERSION__: string
 const current = __APP_VERSION__
 
+type CheckResult = { status: 'idle' | 'checking' | 'failed' } | { status: 'done'; latest: string }
+
 export function useUpdates() {
   // This device's network consent stays out of exported study backups.
   const [prefs, setPrefs] = useState(loadUpdates)
-  const [checking, setChecking] = useState(false)
+  const [result, setResult] = useState<CheckResult>({ status: 'idle' })
   const [storageError, setStorageError] = useState(false)
   const state = useRef(prefs)
   const inFlight = useRef(false)
@@ -35,42 +37,29 @@ export function useUpdates() {
   const check = useCallback(async () => {
     if (inFlight.current) return
     inFlight.current = true
-    setChecking(true)
-    const attempt = Date.now()
-    change({ attempt })
+    setResult({ status: 'checking' })
     try {
       const latest = await publishedVersion()
-      change({ latest, checked: attempt })
+      setResult({ status: 'done', latest })
     } catch {
-      // A failed attempt still counts toward the daily limit. Retain the last known version.
+      setResult({ status: 'failed' })
     } finally {
       inFlight.current = false
-      setChecking(false)
     }
-  }, [change])
+  }, [])
   useEffect(() => {
-    if (!prefs.auto) return
-    const maybeCheck = () => {
-      if (document.visibilityState === 'visible' && due(state.current, Date.now())) void check()
-    }
-    maybeCheck()
-    document.addEventListener('visibilitychange', maybeCheck)
-    return () => document.removeEventListener('visibilitychange', maybeCheck)
+    if (prefs.auto) void check()
   }, [prefs.auto, check])
-  const available = isNewer(prefs.latest, current)
-  return { prefs, checking, storageError, available, check, change }
+  const latest = result.status === 'done' ? result.latest : ''
+  const available = isNewer(latest, current)
+  return { prefs, status: result.status, latest, storageError, available, check, change }
 }
 
 type Props = { updates: ReturnType<typeof useUpdates> }
 
-function DownloadLink({ label }: { label: string }) {
+function UpdateLink({ label, href = downloadPage }: { label: string; href?: string }) {
   return (
-    <a
-      href={downloadPage}
-      target={native ? '_self' : '_blank'}
-      rel="noopener noreferrer"
-      className="update-link"
-    >
+    <a href={href} target={native ? '_self' : '_blank'} rel="noopener noreferrer" className="update-link">
       {label}
       <ArrowUpRight size={17} aria-hidden="true" />
     </a>
@@ -78,17 +67,17 @@ function DownloadLink({ label }: { label: string }) {
 }
 
 export function UpdateNotice({ updates }: Props) {
-  const { prefs, available, change } = updates
-  if (!prefs.auto || !available || prefs.skipped === prefs.latest) return null
+  const { prefs, latest, available, change } = updates
+  if (!prefs.auto || !available || prefs.skipped === latest) return null
   return (
     <aside className="update-notice" aria-label="发现新版本">
       <strong>
         <BellRing size={18} aria-hidden="true" />
-        ExamPass {prefs.latest} 已发布
+        ExamPass {latest} 已发布
       </strong>
       <div className="update-options">
-        <DownloadLink label="前往下载" />
-        <button className="link" onClick={() => change({ skipped: prefs.latest })}>
+        <UpdateLink label="前往下载" />
+        <button className="link" onClick={() => change({ skipped: latest })}>
           跳过此版本
         </button>
       </div>
@@ -97,8 +86,9 @@ export function UpdateNotice({ updates }: Props) {
 }
 
 export function UpdateSettings({ updates }: Props) {
-  const { prefs, checking, storageError, available, check, change } = updates
-  const failed = !checking && prefs.attempt !== prefs.checked
+  const { prefs, status, latest, storageError, available, check, change } = updates
+  const checking = status === 'checking'
+  const failed = status === 'failed'
   return (
     <section className="card update-settings" aria-label="应用更新">
       <div className="update-line">
@@ -112,22 +102,19 @@ export function UpdateSettings({ updates }: Props) {
         </button>
       </div>
       <div role="status">
-        {failed ? (
-          <p>暂时无法检查更新，可稍后重试或直接查看下载页。</p>
-        ) : (
-          !checking &&
-          prefs.checked > 0 && (
-            <p>
-              {available
-                ? '发现新版本 ' + prefs.latest
-                : current === prefs.latest
-                  ? '当前已是最新版本'
-                  : '本机版本高于下载页版本 ' + prefs.latest}
-              {available && prefs.latest === prefs.skipped ? '，已跳过此版本的首页提醒' : ''}
-            </p>
-          )
+        {checking && <p>正在查询下载站版本…</p>}
+        {failed && <p className="bad">暂时无法检查更新，可稍后重试或直接查看下载页。</p>}
+        {status === 'done' && (
+          <p className={current === latest ? 'good' : 'bad'}>
+            {available
+              ? '发现新版本 ' + latest
+              : current === latest
+                ? '当前已是最新版本'
+                : '本机版本高于下载页版本 ' + latest + '，无需降级'}
+            {available && prefs.auto && latest === prefs.skipped ? '，已跳过此版本的首页提醒' : ''}
+          </p>
         )}
-        {!checking && (failed || available) && <DownloadLink label={failed ? '打开下载页' : '前往下载'} />}
+        {(failed || available) && <UpdateLink label={failed ? '打开下载页' : '前往下载'} />}
       </div>
       <label className="update-toggle">
         <input
@@ -138,8 +125,14 @@ export function UpdateSettings({ updates }: Props) {
         />
         自动检查更新
       </label>
-      <p id="update-privacy">打开应用或回到前台时，每 24 小时最多检查一次。首页会提醒你，下载前由你确认。</p>
+      <p id="update-privacy">每次启动时检查一次，有新版会在首页提醒你，不会自动下载。</p>
       <small>检查时只向 orzzz.ltd 查询版本，不发送题库、笔记或 API Key。</small>
+      <div className="update-options update-projects">
+        <span>备用项目地址</span>
+        {Object.entries(repositories).map(([label, href]) => (
+          <UpdateLink key={label} label={label} href={href} />
+        ))}
+      </div>
       {storageError && <p role="alert">设备无法保存更新偏好，本次更改仅在当前页面有效。</p>}
     </section>
   )
