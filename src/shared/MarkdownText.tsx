@@ -1,14 +1,7 @@
 import { markdownParts, codeTokens, type MarkdownPart } from './markdown.ts'
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 
-async function copyText(text:string){
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);return}}catch{}
-  const node=document.createElement('textarea')
-  node.value=text;node.style.position='fixed';node.style.opacity='0';node.style.inset='0 auto auto 0'
-  const old=document.activeElement as HTMLElement|null
-  document.body.append(node);node.select()
-  try{if(!document.execCommand('copy'))throw Error('copy failed')}finally{node.remove();old?.focus({preventScroll:true})}
-}
+import {copyText} from './CopyText.tsx'
 
 export function MarkdownText({text,render,copy=true,code=false,parts}:{text:string;render?:(start:number,end:number)=>ReactNode;copy?:boolean;code?:boolean;parts?:MarkdownPart[]}) {
   const [copied,setCopied]=useState<number>()
@@ -16,7 +9,7 @@ export function MarkdownText({text,render,copy=true,code=false,parts}:{text:stri
   useEffect(()=>()=>clearTimeout(timer.current),[])
   const body=(a:number,b:number)=>render?render(a,b):text.slice(a,b)
   const copyBlock=async(p:MarkdownPart)=>{
-    try{await copyText(text.slice(p.start,p.end));setCopied(p.start)}catch{setCopied(-p.start-1)}
+    setCopied(await copyText(text.slice(p.start,p.end)) ? p.start : -p.start - 1)
     clearTimeout(timer.current);timer.current=setTimeout(()=>setCopied(undefined),1600)
   }
   const renderParts=(list:MarkdownPart[]):ReactNode=>list.map((p,i)=>{

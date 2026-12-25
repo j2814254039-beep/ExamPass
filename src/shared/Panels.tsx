@@ -1,3 +1,4 @@
+import { CopyButton } from './CopyText.tsx'
 import {MarkdownText} from './MarkdownText.tsx'
 import { ReadingSettings, StudyText } from '../features/reading/Reading.tsx'
 import { useEffect, useRef, useState } from 'react'
@@ -782,6 +783,7 @@ export function Tutor({
   inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
   const [input, setInput] = useState('')
+  const [pendingText, setPendingText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const log = useRef<HTMLDivElement>(null)
@@ -800,6 +802,7 @@ export function Tutor({
     if (!text || busy) return
     const pending: DialogMessage[] = [...messages, { role: 'user', content: text }]
     setBusy(true)
+    setPendingText(text)
     setError('')
     try {
       const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), bank.questions.indexOf(q))
@@ -809,6 +812,7 @@ export function Tutor({
       setError(message(e))
     } finally {
       setBusy(false)
+      setPendingText('')
     }
   }
   return (
@@ -844,14 +848,15 @@ export function Tutor({
             <div className="messages inline-messages" ref={log} aria-live="polite">
               {messages.map((m, i) => (
                 <div key={i} className={`msg ${m.role}`}>
-                  <small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>
-                  <p><MarkdownText text={m.content}/></p>
+                  <div className="between msg-head"><small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>{m.role==='assistant'&&<CopyButton text={m.content} label="复制回复"/>}</div>
+                  <div className="msg-body"><MarkdownText text={m.content}/></div>
                 </div>
               ))}
+              {busy && pendingText && <div className="msg user pending-message"><small>我的提问</small><p>{pendingText}</p></div>}
               {busy && (
-                <div className="msg assistant">
+                <div className="msg assistant waiting-message" role="status">
                   <small>AI 老师</small>
-                  <p>DeepSeek 正在思考…</p>
+                  <p><span className="waiting-dots" aria-hidden="true"><i/><i/><i/></span>正在等待 AI 回复…</p>
                 </div>
               )}
             </div>

@@ -1212,6 +1212,10 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                       </button>
                     </div>
                   </div>
+                  <div className="question-progress">
+                    <progress value={done} max={Math.max(allowed.length, 1)} aria-label="本轮答题进度" />
+                    <small>已答 {done}/{allowed.length}</small>
+                  </div>
                   <div className="question-tools row">
                     {(q.type === 'single_choice' || q.type === 'true_false') && (
                       <label className="row instant-switch">
@@ -1390,32 +1394,37 @@ function App({ data: initial, save }: { data: Data; save?: (value: Data) => Prom
                   </div>
                   {error && <p role="alert">{error}</p>}
                   {showExplanation && (
-                    <div className="feedback" aria-live="polite" tabIndex={-1}>
+                    <div className="feedback polished-feedback" data-grade={result?.correct === null ? 'pending' : result?.correct ? 'good' : result ? 'bad' : 'review'} aria-live="polite" tabIndex={-1}>
                       {result && (
                         <h3
-                          className={result.correct===null ? 'muted' : result.correct ? 'good' : 'bad'}
+                          className={'grade-chip ' + (result.correct === null ? 'muted' : result.correct ? 'good' : 'bad')}
                           data-pose={result.correct===null ? 'hint' : result.correct ? 'cheer' : 'oops'}
                         >
                           {result.correct===null ? null : result.correct ? <CheckCircle2 /> : <XCircle />}
                           {result.correct===null ? '待判定' : result.correct ? '回答正确' : short ? '还有遗漏' : '回答错误'}
                         </h3>
                       )}
-                      {result?.feedback && <p><StudyText field="feedback" text={result.feedback}/></p>}
-                      <p>
-                        <b>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}</b>
-                        {missing && '暂无参考答案，可在题库管理中补充。'}
-                        <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + " → " + v : v)).join("、")}/>
-                      </p>
-                      <p>
-                        <b>
-                          {q.explanation.comparison
-                            ? '答案对照'
-                            : q.explanation.origin === 'ai'
-                              ? 'AI 解析'
-                              : '文字解析'}
-                        </b>
-                        <StudyText field="explanation" text={q.explanation.text}/>
-                      </p>
+                      <div className="answer-comparison">
+                        <div className="answer-pane">
+                          <small>你的作答</small>
+                          <StudyText field="user-answer" text={(result?.values ?? draft).map((value, i) => {
+                            if (matching) return (q.left?.[i]?.id ?? String(i + 1)) + ' → ' + value
+                            const option = many || q.type === 'single_choice' ? options.find(o => o.id === value) : undefined
+                            return option ? value + '. ' + option.text : value
+                          }).join(short ? '\n' : '、') || '尚未作答'} />
+                        </div>
+                        <div className="answer-pane reference-pane">
+                          <small>{q.answer.origin === 'ai' ? 'AI 参考答案' : q.answer.origin==='user' ? '手动补充答案' : '参考答案'}</small>
+                          {missing && <p>暂无参考答案，可在题库管理中补充。</p>}
+                          <StudyText field="answer" text={q.answer.values.map((v, i) => (matching ? q.left![i].id + ' → ' + v : v)).join('、')}/>
+                          {!missing && (q.type==='single_choice'||q.type==='multiple_choice') && <small className="answer-detail">{q.options.filter(o=>q.answer.values.includes(o.id)).map(o=>o.text).join('；')}</small>}
+                        </div>
+                      </div>
+                      <div className="explanation-pane">
+                        <h4>{q.explanation.comparison?'答案对照':q.explanation.origin==='ai'?'AI 解析':'文字解析'}</h4>
+                        {result?.feedback && <p className="grading-note"><StudyText field="feedback" text={result.feedback}/></p>}
+                        {q.explanation.text?<p><StudyText field="explanation" text={q.explanation.text}/></p>:<p className="muted">暂无解析，可通过「问 AI」继续了解。</p>}
+                      </div>
                       {q.rubric && (
                         <small>
                           {q.rubric.origin === 'ai' ? 'AI 建议得分点' : '得分点'}　
