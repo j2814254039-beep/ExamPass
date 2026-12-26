@@ -40,6 +40,7 @@ type PracticeProps = {
   onSheet: () => void
   onInstant: (enabled: boolean) => void
   lookupSelection: (text: string) => void
+  onSettings: () => void
 }
 
 export function PracticeView({
@@ -56,6 +57,7 @@ export function PracticeView({
   onSheet,
   onInstant,
   lookupSelection,
+  onSettings,
 }: PracticeProps) {
   const {
     current,
@@ -219,6 +221,10 @@ export function PracticeView({
                   onSource={showSource}
                   redo={redo}
                   submit={submit}
+                  ready={keys.ready}
+                  usage={usage}
+                  onSaveExplanation={actions.saveExplanation}
+                  onSettings={onSettings}
                 />
               )}
               {entry.result?.usageId?<ReplyCost label="本次判题" row={usage.find(r=>r.id===entry.result?.usageId)}/>:(short||missing)&&(busy||error)?<RequestCost row={usage.find(r=>r.purpose==='AI 判题'&&r.bankId===accountOf(bank)&&r.question===index)}/>:null}

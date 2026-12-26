@@ -22,7 +22,7 @@ export type Question = {
   left?: Item[]
   source: { kind: 'original' | 'derived'; refs: string[] }
   answer: { origin: Evidence['origin'] | 'missing' | 'user'; refs: string[]; values: string[] }
-  explanation: Evidence & { text: string; comparison?: boolean }
+  explanation: Evidence & { text: string; comparison?: boolean; usageId?: string }
   rubric: null | (Evidence & { criteria: { criterion: string; points: number }[] })
 }
 export type DialogMessage = { role: 'user' | 'assistant'; content: string; usageId?: string }

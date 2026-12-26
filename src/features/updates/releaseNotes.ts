@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.7',title:'题目 AI 解析与作答反馈',
+    announcement:'无解析题目在提交后可一键生成 AI 解析，结果保存在题目内。',
+    added:['缺少解析的题目提供生成 AI 解析按钮；结果随题库保存并关联单次消费。'],
+    fixed:['作答反馈与文字解析分区展示；切题时保护原题身份，避免解析写错题。'],
+  },
+  {
     version:'0.5.6',title:'导入体验与解析修复',
     announcement:'没有文字解析的有效题目也可以导入；文件完成读取后会弹出成功提醒。',
     added:['资料或模板成功读取后显示自动消失的主题浮窗，提醒可开始 AI 提取。'],

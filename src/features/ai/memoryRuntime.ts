@@ -17,7 +17,7 @@ export function updateMemory(fn:(store:GlobalMemory,st:AssistantState)=>Partial<
 }
 export function runtimeIndexKey(st:AssistantState){return embeddingIndexKey(st,current?.ai?.apiUrl)}
 export const isBusinessRequest=(source:Source)=>!['记忆整理','记忆向量化','校验模型'].includes(source.purpose)
-export const isConversational=(source:Source)=>['AI 助手','题目追问','资料问答','学习总结'].includes(source.purpose)
+export const isConversational=(source:Source)=>['AI 助手','题目追问','资料问答','学习总结','题目解析'].includes(source.purpose)
 
 // Preserve the original business response. Model summaries are appended to the
 // same call, never a second paid summarization request.

@@ -1,5 +1,7 @@
 # ExamPass 源码导航
 
+先看 [中文版产品需求与模块追踪](../docs/product-requirements-0.5.7.md) 和 [状态流转与源码阅读指南](../docs/state-flow-guide.md)，再用本页查找具体文件。
+
 找一个功能时，先看 `features/` 下的同名目录。页面、业务规则和专属样式放在一起。跨页面交互从 [App.tsx](app/App.tsx) 和 [StudyPages.tsx](app/StudyPages.tsx) 追踪。
 
 | 想改什么 | 去哪里 | 主要入口 |

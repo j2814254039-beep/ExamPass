@@ -255,6 +255,7 @@ export function StudyPages({
           onSheet={() => openModal('答题卡')}
           onInstant={(instant) => update({ instant })}
           lookupSelection={lookupSelection}
+          onSettings={()=>navigate('设置')}
         />
       )}
     </>

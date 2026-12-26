@@ -1,5 +1,12 @@
+import { useAiRequest } from '../ai/useAiRequest.ts'
+import { aiScope } from '../ai/requestState.ts'
+import { generateQuestionExplanation } from '../ai/ai.ts'
+import { explanationFingerprint } from './questionExplanation.ts'
+import { accountOf, type Usage } from '../usage/usage.ts'
+import { ReplyCost, RequestCost } from '../usage/UsageView.tsx'
+import { message } from '../../shared/Panels.tsx'
 import { StudyText } from '../reading/Reading.tsx'
-import { RotateCcw, CheckCircle2, XCircle, FileText } from 'lucide-react'
+import { RotateCcw, CheckCircle2, XCircle, FileText, Sparkles } from 'lucide-react'
 import type { Bank, Question } from '../../core/quiz.ts'
 import { originSummary } from '../../core/quiz.ts'
 import type { CurrentQuestion } from './currentQuestion.ts'
@@ -10,7 +17,7 @@ export function AnswerFeedback({
   current,
   onSource,
   redo,
-  submit,
+  submit, ready, usage, onSaveExplanation, onSettings,
 }: {
   bank: Bank
   q: Question
@@ -18,8 +25,21 @@ export function AnswerFeedback({
   onSource: () => void
   redo: () => void
   submit: (correct: boolean) => void
+  ready: boolean
+  usage: Usage[]
+  onSaveExplanation: (explanation: Question['explanation']) => void
+  onSettings: () => void
 }) {
   const { result, short, matching, many, options, missing, answered, draft } = current
+  const task = useAiRequest<void>(aiScope('explanation',accountOf(bank),current.entry.uid,explanationFingerprint(q)))
+  async function generate() {
+    if (q.explanation.text.trim() || task.state.busy) return
+    if (!ready) {onSettings();return}
+    await task.run(async()=>{
+      const explanation = await generateQuestionExplanation(q,bank.pages,accountOf(bank),current.index)
+      onSaveExplanation(explanation)
+    },message)
+  }
   return (
     <div
       className="feedback polished-feedback"
@@ -76,22 +96,31 @@ export function AnswerFeedback({
           )}
         </div>
       </div>
+      {result?.feedback && (
+        <div className="grading-note" aria-label="作答反馈">
+          <small>作答反馈</small>
+          <StudyText field="feedback" text={result.feedback} />
+        </div>
+      )}
       <div className="explanation-pane">
         <h4>
           {q.explanation.comparison ? '答案对照' : q.explanation.origin === 'ai' ? 'AI 解析' : '文字解析'}
         </h4>
-        {result?.feedback && (
-          <p className="grading-note">
-            <StudyText field="feedback" text={result.feedback} />
-          </p>
-        )}
         {q.explanation.text ? (
           <p>
             <StudyText field="explanation" text={q.explanation.text} />
           </p>
         ) : (
-          <p className="muted">暂无解析，可通过「问 AI」继续了解。</p>
+          <div className="stack">
+            <button type="button" className="outline" data-pose="chat" disabled={task.state.busy || !answered} onClick={()=>void generate()}>
+              <Sparkles size={16}/>{task.state.busy?'正在生成解析…':'生成 AI 解析'}
+            </button>
+            {!answered && <small>提交作答后可生成并保存解析。</small>}
+            {task.state.error && <p role="alert">{task.state.error}</p>}
+          </div>
         )}
+        {q.explanation.usageId ? <ReplyCost label="解析生成" row={usage.find(r=>r.id===q.explanation.usageId)}/> :
+          task.state.busy ? <RequestCost row={usage.find(r=>r.purpose==='题目解析'&&r.bankId===accountOf(bank)&&r.question===current.index)}/> : null}
       </div>
       {q.rubric && (
         <small>

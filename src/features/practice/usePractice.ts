@@ -1,9 +1,10 @@
+import { saveGeneratedExplanation } from './questionExplanation.ts'
 import { usePage } from './StudyViews.tsx'
 import { record, type Round } from './progress.ts'
 import { useState, useEffect, useRef } from 'react'
 import { message } from '../../shared/Panels.tsx'
 import { grade } from '../ai/ai.ts'
-import type { Bank, Entry, Data, Attempt } from '../../core/quiz.ts'
+import type { Bank, Entry, Data, Attempt, Question } from '../../core/quiz.ts'
 import { correctAnswer } from '../../core/quiz.ts'
 import { accountOf } from '../usage/usage.ts'
 import { currentQuestion } from './currentQuestion.ts'
@@ -154,6 +155,10 @@ export function usePractice({
     setError('')
     finish({ values: ['不会'], correct: false, feedback: '已标记不会并加入本库错题本' })
   }
+  function saveExplanation(explanation: Question['explanation']) {
+    if (!bank || !q) return
+    edit(b=>saveGeneratedExplanation(b,q,entry.uid,explanation),bank.id)
+  }
   function readFeedback() {
     const feedback = card.current?.querySelector<HTMLElement>('.feedback')
     feedback?.focus({ preventScroll: true })
@@ -251,6 +256,7 @@ export function usePractice({
       deferGrade,
       markUnknown,
       readFeedback,
+      saveExplanation,
       advance,
       redo,
     },
