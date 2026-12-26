@@ -225,7 +225,7 @@ public final class MainActivity extends Activity {
 
     private void chooseBackupDestination(int id,String content,String fileName) {
         if(content.length()>32*1024*1024) {reply(id,413,"备份过大，无法保存。");return;}
-        if(!fileName.matches("ExamPass-backup-[0-9]{8}-[0-9]{6}\\.json"))fileName="ExamPass-backup.json";
+        if(!fileName.matches("ExamPass-(?:backup|diagnostics)-[0-9]{8}-[0-9]{6}\\.json"))fileName="ExamPass-backup.json";
         final BackupExport export=new BackupExport(id,content,fileName);
         runOnUiThread(()->{
             if(isDestroyed() || !START.equals(view.getUrl()))return;
@@ -343,7 +343,23 @@ public final class MainActivity extends Activity {
                 out.write(json.getBytes(StandardCharsets.UTF_8));
             }
             int code = connection.getResponseCode();
-            if (code != 200) { reply(id,code,""); return; }
+            if (code != 200) {
+                // Return a fixed diagnostic code only, never the provider's error message.
+                String reason = "";
+                if (code == 400 || code == 422) {
+                    try (InputStream error = connection.getErrorStream()) {
+                        if (error != null) {
+                            byte[] buffer = new byte[4096];
+                            int n = error.read(buffer);
+                            String text = n > 0 ? new String(buffer,0,n,StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT) : "";
+                            if (text.contains("context_length_exceeded") || text.contains("maximum context length")
+                                    || text.contains("context window") || text.contains("上下文长度")) reason = "context_length_exceeded";
+                        }
+                    } catch (IOException ignored) {}
+                }
+                reply(id,code,reason);
+                return;
+            }
             try(InputStream in = connection.getInputStream()){
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 byte[] chunk=new byte[8192];
@@ -353,6 +369,12 @@ public final class MainActivity extends Activity {
                 }
                 reply(id,200,bytes.toString("UTF-8"));
             }
+        } catch (java.net.SocketTimeoutException e) {
+            reply(id,0,"timeout");
+        } catch (javax.net.ssl.SSLException e) {
+            reply(id,0,"tls");
+        } catch (IOException e) {
+            reply(id,0,"network");
         } finally { connection.disconnect(); }
     }
     private void models(int id,String rawUrl,String slot) throws Exception {

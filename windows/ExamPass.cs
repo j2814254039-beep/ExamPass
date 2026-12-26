@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("ExamPass")]
-[assembly: AssemblyVersion("0.5.3.0")]
+[assembly: AssemblyVersion("0.5.4.0")]
 
 internal sealed class ExamPass : Form {
     const string Home = "https://exampass.invalid/index.html";
@@ -152,7 +152,7 @@ internal sealed class ExamPass : Form {
                         dialog.DefaultExt="json";
                         dialog.AddExtension=true;
                         dialog.OverwritePrompt=true;
-                        dialog.FileName = System.Text.RegularExpressions.Regex.IsMatch(m.fileName??"","^ExamPass-backup-[0-9]{8}-[0-9]{6}\\.json$") ? m.fileName : "ExamPass-backup.json";
+                        dialog.FileName = System.Text.RegularExpressions.Regex.IsMatch(m.fileName??"","^ExamPass-(?:backup|diagnostics)-[0-9]{8}-[0-9]{6}\\.json$") ? m.fileName : "ExamPass-backup.json";
                         if(dialog.ShowDialog(this)!=DialogResult.OK){status=499;break;}
                         File.WriteAllText(dialog.FileName,m.value,new UTF8Encoding(false));
                         body=Path.GetFileName(dialog.FileName);

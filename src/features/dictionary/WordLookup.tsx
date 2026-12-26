@@ -7,6 +7,11 @@ import { lookupMissingWord, lookupWord } from '../ai/ai.ts'
 import { lookupWithAdditions, normalizeWord, type DictionaryAdditions } from './dictionary.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { message } from '../../shared/Panels.tsx'
+import { CopyContextButton } from '../ai/CopyContextButton.tsx'
+
+function lookupContext(word: string) {
+  return word ? `请查询并简要解释这个英语单词或短语：${word}` : ''
+}
 
 export function WordLookup({
   ready,
@@ -61,6 +66,10 @@ export function WordLookup({
         disabled={busy}
         value={input}
         onChange={(e) => change(e.target.value)}
+      />
+      <CopyContextButton
+        build={() => lookupContext(key)}
+        disabled={!key}
       />
       <small>英汉词典 · 离线查词免费，无需 API Key</small>
       {!key && <p>也可以在题目或资料中选中英文，点「查词」。</p>}

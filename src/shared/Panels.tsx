@@ -1,4 +1,7 @@
 import { useAiRequest } from '../features/ai/useAiRequest.ts'
+import { ReplyLimitField } from '../features/ai/ReplyLimitField.tsx'
+import { CopyContextButton } from '../features/ai/CopyContextButton.tsx'
+import { buildQuestionContext } from '../features/ai/questionContext.ts'
 import { aiScope } from '../features/ai/requestState.ts'
 import { customPersona, themePersona, resolvePersona } from '../features/ai/themePersona.ts'
 import { CopyButton } from './CopyText.tsx'
@@ -492,6 +495,7 @@ export function Settings({
                 updateAi({
                   apiUrl: DEFAULT_AI_CONFIG.apiUrl,
                   model: DEFAULT_AI_CONFIG.model,
+                  materialReplyTokens: undefined,
                   temperature: undefined,
                   frequencyPenalty: undefined,
                   presencePenalty: undefined,
@@ -583,6 +587,7 @@ export function Settings({
             <small>决定由哪个 AI 回答，速度和价格可能不同。「校验并获取模型」只查询可用模型，不会发送课件。</small>
           </label>
           {!continueGuide && checkResult}
+          <ReplyLimitField value={ai.materialReplyTokens} onChange={materialReplyTokens => updateAi({ materialReplyTokens })} />
           {models.length > 0 && (
             <label className="field">
               选择已获取的模型（{models.length} 个）
@@ -875,10 +880,25 @@ export function Tutor({
             <small>{expanded ? '收起' : '点击展开提问'}</small>
           )}
         </button>
-        {expanded && !!messages.length && (
-          <button disabled={busy} className="link" onClick={() => {task.clear();change({ messages: [] })}}>
-            清空对话
-          </button>
+        {expanded && (
+          <div className="row">
+            <CopyContextButton
+              build={() => buildQuestionContext({
+                question: q,
+                pages: bank.pages,
+                submitted: !!entry.result,
+                answers: entry.result?.values ?? entry.draft ?? [],
+                messages,
+                pendingQuestion: pendingText,
+                inputQuestion: input,
+              })}
+            />
+            {!!messages.length && (
+              <button type="button" disabled={busy} className="link" onClick={() => {task.clear();change({ messages: [] })}}>
+                清空对话
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -891,7 +911,7 @@ export function Tutor({
               {messages.map((m, i) => (
                 <div key={i} className={`msg ${m.role}`}>
                   <div className="between msg-head"><small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>{m.role==='assistant'&&<CopyButton text={m.content} label="复制回复"/>}</div>
-                  <div className="msg-body"><MarkdownText text={m.content}/></div>
+                  <div className="msg-body"><MarkdownText text={m.content} prose={m.role === 'assistant'}/></div>
                   {m.role==='assistant'&&<ReplyCost row={data.usage?.find(r=>r.id===m.usageId)}/>}
                 </div>
               ))}

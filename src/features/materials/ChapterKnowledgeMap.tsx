@@ -1,146 +1,173 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { BookOpen, ChevronDown, GitFork, Minus, Plus, RotateCcw } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, GitFork, LocateFixed } from 'lucide-react'
 import type { ChapterNote } from '../../core/quiz.ts'
-import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { PagedStudyText } from '../reading/PagedStudyText.tsx'
 import { StudyText } from '../reading/Reading.tsx'
+import { categories } from '../reading/reading.ts'
+import { nodeId, type Selection } from './mapLayout.ts'
+import { MindMap } from './MindMap.tsx'
 
-type Selection={topic:number;point?:number}
-type Layout='tree'|'mind'
+type Props = { note: ChapterNote; sourceLinks: (refs?: string[]) => ReactNode }
 
-/** A visual hierarchy derived entirely from existing note data. It does not
- * infer relationships or generate additional AI requests. */
-export function ChapterKnowledgeMap({note,sourceLinks}:{note:ChapterNote;sourceLinks:(refs?:string[])=>ReactNode}){
- const [selected,setSelected]=useState<Selection|null>(null)
- const [expanded,setExpanded]=useState<Set<number>>(()=>new Set())
- const [layout,setLayout]=useState<Layout>('tree')
- const [zoom,setZoom]=useState(100)
- const [canvasWidth,setCanvasWidth]=useState(0)
- const viewport=useRef<HTMLDivElement>(null)
- const pan=useRef<{id:number;x:number;y:number;left:number;top:number}|null>(null)
- const topic=selected?note.topics[selected.topic]:undefined
- const point=topic&&selected?.point!==undefined?topic.points?.[selected.point]:undefined
- const active=topic?selected:null
- const branches=note.topics.flatMap((t,i)=>t.points?.length?[i]:[])
- const openCount=branches.filter(i=>expanded.has(i)).length
- const totalPoints=note.topics.reduce((sum,t)=>sum+(t.points?.length||0),0)
-
- // CSS zoom scales both labels and connector geometry; using the measured base
- // width lets zooming beyond the viewport produce real, pannable overflow.
- useLayoutEffect(()=>{
-  const el=viewport.current
-  if(!el)return
-  const measure=()=>setCanvasWidth(el.clientWidth)
-  measure()
-  if(typeof ResizeObserver!=='undefined'){
-   const observer=new ResizeObserver(measure)
-   observer.observe(el)
-   return ()=>observer.disconnect()
+// The diagram and the text address the same fields. Never mount a second copy of an
+// annotated passage, even in fullscreen mode.
+export function ChapterKnowledgeMap({ note, sourceLinks }: Props) {
+  const [selected, setSelected] = useState<Selection>()
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set())
+  const [visible, setVisible] = useState(true)
+  const section = useRef<HTMLElement>(null)
+  const legend = [...new Set(note.keywords?.map((k) => k.kind))]
+  function toggleTopic(i: number) {
+    const next = new Set(expanded)
+    if (next.has(i)) {
+      next.delete(i)
+      if (selected?.topic === i) setSelected(undefined)
+    } else {
+      next.add(i)
+      setSelected({ topic: i })
+    }
+    setExpanded(next)
   }
-  window.addEventListener('resize',measure)
-  return ()=>window.removeEventListener('resize',measure)
- },[])
-
- function toggleTopic(i:number){
-  const hasPoints=!!note.topics[i]?.points?.length
-  if(hasPoints&&!expanded.has(i)){
-   setExpanded(current=>new Set(current).add(i))
-   setSelected({topic:i})
-  }else{
-   if(hasPoints)setExpanded(current=>{const next=new Set(current);next.delete(i);return next})
-   setSelected(current=>current?.topic===i?null:hasPoints?current:{topic:i})
+  function read(target?: Selection) {
+    requestAnimationFrame(() => {
+      const el = section.current?.querySelector<HTMLElement>('[data-passage="' + nodeId(target) + '"]')
+      el?.scrollIntoView({ block: 'start' })
+      el?.focus({ preventScroll: true })
+    })
   }
- }
- function togglePoint(i:number,j:number){
-  setSelected(current=>current?.topic===i&&current.point===j?{topic:i}:{topic:i,point:j})
- }
- function expandAll(){setExpanded(new Set(branches))}
- function collapseAll(){setExpanded(new Set());setSelected(null)}
- function resetView(){setZoom(100);viewport.current?.scrollTo({top:0,left:0})}
- function switchLayout(next:Layout){
-  setLayout(next)
-  viewport.current?.scrollTo({top:0,left:0})
- }
- // Touch users get native, momentum-enabled scrolling. For mouse users the
- // blank canvas can also be dragged without interfering with node clicks.
- function startPan(e:PointerEvent<HTMLDivElement>){
-  if(e.pointerType!=='mouse'||e.button!==0||(e.target as Element).closest('button,a,input,select,textarea'))return
-  const el=e.currentTarget
-  if(el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)return
-  pan.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop}
-  el.setPointerCapture(e.pointerId)
-  el.dataset.dragging='true'
-  e.preventDefault()
- }
- function movePan(e:PointerEvent<HTMLDivElement>){
-  const prior=pan.current
-  if(prior?.id!==e.pointerId)return
-  const el=e.currentTarget
-  el.scrollLeft=prior.left+prior.x-e.clientX
-  el.scrollTop=prior.top+prior.y-e.clientY
- }
- function endPan(e:PointerEvent<HTMLDivElement>){
-  if(pan.current?.id!==e.pointerId)return
-  pan.current=null
-  delete e.currentTarget.dataset.dragging
- }
-
- return <section className="chapter-knowledge-map stack" aria-label="章节知识结构图">
-  <div className="knowledge-toolbar">
-   <div className="knowledge-toolbar-summary">
-    <strong><GitFork size={15}/> 章节导图</strong>
-    <small>{note.topics.length} 个知识点 · {totalPoints} 个细分要点 · 已展开 {openCount}/{branches.length} 个分支</small>
-   </div>
-   <div className="knowledge-controls" role="group" aria-label="导图布局">
-    <button type="button" className="knowledge-tool" aria-pressed={layout==='tree'} onClick={()=>switchLayout('tree')}>纵向树</button>
-    <button type="button" className="knowledge-tool" aria-pressed={layout==='mind'} onClick={()=>switchLayout('mind')}>横向图</button>
-   </div>
-   <div className="knowledge-controls" role="group" aria-label="导图展开与折叠">
-    <button type="button" className="knowledge-tool" disabled={!branches.length||openCount===branches.length} onClick={expandAll}>全部展开</button>
-    <button type="button" className="knowledge-tool" disabled={!openCount&&!active} onClick={collapseAll}>全部收起</button>
-   </div>
-   <div className="knowledge-controls knowledge-zoom" role="group" aria-label="导图缩放">
-    <button type="button" className="knowledge-tool" aria-label="缩小导图" disabled={zoom<=60} onClick={()=>setZoom(z=>Math.max(60,z-20))}><Minus size={16}/></button>
-    <output aria-label="导图缩放比例">{zoom}%</output>
-    <button type="button" className="knowledge-tool" aria-label="放大导图" disabled={zoom>=160} onClick={()=>setZoom(z=>Math.min(160,z+20))}><Plus size={16}/></button>
-    <button type="button" className="knowledge-tool" aria-label="重置导图视图" onClick={resetView}><RotateCcw size={14}/><span>重置</span></button>
-   </div>
-  </div>
-  <div className="knowledge-map-viewport" ref={viewport} tabIndex={0} aria-label="可滑动的知识导图" onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onLostPointerCapture={endPan}>
-   <div className="knowledge-map-canvas" data-layout={layout} style={{width:layout==='mind'?Math.max(canvasWidth,720):canvasWidth||'100%',zoom:zoom/100}}>
-    <div className="knowledge-root">
-     <button type="button" className="knowledge-node knowledge-root-node" aria-pressed={!active} onClick={()=>setSelected(null)}>
-      <BookOpen size={17}/><span><MarkdownText text={note.section} copy={false}/></span><small>{note.topics.length} 个知识点 · {totalPoints} 个要点</small>
-     </button>
-    </div>
-    {!!note.topics.length&&<div className="knowledge-trunk" aria-hidden="true"/>}
-    {note.topics.length?<div className="knowledge-branches">
-     {note.topics.map((t,i)=>{
-      const isActive=active?.topic===i
-      const isOpen=expanded.has(i)&&!!t.points?.length
-      return <div key={i} className="knowledge-branch" data-expanded={isOpen}>
-       <button type="button" className="knowledge-node knowledge-topic-node" aria-pressed={isActive} aria-expanded={t.points?.length?isOpen:undefined} onClick={()=>toggleTopic(i)}>
-        <span className="knowledge-node-index">{String(i+1).padStart(2,'0')}</span><strong><MarkdownText text={t.title} copy={false}/></strong>
-        <small>{t.points?.length||0} 个细分要点</small>{!!t.points?.length&&<ChevronDown className={isOpen?'knowledge-chevron open':'knowledge-chevron'} size={14}/>}
-       </button>
-       {isOpen&&<div className="knowledge-points">
-        {t.points?.map((p,j)=><button type="button" key={j} className="knowledge-node knowledge-point-node" aria-pressed={isActive&&active?.point===j} onClick={()=>togglePoint(i,j)}>
-         <span className="knowledge-node-index">{i+1}.{j+1}</span><span><MarkdownText text={p.title} copy={false}/></span>
-        </button>)}
-       </div>}
+  function pick(target?: Selection) {
+    if (!target) {
+      setSelected(undefined)
+      return
+    }
+    if (target.point == null) {
+      toggleTopic(target.topic)
+      return
+    }
+    setSelected(nodeId(selected) === nodeId(target) ? { topic: target.topic } : target)
+  }
+  function locate(target: Selection) {
+    setVisible(true)
+    setSelected(target)
+    requestAnimationFrame(() =>
+      section.current?.querySelector<HTMLElement>('.knowledge-node[aria-pressed="true"]')?.focus(),
+    )
+  }
+  function locateButton(target: Selection, title: string) {
+    return (
+      <button
+        className="locate-topic"
+        type="button"
+        title="在导图中定位"
+        aria-label={'在导图中定位：' + title}
+        onClick={() => locate(target)}
+      >
+        <LocateFixed size={16} />
+      </button>
+    )
+  }
+  return (
+    <section className="chapter-reader stack" ref={section} aria-label="章节导图与正文">
+      {!!note.topics.length && (
+        <div className="chapter-knowledge-map" aria-label="章节知识结构图">
+          <button
+            className="map-heading"
+            type="button"
+            aria-expanded={visible}
+            onClick={() => setVisible(!visible)}
+          >
+            <GitFork size={16} />
+            知识结构图
+            <small>{visible ? '收起导图' : '展开导图'}</small>
+            <ChevronDown size={16} />
+          </button>
+          {visible && (
+            <MindMap
+              note={note}
+              selected={selected}
+              expanded={expanded}
+              onPick={pick}
+              onRead={() => read(selected)}
+              onAll={(open) => {
+                setExpanded(new Set(open ? note.topics.map((_, i) => i) : []))
+                if (!open) setSelected(undefined)
+              }}
+            />
+          )}
+        </div>
+      )}
+      <div className="chapter-body stack">
+        <div
+          className="chapter-summary stack"
+          data-passage="chapter"
+          tabIndex={-1}
+          onFocus={() => setSelected(undefined)}
+        >
+          <div className="chapter-label">
+            <strong>章节概览</strong>
+            {legend.map((kind) => (
+              <small key={kind} data-kind={kind}>
+                {categories[kind]}
+              </small>
+            ))}
+          </div>
+          <PagedStudyText field="summary" text={note.summary} keywords={note.keywords} />
+        </div>
+        {note.topics.map((topic, i) => {
+          const current = selected?.topic === i
+          return (
+            <details
+              key={i}
+              className="note-topic"
+              data-branch={i % 6}
+              data-current={current}
+              open={expanded.has(i)}
+            >
+              <summary
+                className="note-tree-topic"
+                data-passage={nodeId({ topic: i })}
+                onClick={(e) => {
+                  e.preventDefault()
+                  if (document.getSelection()?.isCollapsed !== false) toggleTopic(i)
+                }}
+              >
+                <StudyText field={'title-' + i} text={topic.title} keywords={note.keywords} copy={false} />
+                {!!topic.points?.length && <small>{topic.points.length} 个细分要点</small>}
+              </summary>
+              <div className="stack note-topic-content">
+                <div className="passage-row" tabIndex={-1} onFocus={() => setSelected({ topic: i })}>
+                  <PagedStudyText field={'topic-' + i} text={topic.content} keywords={note.keywords} />
+                  {locateButton({ topic: i }, topic.title)}
+                </div>
+                {sourceLinks(topic.refs)}
+                {topic.points?.map((point, j) => (
+                  <section
+                    key={j}
+                    className="chapter-point"
+                    tabIndex={-1}
+                    data-passage={nodeId({ topic: i, point: j })}
+                    data-current={current && selected.point === j}
+                    onFocus={() => setSelected({ topic: i, point: j })}
+                  >
+                    <div className="passage-row">
+                      <h4>
+                        <StudyText
+                          field={`point-title-${i}-${j}`}
+                          text={point.title}
+                          keywords={note.keywords}
+                        />
+                      </h4>
+                      {locateButton({ topic: i, point: j }, point.title)}
+                    </div>
+                    <PagedStudyText field={`point-${i}-${j}`} text={point.content} keywords={note.keywords} />
+                    {sourceLinks(point.refs)}
+                  </section>
+                ))}
+              </div>
+            </details>
+          )
+        })}
       </div>
-     })}
-    </div>:<small className="muted">本章尚无细分知识点。</small>}
-   </div>
-  </div>
-  <small className="knowledge-map-hint">点知识点展开/收起分支，点细分要点查看详情；可滑动画布或放大阅读。</small>
-  <div className="knowledge-detail stack" aria-live="polite">
-   <small><GitFork size={15}/> {active?(point?'细分要点':'核心知识点'):'章节概览'} · 点击图中节点查看完整说明</small>
-   {!active?
-     <PagedStudyText field="summary" text={note.summary} keywords={note.keywords}/>:
-     point?<><h4><StudyText field={`point-title-${active.topic}-${active.point}`} text={point.title} keywords={note.keywords}/></h4><PagedStudyText field={`point-${active.topic}-${active.point}`} text={point.content} keywords={note.keywords}/>{sourceLinks(point.refs)}</>:
-     topic?<><h4><StudyText field={`title-${active.topic}`} text={topic.title} keywords={note.keywords}/></h4><PagedStudyText field={`topic-${active.topic}`} text={topic.content} keywords={note.keywords}/>{sourceLinks(topic.refs)}</>:null
-   }
-  </div>
- </section>
+    </section>
+  )
 }

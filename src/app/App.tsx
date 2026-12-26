@@ -194,6 +194,10 @@ function App(props: AppProps) {
       )}
       {view === '资料库' && (
         <MaterialsView
+          replyLimit={{
+            value: data.ai?.materialReplyTokens,
+            onChange: materialReplyTokens => setData(d => ({ ...d, ai: { ...d.ai, materialReplyTokens } })),
+          }}
           banks={data.banks}
           usage={data.usage??[]}
           materials={data.materials || []}

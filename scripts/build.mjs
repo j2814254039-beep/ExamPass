@@ -94,9 +94,13 @@ const style = [
   text('src/themes/theme-polish.css'),
   text('src/features/home/intro.css'),
   text('src/features/updates/updates.css'),
+  text('src/features/settings/tutor-templates.css'),
+  text('src/features/settings/diagnostics.css'),
   text('src/features/practice/study.css'),
+  text('src/features/materials/mind-map.css'),
 ].join('\n')
 const licenses = [
+  'd3-hierarchy/LICENSE',
   'react/LICENSE',
   'react-dom/LICENSE',
   'scheduler/LICENSE',

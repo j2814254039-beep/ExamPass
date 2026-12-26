@@ -73,3 +73,18 @@
   max-width: calc(100vw - 24px);
   text-align: center;
 }
+
+.assistant-chat .tutor-form {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.assistant-chat .tutor-form input {
+  flex: 1 1 220px;
+}
+@media (max-width: 560px) {
+  .assistant-chat .tutor-form input { flex-basis: 100%; }
+}
+.assistant-view .page-head > .row {
+  flex-wrap: wrap;
+  max-width: 100%;
+}

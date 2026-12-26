@@ -575,6 +575,7 @@ try {
 
   // Test 2: style template generation mode via background dock -> full-page review -> save
   await page.locator('.rail-import').click()
+  await click('清空文件')
   await click('按模板风格')
   await page.getByLabel('选择文件', { exact: true }).setInputFiles({
     name: '讲义.txt',
@@ -585,6 +586,8 @@ try {
     { name: '模板1.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题1：栈的特征是什么？') },
     { name: '模板2.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题2：队列的特征是什么？') },
   ])
+  // The import draft remembers the separate strategy chosen in the preceding scenario.
+  await click('一次性合并交给 AI')
   const beforeCombined = await page.evaluate(() => window.__aiCalls)
   await click('使用 DeepSeek 按模板出题')
   await dock.getByRole('button', { name: '核对题目' }).click()

@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.exampass.local" android:versionCode="10" android:versionName="0.5.3">
+    package="app.exampass.local" android:versionCode="11" android:versionName="0.5.4">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="ExamPass" android:icon="@drawable/logo"

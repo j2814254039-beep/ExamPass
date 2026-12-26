@@ -1,9 +1,10 @@
+import { layoutMarkdownParts, type MarkdownLayoutPart } from './proseLayout.ts'
 import { markdownParts, codeTokens, type MarkdownPart } from './markdown.ts'
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 
 import {copyText} from './CopyText.tsx'
 
-export function MarkdownText({text,render,copy=true,code=false,parts}:{text:string;render?:(start:number,end:number)=>ReactNode;copy?:boolean;code?:boolean;parts?:MarkdownPart[]}) {
+export function MarkdownText({text,render,copy=true,code=false,parts,prose=false}:{text:string;render?:(start:number,end:number)=>ReactNode;copy?:boolean;code?:boolean;parts?:MarkdownPart[];prose?:boolean}) {
   const [copied,setCopied]=useState<number>()
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   useEffect(()=>()=>clearTimeout(timer.current),[])
@@ -12,16 +13,20 @@ export function MarkdownText({text,render,copy=true,code=false,parts}:{text:stri
     setCopied(await copyText(text.slice(p.start,p.end)) ? p.start : -p.start - 1)
     clearTimeout(timer.current);timer.current=setTimeout(()=>setCopied(undefined),1600)
   }
-  const renderParts=(list:MarkdownPart[]):ReactNode=>list.map((p,i)=>{
+  const renderParts=(list:MarkdownLayoutPart[]):ReactNode=>list.map((p,i)=>{
     const {start,end,kind}=p
+    if(kind==='paragraph')return <span key={i} className="md-paragraph">{renderParts(p.children)}</span>
+    if(kind==='separator')return <span key={i} className="md-paragraph-sep" data-raw-start={start}>{body(start,end)}</span>
     if(kind==='block')return <span key={i} className="md-codebox">
       <span className="md-codebar" data-md-ui="true"><span>{p.language||'CODE'}</span>{copy&&<button type="button" className="md-copy" aria-label="复制代码" onClick={e=>{e.stopPropagation();void copyBlock(p)}}>{copied===start?'已复制':copied===-start-1?'请长按复制':'复制'}</button>}</span>
       <span className="md-block" data-raw-start={start}>{codeTokens(text,start,end).map(t=><span key={t.start} className={'md-syntax-'+t.kind}>{body(t.start,t.end)}</span>)}</span>
     </span>
     if(kind==='table')return <span className="md-table-scroll" key={i}><span role="table" className="md-table">{p.rows?.map((row,j)=><span key={j} role="row" className="md-row">{row.map((c,k)=><span key={k} role={j?'cell':'columnheader'} className="md-cell">{renderParts(c.children||[])}</span>)}</span>)}</span></span>
     if(kind==='rule')return <span key={i} className="md-rule" aria-hidden="true"/>
+    if(kind==='formula')return <span key={i} className="md-formula" data-display={p.block?'block':'inline'} data-raw-start={start}>{body(start,end)}</span>
     if(p.children)return <span key={i} className={'md-'+kind} data-level={p.level} data-marker={p.marker} style={kind==='list'?{'--md-indent':p.level||0} as CSSProperties:undefined}>{renderParts(p.children)}</span>
     return <span key={i} className={'md-'+kind} data-raw-start={start} title={kind==='link'?p.destination:undefined}>{body(start,end)}</span>
   })
-  return <span className="markdown-text">{renderParts(parts??markdownParts(text,code))}</span>
+  const source=parts??markdownParts(text,code)
+  return <span className={'markdown-text'+(prose?' md-prose':'')}>{renderParts(prose ? layoutMarkdownParts(text,source) : source)}</span>
 }

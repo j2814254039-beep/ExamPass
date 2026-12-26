@@ -1,3 +1,4 @@
+import { layoutMarkdownParts, needsProseLayout } from '../src/shared/proseLayout.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {markdownParts} from '../src/shared/markdown.ts'
@@ -65,4 +66,87 @@ test('numbered list can combine bold and inline code delimiters independently',(
   assert.equal(list.kind,'list');assert.equal(strong.kind,'bold');assert.equal(code.kind,'code')
   assert.equal(raw.slice(code.start,code.end),word)
  }
+})
+
+test('display layout splits explicit paragraphs without changing source ranges',()=>{
+ const raw='第一段有 **重点**。\n\n第二段继续。'
+ const parts=markdownParts(raw)
+ const layout=layoutMarkdownParts(raw,parts)
+ assert.deepEqual(layout.map(p=>p.kind),['paragraph','separator','paragraph'])
+ const first=layout[0],second=layout[2]
+ assert.equal(first.children.map(p=>raw.slice(p.start,p.end)).join(''),'第一段有 重点。')
+ assert.equal(raw.slice(layout[1].start,layout[1].end),'\n\n')
+ assert.equal(second.children.map(p=>raw.slice(p.start,p.end)).join(''),'第二段继续。')
+ assert.equal(first.children.map(p=>p.start).every((n,i,a)=>!i||n>=a[i-1]),true)
+ assert.deepEqual(markdownParts(raw),parts)
+})
+
+test('long Chinese prose without paragraphs splits only at complete sentences',()=>{
+ const sentence='这是一句用于检查长段落自然分段的中文说明。'
+ const raw=sentence.repeat(20)
+ assert.equal(needsProseLayout(raw),true)
+ const layout=layoutMarkdownParts(raw,markdownParts(raw))
+ const paragraphs=layout.filter(p=>p.kind==='paragraph')
+ assert.ok(paragraphs.length>1)
+ const pieces=paragraphs.map(p=>p.children.map(c=>raw.slice(c.start,c.end)).join(''))
+ assert.ok(pieces.every(piece=>piece.endsWith('。')))
+ assert.equal(pieces.join(''),raw)
+ let cursor=0
+ for(const p of paragraphs){
+  assert.equal(p.start,cursor)
+  assert.equal(p.end,p.children.at(-1).end)
+  cursor=p.end
+ }
+ assert.equal(cursor,raw.length)
+})
+
+test('sentence layout keeps bold emphasis whole and closes each segment on sentence punctuation',()=>{
+ const raw='开头说明。'+'**加粗关键句。**'.repeat(50)
+ const layout=layoutMarkdownParts(raw,markdownParts(raw))
+ const paragraphs=layout.filter(p=>p.kind==='paragraph')
+ assert.ok(paragraphs.length>1)
+ const strong=paragraphs.flatMap(p=>p.children).filter(p=>p.kind==='bold')
+ assert.equal(strong.length,50)
+ assert.ok(strong.every(p=>raw.slice(p.start,p.end)==='加粗关键句。'))
+ assert.ok(paragraphs.slice(0,-1).every(p=>raw.slice(p.start,p.end).endsWith('。')))
+ assert.equal(paragraphs.map(p=>p.children.map(c=>raw.slice(c.start,c.end)).join('')).join(''),raw.replaceAll('**',''))
+})
+
+test('formulas, tables and fenced code stay intact while surrounding prose is laid out',()=>{
+ const prose='这是包含公式和表格的长段中文说明。'.repeat(18)
+ const code='代码中的中文内容保持原样。\n'.repeat(18)
+ const raw=prose+'\n\n公式 $2 * 3 * 4$ 与 \\(x_1 + x_2\\) 保持完整。\n\n| 项目 | 内容 |\n|---|---|\n| 说明 | 表格里的长中文内容保持在一格中。 |\n\n```txt\n'+code+'```'
+ const parts=markdownParts(raw)
+ const formulas=parts.filter(p=>p.kind==='formula')
+ assert.deepEqual(formulas.map(p=>raw.slice(p.start,p.end)),['$2 * 3 * 4$','\\(x_1 + x_2\\)'])
+ assert.equal(parts.some(p=>p.kind==='italic'),false)
+ const layout=layoutMarkdownParts(raw,parts)
+ assert.ok(layout.some(p=>p.kind==='paragraph'))
+ for(const formula of formulas){
+  assert.ok(layout.some(p=>p.kind==='paragraph'&&p.children.some(c=>c.start<=formula.start&&c.end>=formula.end)))
+ }
+ assert.ok(layout.some(p=>p.kind==='table'&&raw.slice(p.start,p.end).includes('表格里的长中文内容')))
+ assert.ok(layout.some(p=>p.kind==='block'&&raw.slice(p.start,p.end)===code))
+})
+
+test('display math stays literal and assessment options are not prose-segmented',()=>{
+ const math='$$\n\\frac{1}{2} + x^2\n$$'
+ const parts=markdownParts(math)
+ assert.equal(parts.length,1)
+ assert.equal(parts[0].kind,'formula')
+ assert.equal(parts[0].block,true)
+ assert.equal(math.slice(parts[0].start,parts[0].end),math)
+ const environment='如 \\begin{matrix}a * b * c\\end{matrix} 所示'
+ const envParts=markdownParts(environment)
+ const env=envParts.find(p=>p.kind==='formula')
+ assert.equal(environment.slice(env.start,env.end),'\\begin{matrix}a * b * c\\end{matrix}')
+ assert.equal(envParts.some(p=>p.kind==='italic'),false)
+
+ const choices=Array.from({length:4},(_,i)=>`${'ABCD'[i]}. ${'这是一段很长的选项说明，用来确认不会被拆成多个段落。'.repeat(4)}`).join('\n')
+ assert.equal(needsProseLayout(choices),false)
+ const layout=layoutMarkdownParts(choices,markdownParts(choices))
+ assert.equal(layout.length,1)
+ assert.equal(layout[0].kind,'text')
+ const stem='题干：'+'这是一段很长的题干描述，用于确认不会按句子拆开。'.repeat(8)
+ assert.equal(needsProseLayout(stem),false)
 })

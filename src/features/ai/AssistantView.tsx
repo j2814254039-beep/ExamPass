@@ -17,6 +17,7 @@ import {
 import { KeyForm, message, type KeyProps } from '../../shared/Panels.tsx'
 import { DEFAULT_AI_CONFIG, type Data, type DialogMessage } from '../../core/quiz.ts'
 import { allRecords, storeOf, unreviewed } from './globalMemory.ts'
+import { CopyContextButton } from './CopyContextButton.tsx'
 
 const STARTERS = [
   '介绍一下 ExamPass 有哪些核心功能？',
@@ -24,6 +25,17 @@ const STARTERS = [
   '怎么使用划词标注、自定义色板和导入字体？',
   '帮我制定一份期末刷题与错题复盘计划',
 ]
+
+function assistantContext(messages: ChatSession['messages'], input: string, busy: boolean) {
+  const last = messages.at(-1)
+  const sending = busy && last?.role === 'user' ? last : undefined
+  const draft = input.trim()
+  const history = (sending ? messages.slice(0, -1) : messages).slice(-14)
+  const lines = history.map((item) => `${item.role === 'user' ? '用户' : 'AI 助手'}：${item.content}`)
+  if (sending) lines.push(`正在发送：${sending.content}`)
+  else if (draft) lines.push(`当前输入：${draft}`)
+  return lines.join('\n\n')
+}
 
 // Keep requests alive across page changes, without saving transient state in backups.
 export function useAssistantRequests(assistant?: AssistantState) {
@@ -147,7 +159,7 @@ export function AssistantView({
 
   async function send(preset?: string) {
     const q = (preset ?? input).trim()
-    if (!q || busy) return
+    if (!q || busy || !slotReady) return
     if(!requests.start(active.id))return
     setStatus('')
     const now = Date.now()
@@ -312,28 +324,33 @@ export function AssistantView({
               </div>
               {status && <small className="good">{status}</small>}
               {error && <p role="alert">{error}</p>}
-              <form
-                className="row tutor-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  send()
-                }}
-              >
-                <input
-                  type="text"
-                  aria-label="向站内 AI 助手提问"
-                  placeholder="问功能用法、复习规划，或主动询问「上次聊过什么」…"
-                  value={input}
-                  disabled={busy}
-                  onChange={(e) => setInput(e.target.value)}
-                />
-                <button className="solid" disabled={busy || !input.trim()}>
-                  <Send size={16} />
-                  发送
-                </button>
-              </form>
+
             </>
           )}
+          <form
+            className="row tutor-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              send()
+            }}
+          >
+            <input
+              type="text"
+              aria-label="向站内 AI 助手提问"
+              placeholder="问功能用法、复习规划，或主动询问「上次聊过什么」…"
+              value={input}
+              disabled={busy}
+              onChange={(e) => setInput(e.target.value)}
+            />
+            <CopyContextButton
+              build={() => assistantContext(active.messages, input, busy)}
+              disabled={!active.messages.length && !input.trim()}
+            />
+            <button className="solid" disabled={!slotReady || busy || !input.trim()}>
+              <Send size={16} />
+              发送
+            </button>
+          </form>
         </section>
       </div>
     </div>

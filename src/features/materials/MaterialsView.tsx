@@ -5,11 +5,11 @@ import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
 import {useAiRequest} from '../ai/useAiRequest.ts'
 import {aiScope} from '../ai/requestState.ts'
+import type { ReplyLimitControl } from '../ai/ReplyLimitField.tsx'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
 import {usePage} from '../practice/StudyViews.tsx'
 import { StudyScope } from '../reading/Annotations.tsx'
 import type { Annotation, Annotations } from '../reading/annotations.ts'
-import { StudyText } from '../reading/Reading.tsx'
 import { PagedStudyText } from '../reading/PagedStudyText.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -60,6 +60,7 @@ type DocEntry = {
 }
 
 export function MaterialsView({
+  replyLimit,
   banks,
   usage=[],
   materials,
@@ -75,6 +76,7 @@ export function MaterialsView({
   onOpenSettings,
   onLookup,
 }: {
+  replyLimit: ReplyLimitControl
   banks: Bank[]
   usage?:Usage[]
   materials: MaterialDoc[]
@@ -95,7 +97,6 @@ export function MaterialsView({
   const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
   const [search, setSearch] = useState('')
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set())
-  const [noteView,setNoteView]=useState<'text'|'map'>('text')
   const chapterRefs = useRef(new Map<string, HTMLElement>())
   const [jump,setJump]=useState({id:'',seq:0})
   const [selectedKey, setSelectedKey] = useState('')
@@ -605,13 +606,6 @@ export function MaterialsView({
 
                 {sortedActiveNotes.length ? (
                   <>
-                    <div className="between note-view-switch">
-                      <div className="mode" role="group" aria-label="章节资料展示方式">
-                        <button type="button" aria-pressed={noteView==='text'} onClick={()=>setNoteView('text')}>文字资料</button>
-                        <button type="button" aria-pressed={noteView==='map'} onClick={()=>setNoteView('map')}>知识结构图</button>
-                      </div>
-                      {noteView==='map'&&<small>从已有资料生成，点击节点阅读；无需 AI 额度。</small>}
-                    </div>
                     <div className="row chapter-tree-tools">
                       <button type="button" className="outline" onClick={() => setOpenChapters(new Set(sortedActiveNotes.map(n => n.section)))}>展开全部章节</button>
                       <button type="button" className="outline" onClick={() => setOpenChapters(new Set())}>折叠全部章节</button>
@@ -630,28 +624,7 @@ export function MaterialsView({
                         </button>
                         {opened && <>
                           <StudyScope onLookup={lookup} items={activeBank.annotations?.[slot]} onSave={items => onAnnotate({bankId:activeBank.id},slot,items)}>
-                            {noteView==='map'?<ChapterKnowledgeMap note={note} sourceLinks={sourceLinks}/>:<>
-                            <PagedStudyText field="summary" text={note.summary} keywords={note.keywords}/>
-                            <div className="note-topics stack">
-                              {note.topics.map((t, ti) => (
-                                <details key={ti} className="note-topic">
-                                  <summary className="note-tree-topic">
-                                    <StudyText field={"title-"+ti} text={t.title} keywords={note.keywords} copy={false}/>
-                                    {t.points?.length ? <small>{t.points.length} 个细分要点</small> : null}
-                                  </summary>
-                                  <div className="stack note-topic-content">
-                                    <PagedStudyText field={"topic-"+ti} text={t.content} keywords={note.keywords}/>
-                                    {sourceLinks(t.refs)}
-                                    {t.points?.map((point, pi) => <section className="chapter-point" key={pi}>
-                                      <h4><StudyText field={`point-title-${ti}-${pi}`} text={point.title} keywords={note.keywords}/></h4>
-                                      <PagedStudyText field={`point-${ti}-${pi}`} text={point.content} keywords={note.keywords}/>
-                                      {sourceLinks(point.refs)}
-                                    </section>)}
-                                  </div>
-                                </details>
-                              ))}
-                            </div>
-                            </>}
+                            <ChapterKnowledgeMap note={note} sourceLinks={sourceLinks}/>
                             {note.trap && <div className="trap-box">
                               <strong><AlertTriangle size={15}/> 易错提醒</strong>
                               <PagedStudyText field="trap" text={note.trap} keywords={note.keywords}/>
@@ -660,7 +633,7 @@ export function MaterialsView({
                           </StudyScope>
                           {sourceLinks(note.refs)}
                           <LinkedNoteCost rows={usage} ids={note.usageIds}/>
-                          <StudyAiPanel key={activeBank.id+':'+note.section} scope={JSON.stringify(['chapter-qa',activeBank.usageId??activeBank.id,note.section])}
+                          <StudyAiPanel replyLimit={replyLimit} key={activeBank.id+':'+note.section} scope={JSON.stringify(['chapter-qa',activeBank.usageId??activeBank.id,note.section])}
                             context={JSON.stringify({section:note.section,summary:note.summary,topics:note.topics,trap:note.trap,code:note.code})}
                             purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeBank.usageId??activeBank.id} onReturnToMaterial={()=>returnToMaterial(chapterRefs.current.get(note.section))}/>
                         </>}
@@ -784,7 +757,7 @@ export function MaterialsView({
                         <StudyScope onLookup={lookup} items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
                           <PagedStudyText field="page" text={p.text} label="原文分段目标页码"/>
                         </StudyScope>
-                        <StudyAiPanel key={activeDoc.key+':'+p.id} scope={JSON.stringify(['page-qa',activeDoc.bank?.usageId,activeDoc.key,p.id])} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
+                        <StudyAiPanel replyLimit={replyLimit} key={activeDoc.key+':'+p.id} scope={JSON.stringify(['page-qa',activeDoc.bank?.usageId,activeDoc.key,p.id])} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
                         {!focus && linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>

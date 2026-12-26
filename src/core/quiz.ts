@@ -115,6 +115,7 @@ export const THEMES: {
   },
 ]
 export type AiConfig = {
+  materialReplyTokens?: import('../features/ai/replyLimit.ts').ReplyLimit
   rate?: Rate
   apiUrl: string
   model: string

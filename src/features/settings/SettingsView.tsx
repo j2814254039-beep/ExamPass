@@ -6,6 +6,7 @@ import { Settings, type KeyProps } from '../../shared/Panels.tsx'
 import { money } from '../usage/usage.ts'
 import { UpdateSettings, type useUpdates } from '../updates/UpdateNotice.tsx'
 import { ApiGuide } from './ApiGuide.tsx'
+import { DiagnosticsPanel } from './DiagnosticsPanel.tsx'
 
 export function SettingsView({
   guiding,
@@ -85,6 +86,7 @@ export function SettingsView({
         onUpdateAssistant={onUpdateAssistant}
         continueGuide={guiding ? continueGuide : undefined}
       />
+      <DiagnosticsPanel />
     </div>
   )
 }

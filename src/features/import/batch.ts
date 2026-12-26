@@ -1,4 +1,5 @@
-import { keywordRule, keywordsFrom, noteTeachingRule } from '../reading/reading.ts'
+import { keywordsFrom } from '../reading/reading.ts'
+import { chapterNoteFormatRule } from '../ai/outputFormat.ts'
 import type { ChapterNote, Page, Question, Review } from '../../core/quiz.ts'
 import { answerHeading, fileSection, validate } from '../../core/quiz.ts'
 
@@ -291,7 +292,8 @@ export function instruction(job: Job, mode: Mode, count: number, notes: string) 
   return {
     guard: job.includeNotes
       ? guard +
-        '\n优先完整输出题目。篇幅允许时，在同一 JSON 对象末尾附加 chapterNotes 数组，每章一项，section 必须与题目的章节名一致。格式为 {"section":"章节名","summary":"一句话概括","topics":[{"title":"考点","content":"解释","points":[{"title":"细分要点","content":"说明","refs":["已给出的资料页 ID"]}]}]}。每章最多三个核心考点，按资料实际情况列细分要点，只依据该章题目的资料，不要添加练习题。无题或篇幅不足时省略该字段。' + keywordRule + noteTeachingRule
+        '\n优先完整输出题目。篇幅允许时，在同一 JSON 对象末尾附加 chapterNotes 数组，每章一项，section 必须与题目的章节名一致。格式为 {"section":"章节名","summary":"一句话概括","topics":[{"title":"考点","content":"解释","points":[{"title":"细分要点","content":"说明","refs":["已给出的资料页 ID"]}]}]}。每章最多三个核心考点，按资料实际情况列细分要点，只依据该章题目的资料，不要添加练习题。无题或篇幅不足时省略该字段。\n' +
+        chapterNoteFormatRule
       : guard,
     input:
       `【任务】\n${task}\n补充要求：${notes}` +

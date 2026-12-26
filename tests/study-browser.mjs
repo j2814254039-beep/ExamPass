@@ -120,6 +120,7 @@ try {
   console.log('Keyword preview, colors, sizing and local reading preferences OK')
   await click('导入')
   await page.evaluate(()=>{window.nextStem='新资料中的栈顶是哪一项呢？'})
+  await page.getByLabel('保存到题库').selectOption('')
   await paste.fill(text.replace('一项？','一项呢？'))
   await click('使用 DeepSeek 提取原题')
   await click('合并到已有题库',dock)

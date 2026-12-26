@@ -1,0 +1,164 @@
+.diagnostics-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.diagnostics-heading {
+  min-width: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.diagnostics-heading-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.diagnostics-heading h3 {
+  min-width: 0;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.diagnostics-heading h3 svg {
+  color: var(--accent);
+}
+.diagnostics-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.diagnostics-clear {
+  margin-left: auto;
+  color: var(--red);
+}
+.diagnostics-status,
+.diagnostics-empty {
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+}
+.diagnostics-status {
+  min-height: 1.55em;
+}
+.diagnostics-list {
+  max-height: 65dvh;
+  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diagnostics-item {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, var(--line));
+  border-radius: var(--control-radius, 10px);
+  background: var(--surface-tint, var(--wash));
+}
+.diagnostics-item-head,
+.diagnostics-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 5px 9px;
+}
+.diagnostics-item-head time,
+.diagnostics-facts {
+  color: var(--muted);
+  font-size: 11px;
+}
+.diagnostics-outcome {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 11px;
+  font-weight: 700;
+}
+.diagnostics-outcome[data-outcome='success'] { color: var(--green); }
+.diagnostics-outcome[data-outcome='partial'] { color: var(--accent); }
+.diagnostics-outcome[data-outcome='error'] { color: var(--red); }
+.diagnostics-purpose {
+  min-width: 0;
+  flex: 1 1 140px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.diagnostics-copy {
+  flex: none;
+  min-height: 30px;
+  padding-inline: 3px;
+  font-size: 12px;
+}
+.diagnostics-reason {
+  min-width: 0;
+  margin: 5px 0;
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.diagnostics-facts span {
+  overflow-wrap: anywhere;
+}
+.diagnostics-more {
+  min-width: 0;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border-color, var(--line));
+}
+.diagnostics-more summary {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+}
+.diagnostics-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 6px 12px;
+  min-width: 0;
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.diagnostics-detail div {
+  min-width: 0;
+}
+.diagnostics-detail dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+.diagnostics-detail dd {
+  min-width: 0;
+  margin: 1px 0 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .diagnostics-heading > .link {
+    min-height: 34px;
+  }
+  .diagnostics-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .diagnostics-actions > button {
+    min-width: 0;
+    padding-inline: 9px;
+    white-space: normal;
+  }
+  .diagnostics-clear {
+    margin-left: 0;
+  }
+  .diagnostics-item {
+    padding: 9px 10px;
+  }
+  .diagnostics-copy {
+    margin-left: auto;
+  }
+}

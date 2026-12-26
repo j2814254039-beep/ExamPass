@@ -11,6 +11,7 @@ try{
  const click=(name,scope=page)=>scope.getByRole('button',{name,exact:true}).click()
  await page.addInitScript(()=>{
   window.replyRequests=[]
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}},configurable:true})
   window.ExamPass={send(raw){const m=JSON.parse(raw);queueMicrotask(()=>{
    if(m.action==='request'){
      const req=JSON.parse(m.value),n=window.replyRequests.length+1
@@ -24,6 +25,12 @@ try{
  await click('跳过引导');await startOrdered(page)
  await click('问 AI')
  const tutor=page.locator('.tutor-card')
+ await page.getByLabel('提问内容').fill('请提示关键步骤')
+ await click('复制上下文',tutor)
+ const prompt=await page.evaluate(()=>window.copied)
+ assert.match(prompt,/题干[\s\S]+请提示关键步骤/)
+ assert.doesNotMatch(prompt,/## (参考答案|解析|出处)/)
+ assert.equal(await page.evaluate(()=>window.replyRequests.length),0)
  for(let i=1;i<=2;i++){
    await page.getByLabel('提问内容').fill('题目问题 '+i);await page.getByRole('button',{name:'发送问题'}).click()
    await tutor.getByText('第'+i+'次模拟回复',{exact:true}).waitFor()
@@ -35,6 +42,11 @@ try{
    await page.getByLabel('向站内 AI 助手提问').fill('站内问题 '+i);await click('发送')
    await page.getByText('第'+i+'次模拟回复',{exact:true}).waitFor()
  }
+ await page.getByLabel('向站内 AI 助手提问').fill('下一步')
+ await click('复制上下文',page.locator('.assistant-chat'))
+ const chat=await page.evaluate(()=>window.copied)
+ assert.match(chat,/第4次模拟回复[\s\S]+下一步/)
+ assert.doesNotMatch(chat,/题目问题|第1次模拟回复/)
  const assist=await page.locator('.assistant-messages .msg.assistant .reply-cost').allInnerTexts()
  assert.equal(assist.length,2);assert.match(assist[0],/¥0.03.*300 tokens/);assert.match(assist[1],/¥0.04.*400 tokens/)
  await click('资料库')
@@ -48,6 +60,8 @@ try{
  await click('查单词')
  const dict=page.getByRole('dialog',{name:'单词查询'})
  await dict.getByLabel('待查询单词').fill('zztestwordzz')
+ await click('复制上下文',dict)
+ assert.match(await page.evaluate(()=>window.copied),/zztestwordzz/)
  await click('用 AI 查询并收录',dict)
  await dict.getByText('模拟词义',{exact:true}).waitFor()
  assert.match(await dict.locator('.reply-cost').innerText(),/¥0.06.*600 tokens/)

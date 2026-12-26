@@ -1,0 +1,70 @@
+.template-settings > .between {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.template-list,
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.template-list button {
+  min-height: 60px;
+  max-width: 100%;
+  border-radius: 10px;
+  color: var(--ink);
+}
+.template-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  text-align: left;
+  padding: 9px 13px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--wash);
+  border: 1px solid var(--line);
+}
+.template-tile span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 18em;
+}
+.template-tile svg,
+.template-tile small {
+  color: var(--muted);
+}
+.template-tile small {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 400;
+}
+.template-add {
+  min-width: 60px;
+  padding-inline: 14px;
+  border: 1.5px dashed var(--border-color);
+  background: var(--paper);
+}
+.template-list button:is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  background: var(--accent-soft, var(--wash));
+}
+.template-actions {
+  margin-top: 6px;
+  justify-content: flex-end;
+}
+.template-actions .link {
+  color: var(--red);
+  margin-right: auto;
+}
+@media (max-width: 480px) {
+  .template-tile {
+    padding-inline: 10px;
+    column-gap: 7px;
+  }
+  .template-actions .outline,
+  .template-actions .solid {
+    padding-inline: 13px;
+  }
+}

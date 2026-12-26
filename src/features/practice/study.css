@@ -631,3 +631,43 @@
 }
 .note-card,.material-page-anchor{scroll-margin-top:76px}
 @media(max-width:860px){.study-ai-header.study-ai-sticky{top:60px}}
+
+.study-ai-partial {
+  padding: 10px;
+  gap: 6px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--wash);
+  font-size: 14px;
+}
+.study-ai-diagnostic {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+}
+.study-ai-diagnostic summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding-block: 6px;
+}
+.study-ai-diagnostic small {
+  display: block;
+  line-height: 1.65;
+}
+
+:root button.copy-context {
+  flex: none;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--accent);
+  padding: 5px 7px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.study-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.study-ai-actions > .outline { flex: 1 1 130px; }

@@ -9,6 +9,7 @@ try{
  page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS||15000))
  await page.addInitScript(()=>{
    window.requestCount=0;window.requests=[]
+   Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.copied=s}},configurable:true})
    window.ExamPass={send(raw){
      const m=JSON.parse(raw)
      if(m.action==='request'){window.requestCount++;window.requests.push(m)}
@@ -32,6 +33,9 @@ try{
  await page.reload()
  await click('记录')
  const summary=page.locator('.study-ai').first()
+ await click('复制上下文',summary)
+ assert.match(await page.evaluate(()=>window.copied),/学习记录[\s\S]*题干/)
+ assert.equal(await page.evaluate(()=>window.requestCount),0)
  await click('生成 AI 总结',summary)
  await page.waitForFunction(()=>window.requestCount===1)
  await click('首页');await click('记录')

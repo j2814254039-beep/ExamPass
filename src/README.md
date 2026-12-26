@@ -10,11 +10,13 @@
 | 练习设置、抽题、进度和历史记录 | `features/practice/` | PracticeSetupView、session、progress、StudyViews |
 | 答题、切题、判分与计时 | `features/practice/` | PracticeView、currentQuestion、usePractice、useQuestionTimer |
 | 输入控件、提交按钮、答案解析与答题卡 | `features/practice/` | AnswerFields、AnswerControls、AnswerFeedback、AnswerSheet |
-| 资料库、章节考点和原文定位 | `features/materials/` | MaterialsView |
+| 资料库、章节考点、思维导图和原文定位 | `features/materials/` | MaterialsView、ChapterKnowledgeMap、MindMap、mapLayout |
 | 阅读设置、关键词、标注与笔记 | `features/reading/` | Reading、Annotations、PagedStudyText、readingPages |
 | 查词、词库和授权 | `features/dictionary/` | WordLookup、dictionary、ecdict.tsv.gz |
 | AI 请求、全局记忆、助手和资料问答 | `features/ai/` | ai、globalMemory、memoryRuntime、GlobalMemorySettings、AssistantView、StudyAiPanel |
-| 设置页与 API 配置教程 | `features/settings/` | SettingsView、ApiGuide |
+| 资料选段、复制上下文与回复格式 | `features/ai/` | studyContext、studyPrompt、questionContext、CopyContextButton、outputFormat |
+| 请求诊断与回复解析 | `features/ai/` | diagnostics、completion |
+| 设置页、诊断日志与 API 配置教程 | `features/settings/` | SettingsView、DiagnosticsPanel、ApiGuide |
 | 计费与用量 | `features/usage/` | usage、UsageView |
 | 更新检查与提醒 | `features/updates/` | updates、UpdateNotice |
 
