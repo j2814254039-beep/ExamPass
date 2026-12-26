@@ -1,3 +1,4 @@
+import { questionStem, questionItem } from '../../core/questionDisplay.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { StudyText } from '../reading/Reading.tsx'
 import { Check, XCircle } from 'lucide-react'
@@ -29,7 +30,7 @@ export function AnswerFields({
   return (
     <>
       <h2 className="stem" tabIndex={-1}>
-        <StudyText field="stem" text={q.stem} />
+        <StudyText field="stem" text={questionStem(q)} />
       </h2>
       {many && <small>可选择多个选项</small>}
       {matching && <small>为左侧每一项选择对应内容，每个选项限用一次。</small>}
@@ -38,7 +39,7 @@ export function AnswerFields({
           q.left!.map((item, i) => (
             <label className="pair" key={item.id}>
               <span>
-                {item.id}. <StudyText field={'left-' + item.id} text={item.text} copy={false} />
+                {item.id}. <StudyText field={'left-' + item.id} text={questionItem(q,item,'left')} copy={false} />
               </span>
               <select
                 value={draft[i] || ''}
@@ -58,7 +59,7 @@ export function AnswerFields({
                   className={answered && !missing ? (draft[i] === q.answer.values[i] ? 'good' : 'bad') : ''}
                 >
                   {answered && !missing ? (draft[i] === q.answer.values[i] ? '正确 · ' : '错误 · ') : ''}
-                  <MarkdownText text={q.options.find((o) => o.id === draft[i])?.text ?? ''} copy={false} />
+                  <MarkdownText text={q.options.filter(o=>o.id===draft[i]).map(o=>questionItem(q,o)).join('')} copy={false} />
                 </small>
               )}
             </label>
@@ -79,7 +80,7 @@ export function AnswerFields({
               <span className={many ? 'letter square' : 'letter'}>
                 {q.type === 'true_false' ? 'AB'[i] : o.id}
               </span>
-              <StudyText field={'option-' + o.id} text={o.text} copy={false} />
+              <StudyText field={'option-' + o.id} text={questionItem(q,o)} copy={false} />
               <span className="choice-state">
                 {right ? (
                   <Check />

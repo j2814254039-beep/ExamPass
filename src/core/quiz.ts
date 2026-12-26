@@ -1,3 +1,4 @@
+import { normalizeQuestionDisplay, type QuestionDisplay } from './questionDisplay.ts'
 import type { Annotation, Annotations } from '../features/reading/annotations.ts'
 import type { AssistantState } from '../features/ai/assistant.ts'
 import type { Keyword, ReadingPrefs } from '../features/reading/reading.ts'
@@ -18,6 +19,7 @@ export type Question = {
   section?: string
   type: keyof typeof types
   stem: string
+  display?: QuestionDisplay
   options: Item[]
   left?: Item[]
   source: { kind: 'original' | 'derived'; refs: string[] }
@@ -381,7 +383,7 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
       review.push({ reason, refs: refs(q?.source?.refs) })
       continue
     }
-    const normalized: Question = { ...q, section: sectionOf(q, pages) }
+    const normalized: Question = { ...q, display: normalizeQuestionDisplay(q), section: sectionOf(q, pages) }
     const key = JSON.stringify([q.type, clean(q.stem), q.type === 'matching' ? q.left : null, q.options])
     const idx = unique.get(key)
     const prior = idx === undefined ? null : questions[idx]
@@ -393,6 +395,7 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
       if (!hasAnswer(prior) && hasAnswer(q)) questions[idx!] = {...normalized,source:{...normalized.source,refs}}
       else {
         prior.source.refs = refs
+        if (!prior.display && normalized.display) prior.display = normalized.display
         if (!prior.explanation.text && q.explanation.text && JSON.stringify(prior.answer.values) === JSON.stringify(q.answer.values))
           prior.explanation = q.explanation
       }

@@ -18,7 +18,7 @@ export function updateMemory(fn:(store:GlobalMemory,st:AssistantState)=>Partial<
 export function runtimeIndexKey(st:AssistantState){return embeddingIndexKey(st,current?.ai?.apiUrl)}
 // Bulk operations are summarized once when a completed result is saved, not per
 // subrequest; otherwise an import creates dozens of low-value memory entries.
-const NO_REQUEST_SUMMARY = new Set(['记忆整理','记忆向量化','校验模型','出题','复查出题','生成大纲','整理大纲','归类题目','章节笔记','AI 去重','图片识别'])
+const NO_REQUEST_SUMMARY = new Set(['记忆整理','记忆向量化','校验模型','出题','复查出题','生成大纲','整理大纲','归类题目','章节笔记','AI 去重','图片识别','题目重录'])
 export const isBusinessRequest=(source:Source)=>!NO_REQUEST_SUMMARY.has(source.purpose)
 export const isConversational=(source:Source)=>['AI 助手','题目追问','资料问答','学习总结','题目解析'].includes(source.purpose)
 

@@ -1,3 +1,4 @@
+import { questionStem, questionItem } from '../../core/questionDisplay.ts'
 import { ReplyCost } from '../usage/UsageView.tsx'
 import type { Usage } from '../usage/usage.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
@@ -564,7 +565,7 @@ export function BankManageView({
                             )}
                           </div>
                         </div>
-                        <p className="q-row-stem"><MarkdownText text={q.stem}/></p>
+                        <p className="q-row-stem"><MarkdownText text={questionStem(q)}/></p>
                         {q.source.kind==='original' && (q.answer.origin==='missing'||q.answer.origin==='ai'||q.answer.origin==='user') &&
                           <AnswerEditor key={q.answer.values.join('、')} q={q} save={next=>onUpdateBank(b=>({questions:b.questions.map((x,j)=>i===j?next:x)}))}/>}
                         <small className="muted">出处：{originSummary(q, bank)}</small>
@@ -635,13 +636,13 @@ export function BankManageView({
                       <small>历史作答 {e?.history?.length || 0} 次</small>
                     </div>
 
-                    <h3 className="record-stem"><MarkdownText text={q.stem}/></h3>
+                    <h3 className="record-stem"><MarkdownText text={questionStem(q)}/></h3>
 
                     {q.options.length > 0 && q.type !== 'matching' && (
                       <div className="record-options">
                         {q.options.map((o) => (
                           <span key={o.id}>
-                            <b>{o.id}.</b> <MarkdownText text={o.text}/>
+                            <b>{o.id}.</b> <MarkdownText text={questionItem(q,o)}/>
                           </span>
                         ))}
                       </div>
@@ -795,7 +796,7 @@ function AnswerEditor({q,save}:{q:Question;save:(q:Question)=>void}) {
       try { save(manualAnswer(q,value));setError('') } catch(e) { setError(e instanceof Error?e.message:String(e)) }
     }}>
       <small>选择与配对题填选项编号，多项用顿号或换行分隔；填空按顺序填写；判断题填正确或错误。保存后可重新练习，历史作答不会被改写。</small>
-      {q.options.length>0&&<p>{q.options.map(o=><span key={o.id} className="md-option-row">{o.id}. <MarkdownText text={o.text}/></span>)}</p>}
+      {q.options.length>0&&<p>{q.options.map(o=><span key={o.id} className="md-option-row">{o.id}. <MarkdownText text={questionItem(q,o)}/></span>)}</p>}
       <textarea aria-label="参考答案" value={value} onChange={e=>setValue(e.target.value)}/>
       <button className="outline" type="submit">保存参考答案</button>
       {error&&<p role="alert">{error}</p>}

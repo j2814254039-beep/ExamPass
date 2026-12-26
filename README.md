@@ -1,12 +1,12 @@
 # ExamPass
 
-**中文源码阅读入口：** [产品需求与模块追踪（0.5.9）](docs/product-requirements-0.5.9.md) · [状态流转与源码阅读指南](docs/state-flow-guide.md) · [文件目录导航](src/README.md)
+**中文源码阅读入口：** [产品需求与模块追踪（0.5.10）](docs/product-requirements-0.5.10.md) · [状态流转与源码阅读指南](docs/state-flow-guide.md) · [文件目录导航](src/README.md)
 
 
 [0.5.0 章节复习重构计划与验收场景](docs/refactor-0.5.md)
 [从真实体验到验收的 Vibe 开发指南与提示词](docs/vibe-development.md)
 
-**0.5.9 预览版** · Android / Windows x64 / 免安装 HTML
+**0.5.10 预览版** · Android / Windows x64 / 免安装 HTML
 
 把一门课的课件、练习和历年卷放进同一个题库，按章节刷题。每道题都能回查资料、阅读文字解析，也可以在题目下继续问 AI。题库、资料和作答记录保存在本机。
 
@@ -78,6 +78,6 @@ AI 答疑、解析和章节笔记会按内容长短组织段落，按需使用�
 
 ## 分享给同学
 
-构建后，把对应平台的安装包发给同学即可。也可将 `release/ExamPass-0.5.9-download-page.zip` 作为静态网站部署，分享同一个地址，用户点 Android 或 Windows 即可下载，无需代码托管账号。参见[下载页发布说明](docs/preview.md#分享下载页)。
+构建后，把对应平台的安装包发给同学即可。也可将 `release/ExamPass-0.5.10-download-page.zip` 作为静态网站部署，分享同一个地址，用户点 Android 或 Windows 即可下载，无需代码托管账号。参见[下载页发布说明](docs/preview.md#分享下载页)。
 
 安装包和预览文件由本地构建产生，不随 Git 源码提交。

@@ -1,3 +1,4 @@
+import { questionStem, questionItem } from '../../core/questionDisplay.ts'
 import { useState } from 'react'
 import { ArrowLeft, ChevronRight, FileText } from 'lucide-react'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
@@ -94,14 +95,14 @@ export function FavoritesView({
                 </div>
 
                 <h3 className="record-stem">
-                  <MarkdownText text={item.stem} />
+                  <MarkdownText text={questionStem(item)} />
                 </h3>
 
                 {item.options.length > 0 && item.type !== 'matching' && (
                   <div className="record-options">
                     {item.options.map((o) => (
                       <span key={o.id}>
-                        <b>{o.id}.</b> <MarkdownText text={o.text} />
+                        <b>{o.id}.</b> <MarkdownText text={questionItem(item,o)} />
                       </span>
                     ))}
                   </div>

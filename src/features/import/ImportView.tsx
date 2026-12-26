@@ -1,3 +1,4 @@
+import { questionStem, questionItem } from '../../core/questionDisplay.ts'
 import type { ImportReadResult } from './ImportReadToast.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
@@ -216,7 +217,7 @@ export function ReviewView({
               <span className="badge">{sectionOf(q, preview.pages)}</span>{' '}
               <span className="badge">{types[q.type]}</span>{' '}
               {q.source.kind === 'derived' && <span className="badge derived">非原题</span>}{' '}
-              {i + 1}. <MarkdownText text={q.stem} copy={false}/>
+              {i + 1}. <MarkdownText text={questionStem(q)} copy={false}/>
             </summary>
             <div className="preview-body stack">
               {q.type === 'matching' && q.left && (
@@ -225,7 +226,7 @@ export function ReviewView({
                 </p>
               )}
               {q.options.length > 0 && (
-                <p>{q.options.map(o=><span key={o.id} className="md-option-row">{o.id}. <MarkdownText text={o.text}/></span>)}</p>
+                <p>{q.options.map(o=><span key={o.id} className="md-option-row">{o.id}. <MarkdownText text={questionItem(q,o)}/></span>)}</p>
               )}
               <p>
                 <b>{q.answer.origin === 'ai' ? 'AI 参考答案：' : '参考答案：'}</b>

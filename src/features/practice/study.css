@@ -672,3 +672,14 @@
   align-items: center;
 }
 .study-ai-actions > .outline { flex: 1 1 130px; }
+
+.reimport-action { gap:8px; flex-wrap:wrap; margin-top:5px; }
+.reimport-action>.link { min-height:34px; font-size:13px; display:inline-flex; align-items:center; gap:5px; }
+.reimport-action>small { font-size:12px; }
+dialog[aria-label='单题重新录入'] { width:min(860px,94vw); background:var(--paper); }
+.reimport-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:12px; min-width:0; }
+.reimport-snapshot { min-width:0; overflow-wrap:anywhere; padding:12px; background:var(--paper); }
+.reimport-snapshot h3 { font-size:16px; }
+.reimport-decisions { flex-wrap:wrap; }
+.reimport-decisions button { flex:1 1 120px; }
+@media(max-width:680px) { .reimport-compare { grid-template-columns:minmax(0,1fr); } }

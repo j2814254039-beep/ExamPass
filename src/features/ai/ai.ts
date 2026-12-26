@@ -1,3 +1,4 @@
+import { reimportPages, validateReimport, type ReimportResult } from '../practice/questionReimport.ts'
 import { mergeOrganizedProfile, hasRepeatedUserEvidence } from './userProfile.ts'
 import type { UserProfileField } from './assistant.ts'
 import { messagePayload, validChatImages, type ChatImage } from './chatImages.ts'
@@ -478,6 +479,31 @@ export async function processJob(
     },
   )
   return usageId&&result.notes?{...result,notes:result.notes.map(n=>({...n,usageIds:[usageId!]}))}:result
+}
+
+/** Exactly one original/derived question, based only on its linked pages. */
+export async function reimportQuestion(old: Question, pages: Page[], requirement: string, bankId: string, question: number): Promise<ReimportResult> {
+  const linked=reimportPages(old,pages)
+  if(!linked.length)throw Error('没有可查证的本题资料索引，不能重新录入。')
+  let usageId:string|undefined,candidate!:Question
+  const rules=[
+    '本次操作是重录题目：只重新识别与旧题对应的这一道题，不是批量导入或新编其他题。用户的要求用于指出可能的问题，不能扩大到其他题。',
+    '资料是原文事实依据，旧题（含旧参考答案、题型、用户要求指出的问题）是定位和校对上下文，不当作原课件。优先还原原题和原答案；资料未给答案时可参考旧答案并如实标注来源，无法核实须说明或留为无答案原题。不得将旧答案冒充资料明示答案。',
+    '只输出一个合法 JSON 对象，questions 数组必须恰好一题，review 和 notice 可选。候选题 source.kind 与旧题相同，refs 只能来自这次提供的资料，必须包含至少一个原题引用。原题题干和选项保留原文字句及顺序；解释字段可合理使用 Markdown。候选题由用户核对，不直接覆盖旧题。',
+    __EXTRACTION_RULES__,
+  ].join('\n')
+  await request({purpose:'题目重录',bankId,question,section:sectionOf(old,pages)},rules,
+    [user(JSON.stringify({本次操作:'重录单道题目',用户补充要求:requirement.trim().slice(0,1000),旧题:{section:old.section,type:old.type,stem:old.stem,options:old.options,left:old.left,source:old.source,answer:old.answer,explanation:old.explanation,rubric:old.rubric},原题资料索引:old.source.refs,本题资料:material(linked)}))],
+    true,undefined,'',undefined,r=>usageId=r.id,undefined,(answer,log)=>{
+      let raw:unknown
+      try {raw=JSON.parse(answer.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/i)?.[1]??answer)}
+      catch {throw new CompletionError('重录返回的 JSON 无法读取，原题未修改。')}
+      try {candidate=validateReimport(raw,old,linked)}
+      catch(e){throw new CompletionError(e instanceof Error?e.message:'候选题校验失败，原题未修改。')}
+      log.reason='已生成一道待用户核对的重录候选题。'
+      return 'success'
+    })
+  return {candidate,usageId}
 }
 
 export async function createEmbedding(

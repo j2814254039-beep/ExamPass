@@ -1,3 +1,4 @@
+import { replaceReimportedQuestion } from './questionReimport.ts'
 import { saveGeneratedExplanation } from './questionExplanation.ts'
 import { usePage } from './StudyViews.tsx'
 import { record, type Round } from './progress.ts'
@@ -159,6 +160,12 @@ export function usePractice({
     if (!bank || !q) return
     edit(b=>saveGeneratedExplanation(b,q,entry.uid,explanation),bank.id)
   }
+  function replaceQuestion(candidate: Question) {
+    if(!bank||!q)return
+    edit(b=>replaceReimportedQuestion(b,q,entry.uid,index,candidate),bank.id)
+    setSelfCheck(false)
+    setError('')
+  }
   function readFeedback() {
     const feedback = card.current?.querySelector<HTMLElement>('.feedback')
     feedback?.focus({ preventScroll: true })
@@ -257,6 +264,7 @@ export function usePractice({
       markUnknown,
       readFeedback,
       saveExplanation,
+      replaceQuestion,
       advance,
       redo,
     },

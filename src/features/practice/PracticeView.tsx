@@ -24,6 +24,7 @@ import type { KeyProps } from '../../shared/Panels.tsx'
 import type { Practice } from './usePractice.ts'
 import { AnswerFields } from './AnswerFields.tsx'
 import { AnswerControls } from './AnswerControls.tsx'
+import { QuestionReimport } from './QuestionReimport.tsx'
 import { AnswerFeedback } from './AnswerFeedback.tsx'
 
 type PracticeProps = {
@@ -196,6 +197,7 @@ export function PracticeView({
                 </button>
               </div>
             </div>
+            <QuestionReimport key={bank.id+':'+index} bank={bank} q={q} index={index} uid={entry.uid} ready={keys.ready} usage={usage} disabled={busy} onReplace={actions.replaceQuestion} onSettings={onSettings}/>
             <StudyScope
               key={bank.id + ':' + index}
               items={entry.annotations}

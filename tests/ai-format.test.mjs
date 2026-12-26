@@ -198,7 +198,7 @@ test('structured AI output prompts are shared across business requests', async (
     assert.match(extractionRules, /\*\*重点\*\*/)
     assert.match(extractionRules, /> 易错提醒/)
     assert.match(extractionRules, /对比表格/)
-    assert.match(extractionRules, /仅 `explanation\.text` 可使用 Markdown/)
+    assert.match(extractionRules, /仅在 `explanation\.text` 与可选的 `display` 展示字段中使用 Markdown/)
     assert.match(extractionRules, /题干、选项、答案、引文\/refs、评分标准及其他字段保持纯文本原样/)
     assert.match(extractionRules, /原题不得为了排版添加或改写原文字符/)
 
@@ -237,7 +237,7 @@ test('structured AI output prompts are shared across business requests', async (
     assert.ok(system.includes(chapterNoteFormatRule))
     assert.equal(count(system, chapterNoteFormatRule), 1)
     assert.match(system, /chapterNotes/)
-    assert.match(system, /仅 `explanation\.text` 可使用 Markdown/)
+    assert.match(system, /仅在 `explanation\.text` 与可选的 `display` 展示字段中使用 Markdown/)
     assert.equal(result.questions.length, 1)
     assert.equal(result.notes?.length, 1)
     assert.equal(result.notes?.[0].section, q.section)
