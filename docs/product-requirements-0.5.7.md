@@ -1,6 +1,6 @@
 # ExamPass 产品需求说明（中文版）
 
-> **版本基线**：0.5.7，2026-12-26，基于 `775e27d`（0.5.6）及同次的按题保存 AI 解析改动（验收分支）。本文描述当前源码实现的功能与约束，不代表所有功能已在用户实际手机、所有文档及真实模型上完成验收。  
+> **版本基线**：0.5.7（并补充 0.5.8 图片问答），2026-12-26，基于 `775e27d`（0.5.6）及同次的按题保存 AI 解析改动（验收分支）。本文描述当前源码实现的功能与约束，不代表所有功能已在用户实际手机、所有文档及真实模型上完成验收。
 > **配套**：[状态流转与源码阅读指南](state-flow-guide.md) · [源码目录导航](../src/README.md) · [原始产品需求](requirements.md)
 
 ## 1. 产品定位
@@ -144,12 +144,13 @@ ExamPass 是一个面向学生的**本地优先、AI 辅助的复习工具**。�
 
 **用户需求**：独立助手会话、本题追问、针对资料提问、学习总结、复制上下文、继续回答。对话按范围区分，切页后仍保留运行状态，不因重挂载发起重复请求。
 
-**规则**：资料问答根据选段控制上下文、使用当前回复长度设置；仅该用途允许保留达到输出上限的可读部分并手动续写。学习总结根据已有学习记录，不编造统计。题目解析是题目级生成结果，区别于单次追问；生成后写回题库，并保留本次费用关联。助手完整会话与题内对话可持久化；资料问答与学习总结的临时结果保留到本次应用会话结束。
+**规则**：资料问答根据选段控制上下文、使用当前回复长度设置；仅该用途允许保留达到输出上限的可读部分并手动续写。学习总结根据已有学习记录，不编造统计。题目解析是题目级生成结果，区别于单次追问；生成后写回题库，并保留本次费用关联。0.5.8 增加可选的图片附件（上传、Android 拍照、预览、移除、压缩、每次最多 3 张），用户点击发送才传给支持图像输入的模型。图片和文字属于同一次请求；最近 3 张历史/新图片可能随对话发送，计算输入 Token。助手完整会话与题内对话（含压缩图片）可持久化；资料问答与学习总结的临时结果保留到本次应用会话结束。
 
 - [AssistantView.tsx](../src/features/ai/AssistantView.tsx) / `useAssistantRequests`、`send`
 - [StudyAiPanel.tsx](../src/features/ai/StudyAiPanel.tsx) / `run`；[studyContext.ts](../src/features/ai/studyContext.ts)、[studyPrompt.ts](../src/features/ai/studyPrompt.ts)、[questionContext.ts](../src/features/ai/questionContext.ts)
 - [ai.ts](../src/features/ai/ai.ts) / `chatWithAssistant`、`studyContextAsk`、`ask`
 - [requestState.ts](../src/features/ai/requestState.ts)、[useAiRequest.ts](../src/features/ai/useAiRequest.ts)、[completion.ts](../src/features/ai/completion.ts)。
+- 图片：[ChatImagePicker.tsx](../src/features/ai/ChatImagePicker.tsx)、[chatImages.ts](../src/features/ai/chatImages.ts)；Android 相机由 [MainActivity.java](../android/MainActivity.java) 的临时文件 Provider 与系统相机交互。
 
 ### M10 — AI 配置、人设、讲解偏好与全局记忆
 

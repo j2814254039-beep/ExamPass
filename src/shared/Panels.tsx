@@ -1,3 +1,4 @@
+import { ChatImagePicker, ChatImages, useChatImages } from '../features/ai/ChatImagePicker.tsx'
 import { useAiRequest } from '../features/ai/useAiRequest.ts'
 import { ReplyLimitField } from '../features/ai/ReplyLimitField.tsx'
 import { CopyContextButton } from '../features/ai/CopyContextButton.tsx'
@@ -841,7 +842,9 @@ export function Tutor({
   inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
   const question = bank.questions.indexOf(q)
-  const task=useAiRequest<void>(aiScope('tutor',accountOf(bank),question,q.stem))
+  const scope=aiScope('tutor',accountOf(bank),question,q.stem)
+  const task=useAiRequest<void>(scope)
+  const imageDraft=useChatImages(scope)
   const {busy,error,pending:pendingText}=task.state
   const [input, setInput] = useState('')
   const log = useRef<HTMLDivElement>(null)
@@ -852,15 +855,16 @@ export function Tutor({
     if (log.current) log.current.scrollTop = log.current.scrollHeight
   }, [messages.length, busy])
   async function send(override?: string) {
-    const text = (override ?? input).trim()
-    if (!text || busy) return
-    const pending: DialogMessage[] = [...messages, { role: 'user', content: text }]
+    const images=imageDraft.images
+    const text = (override ?? input).trim() || (images.length?'请帮我检查图片中的解题过程，指出问题并解释。':'')
+    if (!text || busy || imageDraft.loading || !keys.ready) return
+    const pending: DialogMessage[] = [...messages, { role: 'user', content: text, ...(images.length?{images}:{}) }]
     const ok=await task.run(async()=>{
       let usageId:string|undefined
       const content = await ask(data, q, bank.pages, pending, !!entry.result, entry.draft || [], accountOf(bank), question,r=>usageId=r.id)
       change({ messages: [...pending, { role: 'assistant', content, usageId }] })
     },message,text)
-    if(ok&&!override)setInput('')
+    if(ok){if(!override)setInput('');imageDraft.clear()}
   }
   return (
     <section className={expanded ? 'paper tutor-card' : 'paper tutor-card collapsed'} aria-label="本题 AI 追问">
@@ -911,11 +915,11 @@ export function Tutor({
               {messages.map((m, i) => (
                 <div key={i} className={`msg ${m.role}`}>
                   <div className="between msg-head"><small>{m.role === 'user' ? '我的提问' : 'AI 老师'}</small>{m.role==='assistant'&&<CopyButton text={m.content} label="复制回复"/>}</div>
-                  <div className="msg-body"><MarkdownText text={m.content} prose={m.role === 'assistant'}/></div>
+                  <div className="msg-body"><ChatImages images={m.images}/><MarkdownText text={m.content} prose={m.role === 'assistant'}/></div>
                   {m.role==='assistant'&&<ReplyCost row={data.usage?.find(r=>r.id===m.usageId)}/>}
                 </div>
               ))}
-              {busy && pendingText && <div className="msg user pending-message"><small>我的提问</small><p>{pendingText}</p></div>}
+              {busy && pendingText && <div className="msg user pending-message"><small>我的提问</small><ChatImages images={imageDraft.images}/><p>{pendingText}</p></div>}
               {busy && (
                 <div className="msg assistant waiting-message" role="status">
                   <small>AI 老师</small>
@@ -934,6 +938,7 @@ export function Tutor({
           {error && <p role="alert">{error}</p>}
 
           {(busy||error)&&<RequestCost row={lastAsk} />}
+          <ChatImagePicker draft={imageDraft} disabled={busy} history/>
           <form
             className="row tutor-form"
             onSubmit={(e) => {
@@ -950,7 +955,7 @@ export function Tutor({
               disabled={busy}
               onChange={(e) => setInput(e.target.value)}
             />
-            <button data-pose="chat" className="solid" aria-label="发送问题" disabled={!input.trim() || !keys.ready || busy}>
+            <button data-pose="chat" className="solid" aria-label="发送问题" disabled={(!input.trim()&&!imageDraft.images.length) || !keys.ready || busy || imageDraft.loading}>
               <Send size={18} />
               发送
             </button>

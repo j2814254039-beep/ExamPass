@@ -1,11 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.exampass.local" android:versionCode="14" android:versionName="0.5.7">
+    package="app.exampass.local" android:versionCode="15" android:versionName="0.5.8">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="ExamPass" android:icon="@drawable/logo"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true" android:allowBackup="false"
         android:fullBackupContent="false" android:dataExtractionRules="@xml/backup">
+        <provider android:name="app.exampass.local.MainActivity$CameraCaptureProvider"
+            android:authorities="app.exampass.local.chatcamera"
+            android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name=".MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">

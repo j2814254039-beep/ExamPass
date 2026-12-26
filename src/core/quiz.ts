@@ -25,7 +25,7 @@ export type Question = {
   explanation: Evidence & { text: string; comparison?: boolean; usageId?: string }
   rubric: null | (Evidence & { criteria: { criterion: string; points: number }[] })
 }
-export type DialogMessage = { role: 'user' | 'assistant'; content: string; usageId?: string }
+export type DialogMessage = { role: 'user' | 'assistant'; content: string; usageId?: string; images?: import('../features/ai/chatImages.ts').ChatImage[] }
 export type Attempt = { at?: number; ms?: number; values: string[]; correct: boolean | null; feedback?: string; usageId?: string }
 export type Entry = {
   uid?:string

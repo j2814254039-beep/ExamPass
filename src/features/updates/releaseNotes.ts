@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.8',title:'AI 图片问答',
+    announcement:'题目追问、全局助手和资料问答支持图片，可拍摄手写推导或选择相册图片，并随问题发送给支持视觉的模型。',
+    added:['支持本地选图、Android 拍照、压缩预览、发送前移除及图片与文字一起提问。','题目和全局助手聊天保存图片，续问限制图片数量；支持模型错误提示和现有用量账本。'],
+    fixed:[],
+  },
+  {
     version:'0.5.7',title:'题目 AI 解析与作答反馈',
     announcement:'无解析题目在提交后可一键生成 AI 解析，结果保存在题目内。',
     added:['缺少解析的题目提供生成 AI 解析按钮；结果随题库保存并关联单次消费。'],

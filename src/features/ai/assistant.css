@@ -88,3 +88,16 @@
   flex-wrap: wrap;
   max-width: 100%;
 }
+
+/* Shared attachment picker and history thumbnails follow the active theme. */
+.chat-image-picker { min-width:0; gap:6px; }
+.chat-image-tools { flex-wrap:wrap; gap:8px; align-items:center; }
+.chat-image-tools small { flex:1; min-width:110px; font-size:12px; }
+.chat-image-pick { position:relative; display:inline-flex; justify-content:center; align-items:center; gap:6px; min-height:34px; padding:5px 10px; font-size:13px; cursor:pointer; }
+.chat-image-pick.disabled { opacity:.55; cursor:default; }
+.chat-image-pick input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:inherit; }
+.chat-image-list { display:flex; flex-wrap:wrap; gap:8px; max-width:100%; min-width:0; }
+.chat-image-item { position:relative; min-width:0; width:min(132px,45%); display:grid; gap:3px; }
+.chat-image-item img { width:100%; max-width:100%; height:auto; max-height:160px; object-fit:contain; border:1px solid var(--border-color); border-radius:7px; background:var(--paper); }
+.chat-image-item small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--muted); }
+.chat-image-remove { position:absolute; top:4px; right:4px; background:var(--paper); border:1px solid var(--border-color); min-width:30px; min-height:30px; color:var(--ink); box-shadow:var(--panel-shadow); }

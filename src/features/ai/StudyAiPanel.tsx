@@ -1,3 +1,5 @@
+import { ChatImagePicker, ChatImages, useChatImages } from './ChatImagePicker.tsx'
+import type { ChatImage } from './chatImages.ts'
 import { ReplyLimitField, type ReplyLimitControl } from './ReplyLimitField.tsx'
 import { limitLabel } from './replyLimit.ts'
 import { CopyContextButton } from './CopyContextButton.tsx'
@@ -14,7 +16,7 @@ import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CopyButton } from '../../shared/CopyText.tsx'
 import { PagedStudyText } from '../reading/PagedStudyText.tsx'
 
-type Turn = { question: string; answer: string; costs: Usage[]; diagnostic?: Diagnostic }
+type Turn = { question: string; answer: string; costs: Usage[]; diagnostic?: Diagnostic; images?: ChatImage[] }
 
 function DiagnosticDetails({ entry }: { entry: Diagnostic }) {
   return (
@@ -52,6 +54,7 @@ export function StudyAiPanel({
   onReturnToMaterial?: () => void
 }) {
   const task = useAiRequest<Turn[]>(scope)
+  const imageDraft=useChatImages('study:'+scope)
   const { busy, error, pending } = task.state
   const replies = task.state.value ?? []
   const [question, setQuestion] = useState(pending ?? '')
@@ -66,18 +69,20 @@ export function StudyAiPanel({
   const failure = errorId ? readDiagnostics().find((entry) => entry.id === errorId) : undefined
   async function run(continuing?: number, compact = false) {
     const earlier = continuing == null ? undefined : replies[continuing]
-    const text = purpose === '学习总结' ? summaryQuestion : (earlier?.question ?? question.trim())
-    if (!text || busy || !context.trim()) return
+    const images=purpose==='资料问答'?(earlier?.images??imageDraft.images):[]
+    const text = purpose === '学习总结' ? summaryQuestion : (earlier?.question ?? question.trim()) || (images.length?'请结合资料分析图片中的内容。':'')
+    if (!text || busy || !context.trim() || imageDraft.loading) return
     if (!ready) {
       openSettings()
       return
     }
-    await task.run(
+    const ok=await task.run(
       async (previous) => {
         let cost: Usage | undefined
         let diagnostic: Diagnostic | undefined
         const answer = await studyContextAsk(context, text, purpose, bankId, (r) => (cost = r), {
           continuation: earlier?.answer,
+          images,
           compact,
           onDiagnostic: (entry) => {
             diagnostic = entry
@@ -87,12 +92,13 @@ export function StudyAiPanel({
         const next = previous?.slice() ?? []
         if (earlier && continuing != null)
           next[continuing] = { ...earlier, answer: earlier.answer + '\n\n' + answer, costs, diagnostic }
-        else next.push({ question: text, answer, costs, diagnostic })
+        else next.push({ question: text, answer, costs, diagnostic, ...(images.length?{images}:{}) })
         return next
       },
       message,
       text,
     )
+    if(ok&&continuing==null)imageDraft.clear()
   }
   return (
     <section className="card stack study-ai">
@@ -143,7 +149,7 @@ export function StudyAiPanel({
                 {open && (
                   <>
                     <div className="study-ai-question">
-                      <MarkdownText text={r.question} />
+                      <ChatImages images={r.images}/><MarkdownText text={r.question} />
                     </div>
                     <div className="study-ai-answer stack">
                       <div className="between study-ai-answer-head">
@@ -207,6 +213,7 @@ export function StudyAiPanel({
             />
           </label>
         )}
+        {purpose==='资料问答'&&<ChatImagePicker draft={imageDraft} disabled={busy}/>}
         <div className="study-ai-actions">
           <CopyContextButton
             disabled={!context.trim()}
@@ -221,7 +228,7 @@ export function StudyAiPanel({
           />
           <button
             className="outline"
-            disabled={busy || !context.trim() || (purpose === '资料问答' && !question.trim())}
+            disabled={busy || imageDraft.loading || !context.trim() || (purpose === '资料问答' && !question.trim()&&!imageDraft.images.length)}
             onClick={() => run()}
           >
             {busy ? '分析中…' : purpose === '资料问答' ? '发送资料问题' : '生成 AI 总结'}

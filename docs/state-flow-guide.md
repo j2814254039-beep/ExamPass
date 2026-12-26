@@ -1,7 +1,7 @@
 # ExamPass 状态流转与源码阅读指南
 
 > 配套：[产品需求及模块追踪表](product-requirements-0.5.7.md)  
-> 阅读基线：0.5.6（`775e27d`）及同次提交的 0.5.7 按题保存 AI 解析改动。图中英文标识对应实际代码，中文标注解释业务意义。图使用 Mermaid（GitHub Markdown 可渲染）。无 Mermaid 预览时直接阅读每图下方的步骤和状态表。
+> 阅读基线：0.5.6（`775e27d`）以及 0.5.7 按题保存 AI 解析、0.5.8 图片问答改动。图中英文标识对应实际代码，中文标注解释业务意义。图使用 Mermaid（GitHub Markdown 可渲染）。无 Mermaid 预览时直接阅读每图下方的步骤和状态表。
 
 ## 1. 源码整体架构：不要从第一行读到最后一行
 
@@ -455,3 +455,22 @@ node --experimental-strip-types --test tests/question-explanation.test.mjs
 ```
 
 测试中的输入和预期输出是理解业务规则的最好示例。浏览器开发者工具使用 React 界面、Console 和 IndexedDB（Application）观察自建示例，不要拿真实 API Key 或重要题库直接修改；先用备份或独立测试环境。
+
+### 11. 0.5.8 图片问答补充
+
+```mermaid
+flowchart LR
+    A["选择图片 / Android 拍照"] --> B["ChatImagePicker<br/>读取、压缩、预览"]
+    B --> C["本地图片草稿<br/>最多3张"]
+    C -->|"移除"| B
+    C -->|"点击发送 + scope 锁"| D["DialogMessage.images"]
+    D --> E["chatImages.messagePayload<br/>text + image_url"]
+    E --> F["ai.request"]
+    F -->|"模型支持图像"| G["模型回答 / 用量与诊断"]
+    F -->|"不支持/接口异常"| H["提示切换模型<br/>不自动重试"]
+    G --> I["消息历史或临时资料问答"]
+```
+
+图片选择本身不联网、不扣费；每张原始文件最多 15 MB，本机压缩到适合发送的 JPEG 并限制尺寸。问答历史仍按会话/题目范围隔离，模型请求最多包含最近 3 张兼容图片；更早图片不重复发送。正文和附件共用原有 Token 消费账本。图片不会进入全局记忆向量库作为原始照片，仍仅通过业务摘要参与记忆。官方 `deepseek-flash` 支持图像输入，`deepseek-v4-pro` 不支持；第三方兼容接口按其实际能力处理。
+
+文件：[ChatImagePicker.tsx](../src/features/ai/ChatImagePicker.tsx)、[chatImages.ts](../src/features/ai/chatImages.ts)、[ai.ts](../src/features/ai/ai.ts)、[Panels.tsx](../src/shared/Panels.tsx) 的 Tutor、[AssistantView.tsx](../src/features/ai/AssistantView.tsx)、[StudyAiPanel.tsx](../src/features/ai/StudyAiPanel.tsx)。[Android MainActivity.java](../android/MainActivity.java) 相机通过临时缓存文件与系统相机连接，不把图片上传给模型之外的服务。实际手机相机仍需真机验收。

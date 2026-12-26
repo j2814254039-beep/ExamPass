@@ -1,3 +1,4 @@
+import { ChatImagePicker, ChatImages, useChatImages } from './ChatImagePicker.tsx'
 import { ReplyCost } from '../usage/UsageView.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -83,6 +84,7 @@ export function AssistantView({
   const sessions: ChatSession[] = st.sessions?.length ? st.sessions : [initialSession]
   const activeId = sessions.some((s) => s.id === st.activeSessionId) ? st.activeSessionId! : sessions[0].id
   const active = sessions.find((s) => s.id === activeId) || sessions[0]
+  const imageDraft=useChatImages('assistant:'+active.id)
 
   const customProfile = st.assistantProfileId
     ? (st.profiles || []).find((p) => p.id === st.assistantProfileId)
@@ -158,8 +160,9 @@ export function AssistantView({
   }
 
   async function send(preset?: string) {
-    const q = (preset ?? input).trim()
-    if (!q || busy || !slotReady) return
+    const images=imageDraft.images
+    const q = (preset ?? input).trim() || (images.length?'请帮我检查图片中的内容并讲解。':'')
+    if (!q || busy || !slotReady || imageDraft.loading) return
     if(!requests.start(active.id))return
     setStatus('')
     const now = Date.now()
@@ -167,7 +170,7 @@ export function AssistantView({
       active.messages.length === 0 && /^(默认对话|新会话|会话 \d+)$/.test(active.title)
         ? q.slice(0, 18)
         : active.title
-    const userMsg: DialogMessage = { role: 'user', content: q }
+    const userMsg: DialogMessage = { role: 'user', content: q, ...(images.length?{images}:{}) }
     const optimistic: ChatSession = {
       ...active,
       title: nextTitle,
@@ -176,10 +179,11 @@ export function AssistantView({
     }
     saveSessions(sessions.map((s) => (s.id === active.id ? optimistic : s)), active.id)
     if (!preset) setInput('')
+    imageDraft.clear()
 
     try {
       let usageId:string|undefined
-      const reply = await chatWithAssistant(data, active, q, override,r=>usageId=r.id)
+      const reply = await chatWithAssistant(data, active, q, override,r=>usageId=r.id,images)
       const completedMessages: DialogMessage[] = [...optimistic.messages, { role: 'assistant', content: reply,usageId }]
       const updatedSession: ChatSession = {
         ...optimistic,
@@ -310,7 +314,7 @@ export function AssistantView({
                   active.messages.map((m, i) => (
                     <div key={i} className={m.role === 'user' ? 'msg user' : 'msg assistant'}>
                       <small>{m.role === 'user' ? '我' : 'AI 助手'}</small>
-                      <p><MarkdownText text={m.content}/></p>
+                      <ChatImages images={m.images}/><p><MarkdownText text={m.content}/></p>
                       {m.role==='assistant'&&<ReplyCost row={data.usage?.find(r=>r.id===m.usageId)}/>}
                     </div>
                   ))
@@ -327,6 +331,7 @@ export function AssistantView({
 
             </>
           )}
+          <ChatImagePicker draft={imageDraft} disabled={busy} history/>
           <form
             className="row tutor-form"
             onSubmit={(e) => {
@@ -346,7 +351,7 @@ export function AssistantView({
               build={() => assistantContext(active.messages, input, busy)}
               disabled={!active.messages.length && !input.trim()}
             />
-            <button className="solid" disabled={!slotReady || busy || !input.trim()}>
+            <button className="solid" disabled={!slotReady || busy || imageDraft.loading || (!input.trim()&&!imageDraft.images.length)}>
               <Send size={16} />
               发送
             </button>

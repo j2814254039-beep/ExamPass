@@ -3,6 +3,13 @@ package app.exampass.local;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.ClipData;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.database.MatrixCursor;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
+import android.provider.MediaStore;
+import java.util.UUID;
 import android.database.Cursor;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
@@ -47,6 +54,63 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newFixedThreadPool(4);
     private WebView view;
     private ValueCallback<Uri[]> chooser;
+    private Uri cameraUri;
+    private static final int CAMERA_REQUEST=53;
+    private static final String CAMERA_SUFFIX=".chatcamera";
+
+    /** Only explicitly granted, randomly named temporary capture files can be opened. */
+    public static final class CameraCaptureProvider extends ContentProvider {
+        @Override public boolean onCreate(){return true;}
+        private File file(Uri uri) {
+            if(getContext()==null || !(getContext().getPackageName()+CAMERA_SUFFIX).equals(uri.getAuthority())
+                    || uri.getPathSegments().size()!=1 || uri.getQuery()!=null || uri.getFragment()!=null)
+                throw new IllegalArgumentException("Invalid capture URI");
+            String name=uri.getLastPathSegment();
+            if(name==null || !name.matches("[0-9a-f-]{36}\\.jpg"))throw new IllegalArgumentException("Invalid capture name");
+            File target=new File(new File(getContext().getCacheDir(),"chat-camera"),name);
+            if(!target.isFile())throw new IllegalArgumentException("Unknown capture");
+            return target;
+        }
+        @Override public ParcelFileDescriptor openFile(Uri uri,String mode) throws FileNotFoundException {
+            return ParcelFileDescriptor.open(file(uri),ParcelFileDescriptor.parseMode(mode));
+        }
+        @Override public String getType(Uri uri){file(uri);return "image/jpeg";}
+        @Override public Cursor query(Uri uri,String[] projection,String selection,String[] args,String order) {
+            File f=file(uri);
+            String[] columns=projection!=null?projection:new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE};
+            Object[] values=new Object[columns.length];
+            for(int i=0;i<columns.length;i++){
+                if(OpenableColumns.DISPLAY_NAME.equals(columns[i]))values[i]="camera.jpg";
+                else if(OpenableColumns.SIZE.equals(columns[i]))values[i]=f.length();
+            }
+            MatrixCursor result=new MatrixCursor(columns,1);result.addRow(values);return result;
+        }
+        @Override public Uri insert(Uri u,ContentValues v){throw new UnsupportedOperationException();}
+        @Override public int update(Uri u,ContentValues v,String w,String[] a){throw new UnsupportedOperationException();}
+        @Override public int delete(Uri u,String w,String[] a){throw new UnsupportedOperationException();}
+    }
+
+    private boolean launchCamera() {
+        File directory=new File(getCacheDir(),"chat-camera");
+        if(!directory.isDirectory()&&!directory.mkdirs())return false;
+        File[] old=directory.listFiles();
+        if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
+        File file=new File(directory,UUID.randomUUID().toString()+".jpg");
+        try {
+            if(!file.createNewFile())return false;
+            cameraUri=new Uri.Builder().scheme("content").authority(getPackageName()+CAMERA_SUFFIX)
+                .appendPath(file.getName()).build();
+            Intent capture=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            capture.putExtra(MediaStore.EXTRA_OUTPUT,cameraUri);
+            capture.setClipData(ClipData.newRawUri("ExamPass capture",cameraUri));
+            capture.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            startActivityForResult(capture,CAMERA_REQUEST);
+            return true;
+        } catch(Exception e) {
+            if(cameraUri!=null)revokeUriPermission(cameraUri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            cameraUri=null;file.delete();return false;
+        }
+    }
     private static final int BACKUP_REQUEST=52;
     private static final class BackupExport {
         final int id;
@@ -118,9 +182,13 @@ public final class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = cb;
+                String[] accepts=p.getAcceptTypes();
+                boolean images=accepts!=null&&accepts.length>0;
+                for(String type:accepts==null?new String[0]:accepts)if(type==null||!type.startsWith("image/"))images=false;
+                if(images && p.isCaptureEnabled() && launchCamera())return true;
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
-                i.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+                i.setType(images?"image/*":"*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY, true);
                 try { startActivityForResult(i, 50); }
                 catch (android.content.ActivityNotFoundException e) { cb.onReceiveValue(null); chooser = null; }
                 return true;
@@ -197,6 +265,18 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code,result,data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if(code==CAMERA_REQUEST) {
+            Uri captured=cameraUri;cameraUri=null;
+            boolean success=false;
+            if(captured!=null) {
+                revokeUriPermission(captured,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                File file=new File(new File(getCacheDir(),"chat-camera"),captured.getLastPathSegment());
+                success=result==RESULT_OK&&file.isFile()&&file.length()>0;
+                if(!success)file.delete();
+            }
+            if(chooser!=null){chooser.onReceiveValue(success?new Uri[]{captured}:null);chooser=null;}
+            return;
+        }
         if(code==BACKUP_REQUEST) {
             BackupExport export=pendingBackup;
             pendingBackup=null;

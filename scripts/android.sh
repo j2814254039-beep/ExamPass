@@ -19,6 +19,7 @@ if [ "${EXAMPASS_PREVIEW:-0}" = "1" ]; then
   [[ "$code" =~ ^[0-9]+$ ]] && (( 10#$code > 0 && 10#$code <= 2100000000 )) || { echo "Invalid preview versionCode" >&2; exit 1; }
   sed -E -e 's/package="app.exampass.local"/package="app.exampass.local.preview"/' \
     -e 's/android:name="\.MainActivity"/android:name="app.exampass.local.MainActivity"/' \
+    -e 's/android:authorities="app.exampass.local.chatcamera"/android:authorities="app.exampass.local.preview.chatcamera"/' \
     -e 's/android:label="ExamPass"/android:label="ExamPass 验收版"/' \
     -e "s/android:versionCode=\"[0-9]+\"/android:versionCode=\"$code\"/" \
     android/AndroidManifest.xml > "$manifest"
