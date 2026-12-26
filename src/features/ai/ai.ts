@@ -13,6 +13,7 @@ import {
   snapSection,
   type Job,
   type Mode,
+  type Result,
 } from '../import/batch.ts'
 import {
   APP_MANUAL_PROMPT,
@@ -216,6 +217,7 @@ async function request(
   contextData?: Data,
   onCost?: CostObserver,
   study?: StudyOptions & { contextChars: number; sentContextChars: number },
+  checkResult?: (answer: string, log: Diagnostic) => Diagnostic['outcome'],
 ) {
   const cfg: AiConfig = {
     ...activeConfig,
@@ -266,13 +268,18 @@ async function request(
     log.status = 200
     const { text, truncated } = readCompletion(body, log, value => { usage = value })
     let answer = text
-    if (capture && !truncated) {
-      const processed = unpackMemoryReply(text,structured,source,memoryQuery)
-      recordBusinessMemory(source,processed.summary,memoryQuery,embedForState)
-      answer = processed.content
-    }
+    const processed = capture && !truncated ? unpackMemoryReply(text,structured,source,memoryQuery) : undefined
+    if (processed) answer = processed.content
     log.outcome = truncated ? 'partial' : 'success'
     log.reason = truncated ? '达到输出上限，已保留部分正文。' : '已收到回复。'
+    if (checkResult) {
+      // Receiving an HTTP response does not mean its business result is usable.
+      try { log.outcome = checkResult(answer, log) } catch (error) {
+        log.outcome = 'error'
+        throw error
+      }
+    }
+    if (processed && log.outcome !== 'error') recordBusinessMemory(source,processed.summary,memoryQuery,embedForState)
     return answer
   } catch (error) {
     if (error instanceof CompletionError) {
@@ -408,15 +415,49 @@ export async function processJob(
 ) {
   const { guard, input } = instruction(job, mode, count, notes)
   let usageId:string|undefined
-  const raw = parse(
-    await request(
-      { purpose: retry ? '复查出题' : '出题', bankId },
-      __EXTRACTION_RULES__ + '\n' + guard,
-      [user(input)],
-      true,undefined,'',undefined,r=>usageId=r.id,
-    ),
+  let result!: Result
+  await request(
+    { purpose: retry ? '复查出题' : '出题', bankId },
+    __EXTRACTION_RULES__ + '\n' + guard,
+    [user(input)],
+    true,undefined,'',undefined,r=>usageId=r.id,undefined,
+    (answer, log) => {
+      let raw: unknown
+      try {
+        // Some compatible endpoints wrap otherwise valid JSON in a Markdown fence.
+        const fenced = answer.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/i)
+        raw = JSON.parse(fenced?.[1] ?? answer)
+      } catch {
+        throw new CompletionError('接口已回复，但出题正文不是合法 JSON，无法识别题目。')
+      }
+      try {
+        // Missing optional display metadata must not discard valid, verified questions.
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          const batch = raw as Record<string, unknown>
+          if (Array.isArray(batch.questions)) raw = {
+            ...batch, review: Array.isArray(batch.review) ? batch.review : [],
+            notice: typeof batch.notice === 'string' ? batch.notice : '',
+          }
+        }
+        result = checkBatch(raw, job, mode, count)
+      } catch {
+        throw new CompletionError('接口已回复，但出题 JSON 缺少有效题目列表或结构不符。')
+      }
+      const candidates = Array.isArray((raw as { questions?: unknown })?.questions)
+        ? ((raw as { questions: unknown[] }).questions.length) : 0
+      const accepted = result.questions.length
+      log.reason = `接口已回复：候选 ${candidates} 题，通过校验 ${accepted} 题。`
+      if (!accepted) {
+        log.reason += candidates ? '未通过原题、引用、答案等校验。' : '模型没有返回题目。'
+        return 'error'
+      }
+      if (result.review.length) {
+        log.reason += '部分内容需要人工核对。'
+        return 'partial'
+      }
+      return 'success'
+    },
   )
-  const result=checkBatch(raw, job, mode, count)
   return usageId&&result.notes?{...result,notes:result.notes.map(n=>({...n,usageIds:[usageId!]}))}:result
 }
 

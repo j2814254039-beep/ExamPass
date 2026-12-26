@@ -104,6 +104,8 @@
   border-radius: 7px;
   gap: 8px;
 }
+.dock-job .between { min-width: 0; }
+.dock-job-reason { display: block; margin-top: 4px; overflow-wrap: anywhere; color: var(--muted); }
 .dock-job span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;

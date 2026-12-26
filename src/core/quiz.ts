@@ -451,7 +451,7 @@ function separateAnswerSheets(pages: Page[]) {
         if (!inAnswers) { body.push(line); continue }
         // Numbered entries need an explicit delimiter; never infer a key
         // from its position or borrow one from a different file.
-        const matches = [...line.matchAll(/(?:^|[ \t]+)(\d+)[.、．)：:]\s*(.+?)(?=[ \t]+\d+[.、．)：:]|$)/g)]
+        const matches = [...line.matchAll(/(?:^|[ \t]+)(\d+)[.、．)）：:]\s*(.+?)(?=[ \t]+\d+[.、．)）：:]|$)/g)]
         for (const match of matches) {
           const n = String(Number(match[1]))
           const value = match[2].trim()

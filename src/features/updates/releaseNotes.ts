@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.5',title:'Word 题目导入修复',
+    announcement:'修复 Word 自动编号丢失导致的题目与答案识别问题。导入失败时可查看更具体的诊断信息。',
+    added:[],
+    fixed:['DOCX 导入保留一级数字自动编号，独立答案列表按实际编号恢复，支持直接离线提取。','出题日志区分接口成功、JSON 格式异常和题目校验失败，并显示候选题与通过题数。','兼容完整 JSON 代码围栏及缺失非关键显示字段，保持题目来源、答案和引用校验。'],
+  },
+  {
     version:'0.5.4',title:'思维导图与资料问答',
     announcement:'章节导图和正文现在可以互相定位。资料问答达到长度上限时，已收到的内容会保留，你可以直接调整上限再继续回答。',
     added:[

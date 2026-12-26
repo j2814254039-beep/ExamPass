@@ -80,7 +80,7 @@ function officePages(bytes: Uint8Array, word: boolean) {
     filter: (f) => {
       if (
         word
-          ? f.name !== 'word/document.xml'
+          ? !['word/document.xml', 'word/numbering.xml'].includes(f.name)
           : !/^ppt\/(?:slides\/slide\d+\.xml|presentation\.xml|_rels\/presentation\.xml\.rels)$/.test(f.name)
       )
         return false
@@ -108,8 +108,34 @@ function officePages(bytes: Uint8Array, word: boolean) {
     paths = Array.from(ids, (s) => 'ppt/' + rels.get(s.getAttribute('r:id')))
     if (paths.some((f) => !files[f])) throw Error('课件的页面索引异常，请重新导出。')
   }
+  // DOCX list numbers are stored as paragraph properties, not w:t text.
+  // Restore only explicitly defined single-level decimal lists, including
+  // independent list instances and restart overrides. Never invent numbers
+  // for bullets, unknown numbering formats or nested headings.
+  const wordNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+  const val = (node: Element | undefined, name = 'val') => node?.getAttributeNS(wordNs, name) ?? ''
+  const child = (node: Element | undefined, name: string) =>
+    Array.from(node?.children ?? []).find(e => e.localName === name)
+  const listSpecs = new Map<string, { start: number; pattern: string }>()
+  const counters = new Map<string, number>()
+  if (word && files['word/numbering.xml']) {
+    const numbering = parse('word/numbering.xml')
+    const abstracts = new Map(Array.from(numbering.getElementsByTagNameNS(wordNs, 'abstractNum'), n => [val(n, 'abstractNumId'), n]))
+    for (const num of Array.from(numbering.getElementsByTagNameNS(wordNs, 'num'))) {
+      const id = val(num, 'numId')
+      const base = abstracts.get(val(child(num, 'abstractNumId')))
+      const level = Array.from(base?.children ?? []).find(l => l.localName === 'lvl' && val(l, 'ilvl') === '0')
+      const override = Array.from(num.children).find(l => l.localName === 'lvlOverride' && val(l, 'ilvl') === '0')
+      const spec = child(override, 'lvl') ?? level
+      const pattern = val(child(spec, 'lvlText'))
+      const rawStart = val(child(override, 'startOverride')) || val(child(spec, 'start')) || '1'
+      const start = Number(rawStart)
+      if (id && val(child(spec, 'numFmt')) === 'decimal' && /^%1[.、．)]$/.test(pattern) &&
+        Number.isSafeInteger(start) && start >= 0) listSpecs.set(id, { start, pattern })
+    }
+  }
   function paragraph(p: Element) {
-    return Array.from(p.getElementsByTagName('*'), (n) => {
+    const text = Array.from(p.getElementsByTagName('*'), (n) => {
       if (n.localName === 't') return n.textContent
       if (n.localName === 'br' || n.localName === 'cr') return '\n'
       if (n.localName === 'tab') return '\t'
@@ -117,6 +143,15 @@ function officePages(bytes: Uint8Array, word: boolean) {
     })
       .join('')
       .trim()
+    if (!word) return text
+    const props = child(child(p, 'pPr'), 'numPr')
+    const id = val(child(props, 'numId'))
+    const level = val(child(props, 'ilvl')) || '0'
+    const spec = level === '0' ? listSpecs.get(id) : undefined
+    if (!spec) return text
+    const number = counters.get(id) ?? spec.start
+    counters.set(id, number + 1)
+    return text ? spec.pattern.replace('%1', String(number)) + ' ' + text : text
   }
   if (word) {
     const xml = parse('word/document.xml')

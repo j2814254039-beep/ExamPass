@@ -149,7 +149,8 @@ export function TaskDock({
                       {task.jobs.map((job, i) => {
                         const s = task.states[i]
                         return (
-                          <div key={i} className="dock-job between">
+                          <div key={i} className="dock-job">
+                            <div className="between">
                             <span>{job.label}</span>
                             <span
                               className={
@@ -166,6 +167,13 @@ export function TaskDock({
                                   : '未提取到内容')}
                               {s?.status === 'error' && '待重试'}
                             </span>
+                            </div>
+                            {s?.status === 'error' && <small className="dock-job-reason">{s.error}</small>}
+                            {s?.status === 'done' && !s.result.questions.length && (
+                              <small className="dock-job-reason">
+                                {s.result.review[0]?.reason || s.result.notice || '模型未返回可用题目。'}
+                              </small>
+                            )}
                           </div>
                         )
                       })}

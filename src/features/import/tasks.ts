@@ -261,11 +261,14 @@ export function createTaskManager(
           const combined = combineTaskResults(t)
           questionCount = combined.questions.length
           notice = combined.notice
-          if (done === t.jobs.length && questionCount === 0) {
+          if (questionCount === 0) {
+            const reasons = [...new Set(combined.review.map(r => r.reason))].slice(0, 3)
             error =
               t.plan.mode === 'original'
                 ? '未找到可核对的完整原题。已保留「只提取原题」限制，没有补题。'
                 : '未提取到可练习的题目，请检查资料内容或调整出题设置。'
+            if (reasons.length) error += ' 核对提示：' + reasons.join('；')
+            else if (combined.notice) error += ' ' + combined.notice
           }
         } catch (e) {
           error = e instanceof Error ? e.message : '合并结果失败。'
@@ -275,7 +278,7 @@ export function createTaskManager(
           ? `以下文件处理未完成：${missedFiles.join('、')}`
           : '任务执行失败，请重试。'
       } else if (stopped) {
-        error = '已停止任务。'
+        error = '已停止剩余任务，尚未获得可保存的题目。'
       }
       const status: TaskStatus =
         done === t.jobs.length && !error
