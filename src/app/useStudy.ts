@@ -1,4 +1,11 @@
-import { newRun, type Round } from '../features/practice/progress.ts'
+import {
+  newRun,
+  roundQuestionIds,
+  runQuestionIds,
+  sessionProgress,
+  validQuestionIds,
+  type Round,
+} from '../features/practice/progress.ts'
 import { useLayoutEffect, useState } from 'react'
 import { type SessionConfig } from '../features/practice/session.ts'
 import type { Bank } from '../core/quiz.ts'
@@ -8,6 +15,15 @@ import { accountOf } from '../features/usage/usage.ts'
 import type { AppData } from './useAppData.ts'
 import type { Navigation } from './useNavigation.ts'
 import { usePractice } from '../features/practice/usePractice.ts'
+
+type PendingSession = {
+  bankId: string
+  ids: number[]
+  label: string
+  section: string
+  config?: SessionConfig
+  batchUsed?: string[]
+}
 
 export function useStudy(
   { bank, data, setData, keys, guiding, edit, update }: AppData,
@@ -31,6 +47,7 @@ export function useStudy(
   const [report, setReport] = useState<{ bankId: string; round: Round }>()
   const [removing, setRemoving] = useState('')
   const [resetTarget, setResetTarget] = useState('')
+  const [pendingSession, setPendingSession] = useState<PendingSession>()
   const [lookup, setLookup] = useState<{ initial: string; bankId?: string }>({ initial: '' })
 
   const practice = usePractice({
@@ -80,6 +97,24 @@ export function useStudy(
     update({ banks: [...data.banks, sample], active: bank?.id ?? sample.id })
     navigate('首页')
   }
+  function launchRun(
+    b: Bank,
+    ids: number[],
+    label: string,
+    section: string,
+    config?: SessionConfig,
+    batchUsed?: string[],
+  ) {
+    if (!ids.length) return
+    const target = newRun(b, ids, label, section, config, batchUsed)
+    if (config) target.practice = config
+    setData((d) => ({ ...d, active: b.id, banks: d.banks.map((t) => (t.id === b.id ? target : t)) }))
+    setPendingSession(undefined)
+    setModal(null)
+    setView('练习')
+    resetQuestion()
+    window.scrollTo(0, 0)
+  }
   function begin(
     b: Bank,
     ids: number[],
@@ -88,14 +123,69 @@ export function useStudy(
     config?: SessionConfig,
     batchUsed?: string[],
   ) {
-    if (!ids.length) return
-    const target = newRun(b, ids, label, section, config, batchUsed)
-    if (config) target.practice = config
-    setData((d) => ({ ...d, active: b.id, banks: d.banks.map((t) => (t.id === b.id ? target : t)) }))
+    const selected = validQuestionIds(b, ids)
+    if (!selected.length) return
+    launchRun(b, selected, label, section, config, batchUsed)
+  }
+  function resume(b: Bank) {
+    if (!b.run) return
+    const info = sessionProgress(b, b.run)
+    if (!info.total) return
+    setData((d) => ({
+      ...d,
+      active: b.id,
+      banks: d.banks.map((t) =>
+        t.id === b.id && t.run ? { ...t, index: info.cursor, run: { ...t.run, cursor: info.cursor } } : t,
+      ),
+    }))
+    setPendingSession(undefined)
     setModal(null)
+    setMatFocus(null)
     setView('练习')
     resetQuestion()
     window.scrollTo(0, 0)
+  }
+  function requestReplayRun(b: Bank) {
+    if (!b.run) return
+    const ids = runQuestionIds(b, b.run)
+    if (!ids.length) return
+    setPendingSession({
+      bankId: b.id,
+      ids,
+      label: b.run.label || '未完成练习',
+      section: b.run.section || 'all',
+      config: b.run.config,
+      batchUsed: b.run.batchUsed,
+    })
+    openModal('场次确认')
+  }
+  function requestReplayRound(b: Bank, round: Round) {
+    const ids = roundQuestionIds(b, round)
+    if (!ids.length) return
+    setPendingSession({
+      bankId: b.id,
+      ids,
+      label: round.label || '练习场次',
+      section: round.section || 'all',
+      config: round.config,
+      batchUsed: round.batchUsed,
+    })
+    openModal('场次确认')
+  }
+  function confirmPendingSession() {
+    const pending = pendingSession
+    if (!pending) return
+    const target = data.banks.find((b) => b.id === pending.bankId)
+    const ids = target ? validQuestionIds(target, pending.ids) : []
+    if (!target || !ids.length) {
+      setPendingSession(undefined)
+      setModal(null)
+      return
+    }
+    launchRun(target, ids, pending.label, pending.section, pending.config, pending.batchUsed)
+  }
+  function cancelPendingSession() {
+    setPendingSession(undefined)
   }
   function select(b: Bank, i: number) {
     if (b.run?.ids.includes(i)) {
@@ -149,6 +239,12 @@ export function useStudy(
     report,
     showReport,
     begin,
+    resume,
+    requestReplayRun,
+    requestReplayRound,
+    pendingSession,
+    confirmPendingSession,
+    cancelPendingSession,
     select,
     resetStudy,
     lookup,

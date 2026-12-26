@@ -40,7 +40,20 @@ test('exportBackupJson and parseBackupJson roundtrip and reject malformed backup
   assert.equal(restored.reading?.customColors?.[0].name, '公式')
 
   assert.throws(() => parseBackupJson('not json'), /JSON/)
-  assert.throws(() => parseBackupJson('{"foo":1}'), /题库数据/)
+  assert.throws(() => parseBackupJson('{"foo":1}'), /备份文件/)
+  assert.throws(() => parseBackupJson('{"banks":[]}'), /备份文件/)
+  assert.throws(() => parseBackupJson(JSON.stringify({app:'其他应用',schemaVersion:SCHEMA_VERSION,data:{banks:[example()]}})), /备份文件/)
+  assert.throws(() => parseBackupJson(JSON.stringify({app:'ExamPass',schemaVersion:SCHEMA_VERSION,data:{banks:[]}})), /没有可恢复/)
+  assert.throws(() => parseBackupJson(JSON.stringify({app:'ExamPass',schemaVersion:SCHEMA_VERSION,data:{banks:[{}]}})), /损坏/)
+  assert.throws(() => parseBackupJson(JSON.stringify({app:'ExamPass',schemaVersion:SCHEMA_VERSION+1,data:{banks:[example()]}})), /更新版本/)
+
+  assert.equal(parseBackupJson(JSON.stringify({banks:[example()],active:'sample'})).banks[0].id,'sample')
+  assert.throws(() => parseBackupJson(JSON.stringify({banks:[{questions:[null]}],active:'sample'})),/损坏/)
+  const legacy = parseBackupJson(JSON.stringify({
+    app:'ExamPass',schemaVersion:2,data:{schemaVersion:2,banks:[example()],active:'sample'}
+  }))
+  assert.equal(legacy.schemaVersion, SCHEMA_VERSION)
+  assert.equal(legacy.banks[0].id, 'sample')
 })
 
 test('user dictionary additions persist in backups without the old 100 entry cap', () => {

@@ -53,6 +53,9 @@ export function StudyPages({
   const {
     practice,
     begin,
+    resume,
+    requestReplayRun,
+    requestReplayRound,
     select,
     report,
     showReport,
@@ -104,7 +107,7 @@ export function StudyPages({
             update({ active: b.id })
             navigate('题库')
           }}
-          resume={(b) => select(b, b.run!.cursor)}
+          resume={resume}
           actions={(b) => (
             <div className="between">
               <button className="bank-cost link" onClick={() => openLedger(accountOf(b))}>
@@ -131,6 +134,9 @@ export function StudyPages({
         <LearningHistory
           banks={data.banks}
           open={showReport}
+          resume={resume}
+          replayRun={requestReplayRun}
+          replayRound={requestReplayRound}
           ready={ready}
           openSettings={() => navigate('设置')}
         />
@@ -149,6 +155,7 @@ export function StudyPages({
           continueBatch={(config, ids, used) =>
             begin(reporting, ids, sessionSummary(config, ids.length), config.section, config, used)
           }
+          replay={() => requestReplayRound(reporting, report.round)}
           back={() => {
             update({ active: reporting.id })
             navigate('题库')

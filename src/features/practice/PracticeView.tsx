@@ -197,7 +197,7 @@ export function PracticeView({
                 </button>
               </div>
             </div>
-            <QuestionReimport key={bank.id+':'+index} bank={bank} q={q} index={index} uid={entry.uid} ready={keys.ready} usage={usage} disabled={busy} onReplace={actions.replaceQuestion} onSettings={onSettings}/>
+            <QuestionReimport key={'reimport:'+bank.id+':'+index} bank={bank} q={q} index={index} uid={entry.uid} ready={keys.ready} usage={usage} disabled={busy} onReplace={actions.replaceQuestion} onSettings={onSettings}/>
             <StudyScope
               key={bank.id + ':' + index}
               items={entry.annotations}

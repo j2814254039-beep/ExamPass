@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { AppData } from './useAppData.ts'
 import type { Navigation } from './useNavigation.ts'
 import type { Study } from './useStudy.ts'
+import { sessionProgress } from '../features/practice/progress.ts'
 
 export function AppDialogs({
   app,
@@ -17,14 +18,33 @@ export function AppDialogs({
   sheet: ReactNode
 }) {
   const { modal, closeModal } = nav
-  const { lookup, resetTarget, removing, removeBank, resetProgress } = study
+  const {
+    lookup,
+    resetTarget,
+    removing,
+    removeBank,
+    resetProgress,
+    pendingSession,
+    confirmPendingSession,
+    cancelPendingSession,
+  } = study
   const { data, bank, stored, setStored, keys } = app
   const { ready } = keys
   const resetBankObj = data.banks.find((b) => b.id === (resetTarget || bank?.id)) || bank
+  const pendingBank = data.banks.find((b) => b.id === pendingSession?.bankId)
+  const pendingProgress = pendingBank?.run ? sessionProgress(pendingBank, pendingBank.run) : undefined
 
   if (!modal) return null
+  if (modal === '场次确认' && (!pendingSession || !pendingBank)) return null
   return (
-    <Panel key={modal} title={modal} close={closeModal}>
+    <Panel
+      key={modal}
+      title={modal === '场次确认' ? '重刷当前场次' : modal}
+      close={() => {
+        if (modal === '场次确认') cancelPendingSession()
+        closeModal()
+      }}
+    >
       {modal === '单词查询' && (
         <WordLookup
           ready={ready}
@@ -54,6 +74,33 @@ export function AppDialogs({
             </button>
           )}
         </>
+      )}
+      {modal === '场次确认' && pendingSession && pendingBank && (
+        <div className="stack">
+          <p>重刷当前场次「{pendingSession.label}」？</p>
+          <p>
+            将按原顺序重刷仍可用的 {pendingSession.ids.length} 道题。
+            {pendingBank.run && pendingProgress && pendingProgress.done < pendingProgress.total
+              ? ` 当前未完成场次「${pendingBank.run.label || '未完成练习'}」已答 ${pendingProgress.done}/${pendingProgress.total} 题，确认后会结束并替换它。`
+              : ''}
+          </p>
+          <small>这组题当前的作答结果和未提交草稿会清空。已提交历史、错题、收藏、笔记和问答都会保留。</small>
+          <div className="row">
+            <button
+              type="button"
+              className="outline"
+              onClick={() => {
+                cancelPendingSession()
+                closeModal()
+              }}
+            >
+              取消
+            </button>
+            <button type="button" className="solid" onClick={confirmPendingSession}>
+              确认重刷
+            </button>
+          </div>
+        </div>
       )}
       {modal === '删除题库' && (
         <>

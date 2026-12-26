@@ -49,6 +49,35 @@
 .bank-link:hover {
   background: var(--wash);
 }
+.unfinished-sessions { gap: 10px; }
+.unfinished-sessions > .between { align-items: baseline; }
+.session-list { display: grid; gap: 10px; min-width: 0; }
+.session-row.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+.session-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 10px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+}
+.session-main strong { font-size: 17px; overflow-wrap: anywhere; }
+.session-main > span, .session-main > progress { grid-column: 1 / -1; width: 100%; }
+.session-main > span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.session-main:hover { background: var(--wash); }
+.session-actions { display: flex; align-items: center; gap: 8px; padding: 12px 14px 12px 0; }
+.session-actions button { min-width: 0; white-space: normal; }
 .study-bank > .between {
   margin: auto 18px 10px;
   flex-wrap: wrap;
@@ -104,6 +133,10 @@
   .bank-link {
     padding: 16px;
   }
+  .session-row.card { grid-template-columns: minmax(0, 1fr); }
+  .session-main { padding: 14px; }
+  .session-actions { padding: 0 14px 14px; }
+  .session-actions button { width: 100%; justify-content: center; }
   .paper .foot .solid {
     min-width: 108px;
   }

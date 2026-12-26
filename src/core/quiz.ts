@@ -394,7 +394,7 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
       const refs = [...new Set([...prior.source.refs, ...q.source.refs])]
       if (!hasAnswer(prior) && hasAnswer(q)) questions[idx!] = {...normalized,source:{...normalized.source,refs}}
       else {
-        prior.source.refs = refs
+        prior.source = { ...prior.source, refs }
         if (!prior.display && normalized.display) prior.display = normalized.display
         if (!prior.explanation.text && q.explanation.text && JSON.stringify(prior.answer.values) === JSON.stringify(q.answer.values))
           prior.explanation = q.explanation
@@ -484,6 +484,20 @@ function separateAnswerSheets(pages: Page[]) {
   }
   return { heads, keys, questionCounts }
 }
+// Extract only explicitly labelled prose. Do not consume the next section
+// when a Word paragraph also contains its heading or instructions.
+const explanationLabel = /^\s*(?:答案解析|解析|详解|解题思路|explanation|solution|rationale)\s*[:：]\s*/i
+export function materialExplanation(text: string) {
+  const lines = text.split(/\r?\n/)
+  const index = lines.findIndex(line => explanationLabel.test(line))
+  if (index < 0) return ''
+  const rest = lines.slice(index + 1)
+  const boundary = rest.findIndex(line =>
+    /^[A-Z][A-Z &-]{5,}$/.test(line.trim()) ||
+    /^(?:#{1,6}\s|(?:section|chapter|part|unit)\s+[\dA-Z]+\b|第.{1,8}[章节部分]|\d+[.、．)]\s*|(?:answer|答案|题目)\s*[:：])/i.test(line.trim()))
+  return [lines[index].replace(explanationLabel, ''), ...rest.slice(0, boundary < 0 ? rest.length : boundary)].join('\n').trim()
+}
+
 export function localExtract(pages: Page[]) {
   const questions: Question[] = []
   const review: Review[] = []
@@ -493,10 +507,8 @@ export function localExtract(pages: Page[]) {
     const source = { kind: 'original' as const, refs: info.refs }
     const section = fileSection(page.file) || undefined
     for (const part of splitQuestions(sheets.heads.get(page.id) ?? page.text)) {
-      const lines = part
-        .split(/\n/)
-        .map((s) => s.trim())
-        .filter(Boolean)
+      const rawLines = part.split(/\n/).filter(s => s.trim())
+      const lines = rawLines.map(s => s.trim())
       const table = matchTable(lines)
       if (table) {
         const { left, options, values, stem } = table
@@ -522,14 +534,15 @@ export function localExtract(pages: Page[]) {
       const n = number ? String(Number(number)) : ''
       const tail = n && sheets.questionCounts.get(file)?.get(n) === 1 ? sheets.keys.get(file)?.get(n) : null
       if (inline === 0) continue
-      const a = inline > 0 ? inline : lines.length
+      const explanationIndex = lines.findIndex(line => explanationLabel.test(line))
+      const a = inline > 0 ? inline : explanationIndex > 0 ? explanationIndex : lines.length
       const key = inline > 0 ? lines[a].replace(/^[^：:]*[：:]\s*/, '').trim() : tail?.value || ''
       const answerInfo = inline > 0 ? info : tail ? { ...info, refs: [tail.ref] } : info
-      const expl = inline > 0 ? lines[a + 1]?.match(/^(?:解析|explanation)\s*[:：]\s*(.*)/i)?.[1] : undefined
+      const expl = explanationIndex > 0 ? materialExplanation(rawLines.slice(explanationIndex).join('\n')) : ''
       const from = lines.slice(0, a).findIndex((l) => /^[A-Z][.、．:：)]\s*.+$/.test(l))
-      const stem = lines
+      const stem = rawLines
         .slice(0, from > 0 ? from : a)
-        .join('\n')
+        .join('\n').trim()
         .replace(/^(?:\d+[.、．)]|题目[：:])\s*/, '')
       let type: Question['type'],
         values: string[],
@@ -550,7 +563,7 @@ export function localExtract(pages: Page[]) {
         else continue
         questions.push({ section, stem, type, options, source,
           answer: { origin:'missing', refs:[], values:[] },
-          explanation:{...info,text:''}, rubric:null })
+          explanation:{...info,text:expl}, rubric:null })
         continue
       }
       if (from > 0) {

@@ -33,6 +33,8 @@ try{
  await page.reload();await startOrdered(page)
  await page.locator('.stem .md-codebox').waitFor()
  assert.equal(await page.locator('.stem .md-codebar').innerText(),'C\n复制')
+ assert.equal(await page.locator('.paper > .reimport-action').count(),1)
+ assert.equal(await page.getByRole('button',{name:'重新录入',exact:true}).count(),1)
  await click('重新录入')
  await page.getByRole('textbox',{name:'补充重录要求'}).fill('核对本题代码')
  await click('开始重录当前题')
@@ -52,6 +54,16 @@ try{
   const state=await new Promise(resolve=>{const r=db.transaction('study').objectStore('study').get('state');r.onsuccess=()=>resolve(r.result)})
   db.close();return state.banks[0].questions[0].explanation.text.includes('重新核对的解析')
  })
+ const assertCurrentEntry=async stem=>{
+  await page.waitForFunction(text=>document.querySelector('.paper .stem')?.textContent?.includes(text),stem)
+  assert.equal(await page.locator('.paper > .reimport-action').count(),1)
+  assert.equal(await page.getByRole('button',{name:'重新录入',exact:true}).count(),1)
+ }
+ await click('跳过');await assertCurrentEntry(data.banks[0].questions[1].stem)
+ await click('跳过');await assertCurrentEntry(data.banks[0].questions[2].stem)
+ await click('跳过');await assertCurrentEntry(data.banks[0].questions[3].stem)
+ await click('上一题');await assertCurrentEntry(data.banks[0].questions[2].stem)
+ await click('首页');await click('练习');await assertCurrentEntry(data.banks[0].questions[2].stem)
  assert.deepEqual(errors,[])
- console.log('PASS: single-question candidate, reject/confirm and persisted formatted code at 390px')
+ console.log('PASS: single-question candidate, reject/confirm, persisted formatted code and one current-question entry across navigation at 390px')
 }finally{await browser.close()}

@@ -84,7 +84,10 @@ function App(props: AppProps) {
         return true
       }
       if (modal) {
-        if (!busy) setModal(null)
+        if (!busy) {
+          if (modal === '场次确认') study.cancelPendingSession()
+          setModal(null)
+        }
         return true
       }
       if (view === '资料库' && matFocus) {
@@ -216,20 +219,8 @@ function App(props: AppProps) {
             if(docs.length)void recordStudyAggregate('资料导入',`读入 ${docs.length} 份资料：${docs.slice(0,2).map(doc=>doc.name.split('/').pop()?.slice(0,48)).join('、')}${docs.length>2?' 等':''}。`,undefined,docs[0].id)
           }}
           onDeleteMaterial={(id) => update({ materials: (data.materials || []).filter((m) => m.id !== id) })}
-          onSaveNotes={(bankId, notes) =>
-            edit(
-              (b) => ({
-                notes: [
-                  ...notes,
-                  ...(b.notes ?? []).filter(
-                    (n) =>
-                      b.annotations?.['chapter:' + n.section]?.length &&
-                      !notes.some((next) => next.section === n.section),
-                  ),
-                ],
-              }),
-              bankId,
-            )
+          onSaveNotes={(bankId, updateNotes) =>
+            edit((b) => ({ notes: updateNotes(b.notes) }), bankId)
           }
           onAnnotate={(owner, slot, items) => {
             if (owner.bankId)

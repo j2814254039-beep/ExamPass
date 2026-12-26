@@ -46,3 +46,18 @@ test('merging notes keeps previous keywords and adds new ones once', () => {
   const merged = mergeBank(mergeBank(bank, incoming), incoming)
   assert.equal(merged.notes[0].keywords.length, bank.notes[0].keywords.length + 1)
 })
+
+test('chapter highlights survive missing or loosely formatted keyword output without changing the note', () => {
+  const raw = {
+    summary: '采用**逆序访问**。',
+    topics: [{title:'顺序栈', content:'顺序栈用数组组织元素。'}],
+    trap:'不要混淆**栈顶指针**和容量。',
+  }
+  const note = chapterNote(raw, '数据结构', [])
+  assert.deepEqual(note.keywords, [
+    {term:'栈顶指针',kind:'trap'}, {term:'逆序访问',kind:'focus'}, {term:'顺序栈',kind:'concept'},
+  ])
+  assert.equal(note.summary, raw.summary)
+  assert.deepEqual(chapterNote({...raw,keywords:['顺序栈',{term:'**逆序访问**',kind:'重点'},'不存在']}, '栈', []).keywords,
+    [{term:'顺序栈',kind:'concept'},{term:'逆序访问',kind:'focus'}])
+})

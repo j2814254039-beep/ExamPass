@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.11',title:'原题核对与场次续练',
+    announcement:'AI 导入时优先保留原解析，旧题库也可以检查漏题。从记录继续未完成的练习，或重刷同一组题。',
+    added:['错题本支持组合筛选，练习场次支持分页、续练和重刷。','章节资料可选择一章或多章重新整理，保留未选章节与已有批注。','题库管理可预览并补回有明确原文依据的漏题与解析。'],
+    fixed:['切换题目时只显示一个重新录入入口。','加强代码题和原解析的核对，改善章节重点、概念与易错标注。','修复部分 PDF 英文单词粘连，恢复备份前可核对数量并取消覆盖。'],
+  },
+  {
     version:'0.5.10',title:'单题重录与题面格式',
     announcement:'有原文索引的题目可单独重录，输入要求并对比后再决定保留哪题。AI 导入时按题面代码语言和数学表达式添加展示格式。',
     added:['原题与重录候选并排核对，支持自定义要求、保留原题或确认替换；无资料索引时禁止重录。','题干、选项与配对左项增加独立 Markdown 展示字段：代码块标注语言、行内代码与数学公式。'],

@@ -1,5 +1,6 @@
 import type { Bank, Entry } from '../../core/quiz.ts'
 import { hasAnswer, responseCount } from '../../core/quiz.ts'
+import { sessionProgress } from './progress.ts'
 
 const empty: Entry = {}
 
@@ -8,11 +9,9 @@ export function currentQuestion(bank?: Bank) {
   const questions = bank?.questions ?? []
   const entries = bank?.entries ?? {}
   const activeScope = bank?.run
-  const allowed = activeScope?.ids.filter((i) => questions[i]) ?? []
-  const index =
-    activeScope && allowed.includes(activeScope.cursor)
-      ? activeScope.cursor
-      : (allowed[0] ?? bank?.index ?? 0)
+  const active = bank && activeScope ? sessionProgress(bank, activeScope) : undefined
+  const allowed = active?.ids ?? []
+  const index = active?.cursor ?? bank?.index ?? 0
   const q = bank && questions[index]
   const entry = entries[index] || empty
   const result = entry.result
@@ -32,8 +31,8 @@ export function currentQuestion(bank?: Bank) {
       : matching
         ? []
         : (q?.options ?? [])
-  const pos = allowed.indexOf(index)
-  const done = allowed.filter((i) => entries[i]?.result).length
+  const pos = (active?.pos ?? 0) - 1
+  const done = active?.done ?? 0
   const next = pos < allowed.length - 1 ? allowed[pos + 1] : allowed.find((i) => !entries[i]?.result)
   const canSubmit =
     !!q &&

@@ -621,7 +621,7 @@ try {
   await page.getByLabel('重复惩罚 (-2~2)').fill('0.2')
   await page.locator('.advanced-ai-card > summary').click()
   await page.getByLabel('人设提示词（System Prompt）').fill('你是耐心的指导老师。')
-  assert.equal(await page.getByLabel('启用全局 AI 人设（默认关闭）').isChecked(),false)
+  assert.equal(await page.getByLabel('启用全局 AI 人设（默认开启）').isChecked(),true)
   await page.locator('section').filter({has:page.getByRole('heading',{name:'AI 渠道与参数'})}).getByRole('button',{name:'恢复默认',exact:true}).click()
   assert.equal(await page.getByLabel('模型名称（Model）').inputValue(), 'deepseek-flash')
   assert.equal(await main.getByText(/连接成功，Key 有效/).count(), 0)

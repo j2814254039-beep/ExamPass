@@ -466,7 +466,9 @@ export async function processJob(
       const candidates = Array.isArray((raw as { questions?: unknown })?.questions)
         ? ((raw as { questions: unknown[] }).questions.length) : 0
       const accepted = result.questions.length
-      log.reason = `接口已回复：候选 ${candidates} 题，通过校验 ${accepted} 题。`
+      const restored = result.recovery
+      log.reason = `接口已回复：候选 ${candidates} 题，通过校验 ${accepted - (restored?.added ?? 0)} 题。`
+      if (restored) log.reason += `按原文补回 ${restored.added} 题、${restored.explanations} 条解析，共 ${accepted} 题。`
       if (!accepted) {
         log.reason += candidates ? '未通过原题、引用、答案等校验。' : '模型没有返回题目。'
         return 'error'
@@ -982,7 +984,7 @@ export async function generateChapterNotes(
   const out = new Array<ChapterNote>(sections.length)
   const prompt = [
     '你是资深课程助教。根据本章节关联的资料片段和题目要点，整理一份详细、层级清晰的考前复习资料（中文为主，保留英文术语和关键代码），只依据本章所给资料；资料片段不完整时明确说明，不虚构结论或出处。',
-    '仅返回合法 JSON：{"summary":"本章范围和核心线索","topics":[{"title":"核心知识点","content":"知识点概括及重要性","refs":["资料页ID"],"points":[{"title":"细分知识点","content":"详细解释定义、原理、步骤、条件、对比、例子或公式，按需分段","refs":["资料页ID"]}]}],"trap":"典型易错点与原因（可选）","code":"关键代码或公式示例（可选）"}。',
+    '仅返回合法 JSON：{"summary":"本章范围和核心线索","keywords":[{"term":"正文原样短语","kind":"focus"}],"topics":[{"title":"核心知识点","content":"知识点概括及重要性","refs":["资料页ID"],"points":[{"title":"细分知识点","content":"详细解释定义、原理、步骤、条件、对比、例子或公式，按需分段","refs":["资料页ID"]}]}],"trap":"典型易错点与原因（可选）","code":"关键代码或公式示例（可选）"}。',
     '有足够材料时每章整理 4～10 个主要知识点，每个知识点列 2～6 个有实际内容的细分要点；资料不足时少列，不凑数。refs 只能使用输入中的资料页 ID。优先覆盖章节全面性和易考点，不要仅罗列题干或重复同一句话。',
     chapterNoteFormatRule,
   ].join('\n')
@@ -992,9 +994,14 @@ export async function generateChapterNotes(
     while (cursor < sections.length) {
       const idx = cursor++
       const [section, qs] = sections[idx]
-      const refIds = new Set(qs.flatMap(q => [...q.source.refs, ...q.answer.refs, ...q.explanation.refs]))
-      for (const p of pages) if (fileSection(p.file) === section) refIds.add(p.id)
-      const refPages = pages.filter(p => refIds.has(p.id))
+      const refIds = new Set(qs.flatMap(q => [
+        ...q.source.refs,
+        ...q.answer.refs,
+        ...q.explanation.refs,
+        ...(q.rubric?.refs ?? []),
+      ]))
+      const refPages = pages.filter(p => refIds.has(p.id) || fileSection(p.file) === section)
+      for (const p of refPages) refIds.add(p.id)
       // Cover the full chapter rather than just its first pages/questions.
       const sample = <T,>(list: T[], limit: number) => list.length <= limit ? list
         : Array.from({ length: limit }, (_, i) => list[Math.round(i * (list.length - 1) / (limit - 1))])

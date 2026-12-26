@@ -27,6 +27,8 @@ import {
 import { organizeSections, recordStudyAggregate } from '../ai/ai.ts'
 import { message } from '../../shared/Panels.tsx'
 import { originSummary, sectionOf, sortSections, types, type Bank, type Entry, type Question } from '../../core/quiz.ts'
+import { repairBank } from '../import/recovery.ts'
+import { BankRepairPreview, type BankRepairResult } from './BankRepairPreview.tsx'
 
 export type ManageTab = 'chapters' | 'wrong' | 'types'
 export type PracticeScope = {
@@ -49,6 +51,15 @@ function removeQuestionFromBank(bank: Bank, targetIdx: number): Partial<Bank> {
   })
   const nextIndex = Math.max(0, Math.min(bank.index > targetIdx ? bank.index - 1 : bank.index, questions.length - 1))
   return { questions, entries, index: nextIndex,run:undefined }
+}
+
+function unchangedSource(bank: Bank, snapshot: Bank) {
+  return bank.id === snapshot.id && bank.pages === snapshot.pages &&
+    bank.questions === snapshot.questions && bank.review === snapshot.review
+}
+
+function questionRecallKey(q: Question) {
+  return JSON.stringify([q.type, q.stem, q.options, q.left, q.source, q.answer, q.rubric])
 }
 
 export function BankManageView({
@@ -93,6 +104,11 @@ export function BankManageView({
   const orgErr=localOrgErr||orgTask.state.error
   const orgBackup=orgTask.state.value?.backup
   const orgMsg=!organizing?orgTask.state.value?.info:undefined
+  const [repairPreview,setRepairPreview]=useState<{
+    bank:Bank
+    result:BankRepairResult
+  }|null>(null)
+  const [repairMessage,setRepairMessage]=useState<{text:string;error?:boolean}|null>(null)
 
   async function runOrganize() {
     if (organizing || bank.questions.length < 2) return
@@ -122,8 +138,44 @@ export function BankManageView({
 
   function undoOrganize() {
     if (!orgBackup) return
-    onUpdateBank(b=>({questions:b.questions.map((q,i)=>orgBackup[i]?.stem===q.stem?{...q,section:orgBackup[i].section}:q)}))
+    const sections=new Map(orgBackup.map(q=>[questionRecallKey(q),q.section]))
+    onUpdateBank(b=>({questions:b.questions.map(q=>{
+      const key=questionRecallKey(q)
+      return sections.has(key)?{...q,section:sections.get(key)}:q
+    })}))
     orgTask.setValue({backup:null,info:'已撤销上次 AI 整理，恢复为原来的章节分类。'})
+  }
+
+  function checkMissingQuestions() {
+    if (organizing) return
+    setRepairMessage(null)
+    try {
+      const result=repairBank(bank)
+      setRepairPreview({bank,result})
+    } catch (e) {
+      setRepairMessage({error:true,text:e instanceof Error?e.message:'检查漏题失败，请重试。'})
+    }
+  }
+
+  function confirmRepair() {
+    if (!repairPreview) return
+    const {bank:snapshot,result}=repairPreview
+    if (!unchangedSource(bank,snapshot)) {
+      setRepairPreview(null)
+      setRepairMessage({error:true,text:'题库已在预览后发生变化，未写入。请重新检查漏题。'})
+      return
+    }
+    onUpdateBank(b=>unchangedSource(b,snapshot)?{
+      questions:result.questions,
+      review:result.review,
+    }: {})
+    setRepairPreview(null)
+    const done=[]
+    if(result.added.length) done.push(`追加 ${result.added.length} 道题`)
+    if(result.explanations) done.push(`为 ${result.explanations} 道旧题补回解析`)
+    setRepairMessage({
+      text:`已${done.join('，')||'完成检查'}，已保留原作答和历史。`,
+    })
   }
 
   const items = bank.questions.map((q, i) => ({
@@ -139,14 +191,18 @@ export function BankManageView({
   const wrongItems = items.filter((x) => x.e?.wrong)
   const gradedCount = answered.filter(x=>lastAnswer(x.e)?.correct !== null).length
   const rate = gradedCount ? Math.round((correctCount / gradedCount) * 100) : 0
+  const keyword=search.trim().toLowerCase()
+  const filterActive=sectionFilter!=='all'||typeFilter!=='all'||originFilter!=='all'||!!keyword
 
   const matchFilters = (x: (typeof items)[number]) =>
     (sectionFilter === 'all' || x.section === sectionFilter) &&
     (typeFilter === 'all' || x.q.type === typeFilter) &&
     (originFilter === 'all' || x.q.source.kind === originFilter) &&
-    (!search.trim() ||
-      x.q.stem.toLowerCase().includes(search.trim().toLowerCase()) ||
-      x.section.toLowerCase().includes(search.trim().toLowerCase()))
+    (!keyword ||
+      x.q.stem.toLowerCase().includes(keyword) ||
+      x.section.toLowerCase().includes(keyword) ||
+      x.q.options.some((item) => item.text.toLowerCase().includes(keyword)) ||
+      (x.q.left??[]).some((item) => item.text.toLowerCase().includes(keyword)))
 
   const filteredItems = items.filter(matchFilters)
   const filteredWrong = wrongItems.filter(matchFilters)
@@ -198,15 +254,45 @@ export function BankManageView({
     }))
   }
 
-  function startFilteredPractice() {
-    if (!filteredItems.length) return
-    const parts = [
+  function clearFilters() {
+    setSearch('')
+    setSectionFilter('all')
+    setTypeFilter('all')
+    setOriginFilter('all')
+  }
+
+  function filterParts() {
+    return [
       sectionFilter !== 'all' ? sectionFilter : '',
       typeFilter !== 'all' ? types[typeFilter] : '',
       originFilter === 'original' ? '仅原题' : originFilter === 'derived' ? '仅非原题' : '',
+      keyword ? `关键词：${search.trim().slice(0, 24)}` : '',
     ].filter(Boolean)
+  }
+
+  function startFilteredPractice() {
+    if (!filteredItems.length) return
+    const parts = filterParts()
     const scope:PracticeScope={bankId:bank.id,ids:filteredItems.map(x=>x.i),section:sectionFilter,label:parts.join(' · ')||'筛选结果'}
     onPractice(scope, filteredItems[0].i)
+  }
+
+  function startFilteredWrongPractice() {
+    if (!filteredWrong.length) return
+    const parts=filterParts()
+    onPractice(
+      {
+        bankId: bank.id,
+        onlyWrong: true,
+        ids: filteredWrong.map((x)=>x.i),
+        section: sectionFilter !== 'all' ? sectionFilter : undefined,
+        type: typeFilter !== 'all' ? typeFilter : undefined,
+        origin: originFilter !== 'all' ? originFilter : undefined,
+        label: parts.length ? `错题筛选：${parts.join(' · ')}` : '本库错题专项',
+      },
+      filteredWrong[0].i,
+      true,
+    )
   }
 
   return (
@@ -263,6 +349,16 @@ export function BankManageView({
           </div>
         </div>
         <div className="row manage-head-actions">
+          <button
+            type="button"
+            className="outline"
+            disabled={organizing}
+            onClick={checkMissingQuestions}
+            title="本机检查可补的漏题与已有解析，不调用 AI、不产生费用"
+          >
+            <FileText size={16} />
+            检查漏题
+          </button>
           <button className="outline" onClick={onReset}>
             <RotateCcw size={16} />
             重置进度
@@ -279,6 +375,18 @@ export function BankManageView({
           </button>
         </div>
       </div>
+
+      {repairMessage && (
+        <div
+          className={repairMessage.error?'soft-note between repair-feedback':'info-banner between repair-feedback'}
+          role={repairMessage.error?'alert':'status'}
+        >
+          <span>{repairMessage.text}</span>
+          {repairMessage.error&&(
+            <button type="button" className="link" onClick={checkMissingQuestions}>重新检查</button>
+          )}
+        </div>
+      )}
 
       {bank.questions.length >= 2 && (
         <details className="card ai-org-card">
@@ -385,9 +493,15 @@ export function BankManageView({
       </div>
 
       {(tab === 'chapters' || tab === 'wrong') && (
-        <div className="card manage-filter">
+        <div
+          className="card manage-filter"
+          role="search"
+          aria-label={tab === 'wrong' ? '筛选错题' : '筛选章节题目'}
+        >
           <input
-            placeholder="搜索题干或章节名…"
+            aria-label="关键词筛选"
+            placeholder="搜索题干、选项或章节…"
+            maxLength={80}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -424,6 +538,14 @@ export function BankManageView({
             <option value="original">仅课件原题</option>
             <option value="derived">仅非原题 / 仿题</option>
           </select>
+          <button
+            type="button"
+            className="outline manage-filter-reset"
+            disabled={!filterActive}
+            onClick={clearFilters}
+          >
+            清空筛选
+          </button>
         </div>
       )}
 
@@ -434,13 +556,12 @@ export function BankManageView({
             <span className="muted">
               当前匹配 {filteredItems.length} 题，分布在 {new Set(filteredItems.map(i=>i.section)).size} 个章节/模块中
             </span>
-            {filteredItems.length > 0 &&
-              (sectionFilter !== 'all' || typeFilter !== 'all' || originFilter !== 'all') && (
-                <button data-pose="go" className="solid" onClick={startFilteredPractice}>
-                  <Play size={16} />
-                  练习当前筛选（{filteredItems.length} 题）
-                </button>
-              )}
+            {filteredItems.length > 0 && filterActive && (
+              <button data-pose="go" className="solid" onClick={startFilteredPractice}>
+                <Play size={16} />
+                练习当前筛选（{filteredItems.length} 题）
+              </button>
+            )}
           </div>
 
           {!filteredItems.length ? (
@@ -583,28 +704,18 @@ export function BankManageView({
         <div className="stack">
           <div className="between">
             <span className="muted">
-              当前题库共 {wrongItems.length} 道错题{filteredWrong.length !== wrongItems.length ? `（筛选出 ${filteredWrong.length} 道）` : ''}
+              {filterActive
+                ? `当前筛选 ${filteredWrong.length} / ${wrongItems.length} 道错题`
+                : `当前题库共 ${wrongItems.length} 道错题`}
             </span>
             {filteredWrong.length > 0 && (
               <button
                 data-pose="go"
                 className="solid"
-                onClick={() =>
-                  onPractice(
-                    {
-                      bankId: bank.id,
-                      onlyWrong: true,ids:filteredWrong.map(x=>x.i),
-                      section: sectionFilter !== 'all' ? sectionFilter : undefined,
-                      type: typeFilter !== 'all' ? typeFilter : undefined,
-                      label: '本库错题专项',
-                    },
-                    filteredWrong[0].i,
-                    true,
-                  )
-                }
+                onClick={startFilteredWrongPractice}
               >
                 <Play size={16} />
-                重练本库错题（{filteredWrong.length} 题）
+                重练{filterActive ? '筛选结果' : '本库错题'}（{filteredWrong.length} 题）
               </button>
             )}
           </div>
@@ -613,9 +724,12 @@ export function BankManageView({
             <div className="card empty-state" data-pose={wrongItems.length ? 'hint' : 'cheer'}>
               <p className="muted">
                 {wrongItems.length
-                  ? '没有匹配当前筛选条件的错题。'
+                  ? '没有匹配当前筛选条件的错题，可以调整条件或清空筛选。'
                   : '当前题库暂无错题！答错的题目会自动归档到对应题库的错题本中。'}
               </p>
+              {wrongItems.length>0&&filterActive&&(
+                <button type="button" className="outline" onClick={clearFilters}>重置筛选条件</button>
+              )}
             </div>
           ) : (
             <div className="record-list stack">
@@ -781,6 +895,14 @@ export function BankManageView({
             })}
           </section>
         </div>
+      )}
+      {repairPreview&&(
+        <BankRepairPreview
+          bank={repairPreview.bank}
+          result={repairPreview.result}
+          onClose={()=>setRepairPreview(null)}
+          onConfirm={confirmRepair}
+        />
       )}
     </div>
   )

@@ -1,4 +1,4 @@
-import type { ThemeId } from '../../core/quiz.ts'
+import type { ChapterNote, ThemeId } from '../../core/quiz.ts'
 import type { CustomHighlightColor, PresetColor } from './annotations.ts'
 
 export const categories = { concept: '概念', focus: '重点', trap: '易错' }
@@ -44,7 +44,7 @@ export type ReadingPrefs = {
 }
 
 export const keywordRule =
-  '每章还要在同一对象给出 keywords 数组，例如 "keywords":[{"term":"后进先出","kind":"concept"}]。选 3～8 个短语，term 必须原样出现在 summary、topics 或 trap 中，kind 只能是 concept（概念）、focus（重点）或 trap（易错）。总结正文可用 Markdown，但不插入 HTML、颜色代码或改写引用的课件原文；关键词应是正文中实际出现的纯文本短语。'
+  '每章必须在顶层给出非空 keywords 数组，例如 "keywords":[{"term":"后进先出","kind":"concept"}]。选 3～8 个短语，term 必须原样出现在 summary、topics 或 trap 中，kind 只能是 concept（概念）、focus（重点）或 trap（易错）。总结正文可用 Markdown，但不插入 HTML、颜色代码或改写引用的课件原文；关键词应是正文中实际出现的纯文本短语。返回前逐个检查能否从本章正文逐字复制 term，去掉加粗和反引号，不要只用 Markdown 代替彩色标注。'
 
 /** Shared by the manual chapter request and combined question extraction. */
 export const noteTeachingRule =
@@ -54,8 +54,10 @@ export function keywordsFrom(raw: unknown, parts: string[]): Keyword[] {
   const terms = new Map<string, Keyword>()
   if (Array.isArray(raw)) {
     for (const item of raw) {
-      const term = typeof item?.term === 'string' && item.term.trim()
-      const kind = item?.kind
+      const value = typeof item === 'string' ? item : item?.term
+      const term = typeof value === 'string' && value.trim().replace(/^(\*\*|__|`)(.+)\1$/, '$2').trim()
+      const category = typeof item === 'string' ? 'concept' : item?.kind
+      const kind = category === '概念' ? 'concept' : category === '重点' ? 'focus' : category === '易错' ? 'trap' : category
       if (!term || term.length > 32 || /[<>\r\n]/.test(term) || terms.has(term)) continue
       if (kind !== 'concept' && kind !== 'focus' && kind !== 'trap') continue
       if (parts.some((part) => part.includes(term))) terms.set(term, { term, kind })
@@ -63,6 +65,30 @@ export function keywordsFrom(raw: unknown, parts: string[]): Keyword[] {
     }
   }
   return [...terms.values()]
+}
+
+// Use the model's own emphasis when it omitted the structured keyword list.
+// Never change the note text or the offsets of user annotations.
+export function chapterKeywords(note: Pick<ChapterNote, 'summary' | 'topics' | 'trap'>, raw: unknown) {
+  const points = note.topics.flatMap(t => [t, ...(t.points ?? [])])
+  const body = [note.summary, ...points.map(p => p.content)]
+  const parts = [...body, note.trap ?? '', ...points.map(p => p.title)]
+  const supplied = keywordsFrom(raw, parts)
+  if (supplied.length) return supplied
+  const suggested: Keyword[] = []
+  function emphasize(text: string, kind: Kind) {
+    for (const match of text.matchAll(/(\*\*|__)([^*\n]{2,24}?)\1/g)) {
+      suggested.push({term:match[2], kind})
+    }
+  }
+  emphasize(note.trap ?? '', 'trap')
+  for (const text of body) emphasize(text, 'focus')
+  for (const {title} of points) {
+    if (title.length >= 2 && title.length <= 18 && !/[，。！？：\n]/.test(title)) {
+      suggested.push({term:title, kind:'concept'})
+    }
+  }
+  return keywordsFrom(suggested, parts).slice(0, 8)
 }
 
 // Treat keywords as literals, preferring the longest phrase starting at each position.

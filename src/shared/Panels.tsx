@@ -254,6 +254,7 @@ export function Settings({
   const [backupMsg, setBackupMsg] = useState('')
   const [backupErr, setBackupErr] = useState('')
   const [backupBusy,setBackupBusy]=useState(false)
+  const [pendingBackup,setPendingBackup]=useState<{fileName:string;data:Data}|null>(null)
   const [newProfileName, setNewProfileName] = useState('')
 
   const st: AssistantState = data.assistant || {}
@@ -349,15 +350,27 @@ export function Settings({
     if (!file) return
     setBackupMsg('')
     setBackupErr('')
+    setPendingBackup(null)
     try {
       const migrated = parseBackupJson(await file.text())
-      update(migrated)
-      setBackupMsg(
-        `迁移成功：已恢复 ${migrated.banks.length} 个题库、${migrated.materials?.length || 0} 份资料及全部标注与设置`,
-      )
+      setPendingBackup({ fileName: file.name, data: migrated })
     } catch (e) {
       setBackupErr(message(e))
     }
+  }
+  function confirmBackup() {
+    if (!pendingBackup) return
+    const migrated = pendingBackup.data
+    const questionCount = migrated.banks.reduce((sum, bank) => sum + bank.questions.length, 0)
+    update(migrated)
+    setPendingBackup(null)
+    setBackupMsg(
+      `迁移成功：已恢复 ${migrated.banks.length} 个题库（${questionCount} 道题）、${migrated.materials?.length || 0} 份资料及相应设置`,
+    )
+  }
+  function cancelBackup() {
+    setPendingBackup(null)
+    setBackupMsg('已取消恢复，当前数据未修改。')
   }
   function resetCheck() {
     checkTask.clear()
@@ -735,7 +748,7 @@ export function Settings({
           数据备份与版本迁移
         </h3>
         <small>
-          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再一键导入迁移（不含 API Key）。安装版使用系统文件保存位置选择。
+          同路径覆盖更新会自动升级数据结构并保留全部题库与笔记；若更换安装包路径、换设备或重装应用，可先导出备份再导入迁移。备份包含题库、学习进度、笔记、资料与设置，不含 API Key 和自定义字体文件；换设备后自定义字体需要重新导入。安装版使用系统文件保存位置选择。
         </small>
         <div className="row">
           <button type="button" className="outline" disabled={backupBusy} onClick={downloadBackup}>
@@ -759,6 +772,29 @@ export function Settings({
         {backupMsg && <p className="good" role="status">{backupMsg}</p>}
         {backupErr && <p role="alert">{backupErr}</p>}
       </section>
+      {pendingBackup && <Panel title="确认恢复备份" close={cancelBackup}>
+        <div className="stack">
+          <p>即将从「{pendingBackup.fileName}」恢复备份。</p>
+          <p><strong>恢复会覆盖当前本机的学习数据与相关设置，当前内容不会与备份合并。</strong></p>
+          <div className="soft-note stack">
+            <span>
+              备份内容：{pendingBackup.data.banks.length} 个题库（
+              {pendingBackup.data.banks.reduce((sum, bank) => sum + bank.questions.length, 0)} 道题）、
+              {pendingBackup.data.materials?.length || 0} 份资料
+            </span>
+            <span>
+              当前本机：{data.banks.length} 个题库（
+              {data.banks.reduce((sum, bank) => sum + bank.questions.length, 0)} 道题）、
+              {data.materials?.length || 0} 份资料
+            </span>
+          </div>
+          <small>恢复会替换题库、作答记录、错题与收藏、笔记、资料库、用量记录、AI 对话与记忆及相关设置。API Key 不包含在备份中；自定义字体文件不在备份范围，换设备后需要重新导入。</small>
+          <div className="row">
+            <button type="button" className="outline" onClick={cancelBackup}>取消</button>
+            <button type="button" className="solid" onClick={confirmBackup}>确认恢复</button>
+          </div>
+        </div>
+      </Panel>}
     </div>
   )
 }

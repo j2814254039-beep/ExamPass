@@ -6,18 +6,26 @@ import {useAiSessionValue} from '../ai/useAiRequest.ts'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
 import { nextChapterBatch, type SessionConfig } from './session.ts'
 import { useState } from 'react'
-import { ChevronRight, ChevronLeft, History } from 'lucide-react'
+import { ChevronRight, ChevronLeft, History, RotateCcw } from 'lucide-react'
 import { LabMeter, WorldLines } from '../../themes/LabMeter.tsx'
 import { type Bank, type ThemeId, sectionOf, sortSections } from '../../core/quiz.ts'
-import { day, duration, summary, progress, type Round, type ResponseRecord } from './progress.ts'
+import {
+  day,
+  duration,
+  summary,
+  progress,
+  roundQuestionIds,
+  unfinishedSessions,
+  type Round,
+  type ResponseRecord,
+} from './progress.ts'
+import { pageWindow } from './pagination.ts'
 
 export function usePage<T>(list: T[], key: string, size = 20, initial = 0, label = '目标页码') {
   const [position, set] = useState({ key, page: initial })
   const [jump, setJump] = useState({ key: '', page: -1, draft: '' })
-  const pages = Math.ceil(list.length / size)
-  const page = Math.max(0, Math.min(pages - 1, position.key === key ? position.page : initial))
+  const { page, pages, start } = pageWindow(list.length, position, key, size, initial)
   if (position.key !== key || position.page !== page) set({ key, page })
-  const start = page * size
   const draft = jump.key === key && jump.page === page ? jump.draft : String(page + 1)
   const target = /^\d+$/.test(draft) ? Number(draft) : 0
   const valid = Number.isInteger(target) && target >= 1 && target <= pages
@@ -56,7 +64,11 @@ export function Stats({ values, round = false }: { values: Record<string, string
 }
 function sessions(banks: Bank[]) {
   return banks
-    .flatMap((bank) => (bank.rounds ?? []).map((round) => ({ bank, round })))
+    .flatMap((bank) =>
+      (Array.isArray(bank.rounds) ? bank.rounds : [])
+        .filter((round) => round && Array.isArray(round.items))
+        .map((round) => ({ bank, round })),
+    )
     .sort((a, b) => b.round.at - a.round.at)
 }
 function today(banks: Bank[]) {
@@ -154,8 +166,19 @@ export function Dashboard({
     </div>
   )
 }
-export function LearningHistory({ banks, open,ready,openSettings }: { banks: Bank[]; open: (b: Bank, r: Round) => void;ready:boolean;openSettings:()=>void }) {
+export function LearningHistory({ banks, open, resume, replayRun, replayRound, ready, openSettings }: {
+  banks: Bank[]
+  open: (b: Bank, r: Round) => void
+  resume: (b: Bank) => void
+  replayRun: (b: Bank) => void
+  replayRound: (b: Bank, r: Round) => void
+  ready: boolean
+  openSettings: () => void
+}) {
   const [period, choose] = useAiSessionValue<string>('history-period','全部')
+  const unfinished = unfinishedSessions(banks)
+  const unfinishedPage = usePage(unfinished, 'unfinished', 20, 0, '未完成场次目标页码')
+  const activeIds = new Set(unfinished.map(({ bank, run }) => bank.id + ':' + run.id))
   const start = new Date()
   start.setHours(0, 0, 0, 0)
   if (period === '本周') start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
@@ -170,12 +193,44 @@ export function LearningHistory({ banks, open,ready,openSettings }: { banks: Ban
     }
     return matches.length > 0
   })
+  const listedRows = rows.filter(({ bank, round }) => !activeIds.has(bank.id + ':' + round.id))
   const sum = summary([...dates.values()].flat())
-  const page = usePage(rows, period)
+  const page = usePage(listedRows, 'rounds:' + period, 20, 0, '练习场次目标页码')
   const days = usePage([...dates.keys()].sort().reverse(), period, 7)
   return (
     <div className="page-view">
       <h1>学习记录</h1>
+      <section className="stack unfinished-sessions" aria-label="未完成场次">
+        <div className="between">
+          <h2>未完成场次</h2>
+          <small>{unfinished.length} 场</small>
+        </div>
+        {unfinished.length ? (
+          <div className="session-list">
+            {unfinishedPage.items.map(({ bank, run, done, total, pos, at }) => (
+              <article className="card session-row" key={bank.id + ':' + run.id}>
+                <button type="button" className="session-main" onClick={() => resume(bank)}>
+                  <strong>继续练习 · {bank.name} · {run.label || '未完成练习'}</strong>
+                  <ChevronRight />
+                  <span>
+                    已答 {done}/{total} 题{pos ? ` · 当前第 ${pos} 题` : ''}{at ? ` · ${new Date(at).toLocaleString()}` : ''}
+                  </span>
+                  <progress value={done} max={Math.max(total, 1)} aria-label={`${bank.name} 未完成进度`} />
+                </button>
+                <div className="session-actions">
+                  <button type="button" className="outline" onClick={() => replayRun(bank)}>
+                    <RotateCcw size={15} />
+                    重刷当前场次
+                  </button>
+                </div>
+              </article>
+            ))}
+            {unfinishedPage.controls}
+          </div>
+        ) : (
+          <p className="muted">暂无未完成场次。</p>
+        )}
+      </section>
       <div className="row study-actions">
         {['今日', '本周', '本月', '全部'].map((p) => (
           <button
@@ -213,20 +268,36 @@ export function LearningHistory({ banks, open,ready,openSettings }: { banks: Ban
             })}
             {days.controls}
           </section>
-          <h2>练习场次</h2>
-          {page.items.map(({ bank: b, round: r }) => (
-            <button key={r.id} className="card bank-link" onClick={() => open(b, r)}>
-              <strong>
-                {b.name} · {r.label}
-              </strong>
-              <ChevronRight />
-              <span>
-                {new Date(r.at).toLocaleString()} · {new Set(r.items.map((i) => i.uid)).size}/{r.total} 题 ·{' '}
-                {summary(r.items).rate}
-              </span>
-            </button>
-          ))}
-          {page.controls}
+          {listedRows.length ? (
+            <>
+              <h2>练习场次</h2>
+              {page.items.map(({ bank: b, round: r }) => (
+                <article key={b.id + ':' + r.id} className="card session-row session-history">
+                  <button type="button" className="session-main bank-link" onClick={() => open(b, r)}>
+                    <strong>
+                      {b.name} · {r.label}
+                    </strong>
+                    <ChevronRight />
+                    <span>
+                      {new Date(r.at).toLocaleString()} · {new Set(r.items.map((i) => i.uid)).size}/{r.total} 题 ·{' '}
+                      {summary(r.items).rate}
+                    </span>
+                  </button>
+                  {roundQuestionIds(b, r).length > 0 && (
+                    <div className="session-actions">
+                      <button type="button" className="outline" onClick={() => replayRound(b, r)}>
+                        <RotateCcw size={15} />
+                        重刷当前场次
+                      </button>
+                    </div>
+                  )}
+                </article>
+              ))}
+              {page.controls}
+            </>
+          ) : (
+            <p className="muted">当前没有已结束的练习场次。</p>
+          )}
         </>
       )}
     </div>
@@ -242,6 +313,7 @@ export function RoundDetail({
   ready,openSettings,
   history,
   back,
+  replay,
 }: {
   banks: Bank[]
   bank: Bank
@@ -254,6 +326,7 @@ export function RoundDetail({
   openSettings:()=>void
   history: () => void
   back: () => void
+  replay?: () => void
 }) {
   const s = summary(r.items),
     p = progress(b, r.section),
@@ -261,6 +334,7 @@ export function RoundDetail({
   const chapters = sortSections(b.questions.map((q) => sectionOf(q, b.pages)))
   const idx = chapters.indexOf(r.section)
   const batch=nextChapterBatch(b,r)
+  const canReplay = roundQuestionIds(b, r).length > 0
   const byUid = new Map(Object.entries(b.entries).map(([i, e]) => [e.uid, Number(i)]))
   const wrong = [
     ...new Set(
@@ -300,6 +374,12 @@ export function RoundDetail({
           {idx >= 0 && chapters[idx + 1] && (
             <button className="outline" onClick={() => next(chapters[idx + 1])}>
               下一章
+            </button>
+          )}
+          {replay && canReplay && (
+            <button className="outline" onClick={replay}>
+              <RotateCcw size={15} />
+              重刷当前场次
             </button>
           )}
           <button className="outline" onClick={back}>

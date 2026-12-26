@@ -27,6 +27,12 @@ import {
   Trash2,
 } from 'lucide-react'
 import { generateChapterNotes, recordStudyAggregate } from '../ai/ai.ts'
+import {
+  buildChapterGenerationScope,
+  chapterOptionsFor,
+  defaultChapterSelection,
+  mergeGeneratedChapterNotes,
+} from './chapterGeneration.ts'
 import { message } from '../../shared/Panels.tsx'
 import {
   accept,
@@ -87,7 +93,7 @@ export function MaterialsView({
   onReturnToQuestion: () => void
   onAddMaterials: (docs: MaterialDoc[]) => void
   onDeleteMaterial: (id: string) => void
-  onSaveNotes: (bankId: string, notes: ChapterNote[]) => void
+  onSaveNotes: (bankId: string, update: (previous?: ChapterNote[]) => ChapterNote[]) => void
   onAnnotate: (owner:{bankId?:string;materialId?:string},slot:string,items:Annotation[])=>void
   onOpenQuestion: (bank: Bank, index: number) => void
   onOpenSettings: () => void
@@ -103,6 +109,8 @@ export function MaterialsView({
   const [reading, setReading] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [selectedSections, setSelectedSections] = useState<Set<string>>(new Set())
+  const scopeRef = useRef<HTMLElement>(null)
   const highlightRef = useRef<HTMLDivElement>(null)
   const sourcePageRef=useRef<HTMLDivElement>(null)
   function returnToMaterial(el?:HTMLElement|null){el?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}
@@ -117,6 +125,18 @@ export function MaterialsView({
   const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0]
   const notesTask=useAiRequest<string>(aiScope('generate-notes',activeBank?.usageId??activeBank?.id))
   const generating=notesTask.state.busy
+  const chapterOptions = useMemo(() => chapterOptionsFor(activeBank), [activeBank])
+  const scopeKey = `${activeBank?.id ?? ''}::${chapterOptions.map((option) => option.section).join('\u0001')}::${focus?.chapter ? focus.section : ''}`
+
+  useEffect(() => {
+    setSelectedSections(new Set(defaultChapterSelection(activeBank, focus?.chapter ? focus.section : undefined)))
+  }, [scopeKey])
+
+  const scopedGeneration = useMemo(
+    () => buildChapterGenerationScope(activeBank, selectedSections),
+    [activeBank, selectedSections],
+  )
+  const selectedChapterCount = scopedGeneration.sections.length
 
   const entries = useMemo<DocEntry[]>(() => {
     const standalone: DocEntry[] = (focus?[]:materials)
@@ -303,19 +323,43 @@ export function MaterialsView({
       setError('请先在设置中配置 DeepSeek API Key，即可一键生成结构化考点资料。')
       return
     }
+    const bank = activeBank
+    const scope = buildChapterGenerationScope(bank, selectedSections)
+    if (!scope.sections.length) {
+      setError('请至少勾选一个包含题目的章节。')
+      return
+    }
     setError('')
     setInfo('')
     await notesTask.run(async()=>{
-      const notes = await generateChapterNotes(activeBank.questions, activeBank.pages, activeBank.name, activeBank.usageId ?? activeBank.id)
-      const failed = notes.filter(note => note.fallback).length
-      const finalNotes = notes.map(note => note.fallback
-        ? activeBank.notes?.find(previous => previous.section === note.section && !previous.fallback) || note
-        : note)
-      onSaveNotes(activeBank.id, finalNotes)
-      if(notes.length>failed)void recordStudyAggregate('章节整理',`整理了「${activeBank.name.slice(0,80)}」的 ${notes.length-failed} 个章节复习资料。`,activeBank.usageId??activeBank.id)
-      return `已为「${activeBank.name}」完成 ${notes.length - failed} / ${notes.length} 章详细总结。` +
-        (failed ? `${failed} 章 AI 整理未成功，已保留已有章节笔记或原题摘要。` : '')
+      const notes = await generateChapterNotes(scope.questions, scope.pages, bank.name, bank.usageId ?? bank.id)
+      const merged = mergeGeneratedChapterNotes(bank.notes, notes, scope.sections)
+      if (merged.changed) onSaveNotes(bank.id, previous => mergeGeneratedChapterNotes(previous, notes, scope.sections).notes)
+      if (merged.updated > 0) {
+        const partial = scope.sections.length < chapterOptions.length ? '（仅更新所选范围）' : ''
+        void recordStudyAggregate('章节整理', `整理了「${bank.name.slice(0,80)}」的 ${merged.updated} 个章节复习资料${partial}。`, bank.usageId ?? bank.id)
+      }
+      const notices = [
+        merged.preserved ? `${merged.preserved} 章未成功，已保留原章节笔记。` : '',
+        merged.fallback ? `${merged.fallback} 章未成功，已使用题内摘要。` : '',
+        merged.missing ? `${merged.missing} 章尚未返回结果。` : '',
+      ].filter(Boolean)
+      return `已为「${bank.name}」完成 ${merged.updated} / ${scope.sections.length} 章详细总结。` + notices.join('')
     },message)
+  }
+
+  function toggleGenerationSection(section: string, checked: boolean) {
+    setSelectedSections((previous) => {
+      const next = new Set(previous)
+      if (checked) next.add(section)
+      else next.delete(section)
+      return next
+    })
+  }
+
+  function chooseOnlyGenerationSection(section: string) {
+    setSelectedSections(new Set([section]))
+    requestAnimationFrame(() => scopeRef.current?.scrollIntoView({ block: 'nearest' }))
   }
 
   const files=usePage(fileHits,query)
@@ -581,29 +625,135 @@ export function MaterialsView({
           <section className="stack">
             {activeBank && (
               <>
-                <div className="card between">
+                <div className="card between note-generation-summary">
                   <div>
                     <h3>{activeBank.name} · 章节复习资料</h3>
                     <small>
                       {activeBank.notes?.length
-                        ? `共 ${activeBank.notes.length} 章结构化考点文档，与本题库 ${activeBank.questions.length} 道题直接关联`
-                        : '尚无章节笔记。可手动生成，每章会单独请求一次 AI。'}
+                        ? `共 ${activeBank.notes.length} 章资料，可选择一章或多章重新整理`
+                        : `共 ${chapterOptions.length} 个可选章节，每章调用一次 AI`}
                     </small>
                   </div>
                   <button
                     type="button"
                     className={activeBank.notes?.length ? 'outline' : 'solid'}
-                    disabled={generating}
+                    disabled={generating || !scopedGeneration.questions.length}
                     onClick={runGenerateNotes}
                   >
                     {generating ? <CharacterLoader size={16}/> : <Sparkles size={16} />}
                     {generating
                       ? 'AI 生成资料中…'
                       : activeBank.notes?.length
-                        ? '重新生成资料'
-                        : 'AI 生成考点资料'}
+                        ? selectedChapterCount > 1
+                          ? `重新生成资料（${selectedChapterCount} 章）`
+                          : '重新生成资料'
+                        : selectedChapterCount > 0 && selectedChapterCount < chapterOptions.length
+                          ? `生成所选章节资料（${selectedChapterCount} 章）`
+                          : 'AI 生成考点资料'}
                   </button>
                 </div>
+
+                {focus && !generating && notesTask.state.value && (
+                  <p role="status" className="info-banner">{notesTask.state.value}</p>
+                )}
+                {focus && notesTask.state.error && <p role="alert" className="error-banner">{notesTask.state.error}</p>}
+                {focus && error && (
+                  <div className="soft-note between">
+                    <span>{error}</span>
+                    {!keyReady && <button className="link" onClick={onOpenSettings}>去设置密钥</button>}
+                  </div>
+                )}
+
+                {chapterOptions.length > 0 && (
+                  <section ref={scopeRef} className="card note-generation-panel" aria-label="资料生成范围与预览">
+                    <details key={scopeKey}>
+                      <summary>整理范围 · {selectedChapterCount === 1 ? scopedGeneration.sections[0] : `已选 ${selectedChapterCount} / ${chapterOptions.length} 章`}</summary>
+                      <div className="stack">
+                    <div className="between note-generation-head">
+                      <div>
+                        <small>只整理所选章节，其他章节保留原样。</small>
+                      </div>
+                      <div className="row">
+                        <button
+                          type="button"
+                          className="link"
+                          disabled={generating}
+                          onClick={() => setSelectedSections(new Set(chapterOptions.map((option) => option.section)))}
+                        >
+                          全部章节
+                        </button>
+                        <button
+                          type="button"
+                          className="link"
+                          disabled={generating || !selectedChapterCount}
+                          onClick={() => setSelectedSections(new Set())}
+                        >
+                          清空
+                        </button>
+                      </div>
+                    </div>
+                    <div className="note-scope-list">
+                      {chapterOptions.map((option) => {
+                        const checked = selectedSections.has(option.section)
+                        return (
+                          <div key={option.section} className={checked ? 'note-scope-row selected' : 'note-scope-row'}>
+                            <label className="note-scope-option">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={generating}
+                                aria-label={`选择章节：${option.section}`}
+                                onChange={(event) => toggleGenerationSection(option.section, event.target.checked)}
+                              />
+                              <span>
+                                <strong><MarkdownText text={option.section} copy={false}/></strong>
+                                <small>
+                                  {option.questionCount} 题 · {option.pageCount} 页资料 ·{' '}
+                                  {option.hasExistingNote ? '将替换已有笔记' : '尚未生成'}
+                                </small>
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              className="link"
+                              disabled={generating}
+                              aria-label={`仅选择本章：${option.section}`}
+                              onClick={() => chooseOnlyGenerationSection(option.section)}
+                            >
+                              仅此章
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <div className="note-scope-preview" aria-live="polite">
+                      {selectedChapterCount ? (
+                        <>
+                          <strong>
+                            本次整理 {selectedChapterCount === chapterOptions.length
+                              ? `全部 ${selectedChapterCount}`
+                              : `${selectedChapterCount} / ${chapterOptions.length}`} 章
+                          </strong>
+                          <p className="muted">
+                            仅传所选章节的 {scopedGeneration.questions.length} 道题与 {scopedGeneration.pages.length} 页资料中的必要片段，每章一次 AI 请求。
+                          </p>
+                          <div className="note-scope-tags">
+                            {scopedGeneration.sections.slice(0, 12).map((section) => <span key={section}>{section}</span>)}
+                            {selectedChapterCount > 12 && <span>另 {selectedChapterCount - 12} 章</span>}
+                          </div>
+                          <small>整理失败时保留该章原有笔记。</small>
+                        </>
+                      ) : (
+                        <>
+                          <strong>尚未选择章节</strong>
+                          <p className="muted">请至少勾选一章。未选章节及其笔记、批注保持不变。</p>
+                        </>
+                      )}
+                    </div>
+                      </div>
+                    </details>
+                  </section>
+                )}
 
                 {sortedActiveNotes.length ? (
                   <>
@@ -644,7 +794,7 @@ export function MaterialsView({
                 ) : (
                   <div className="card empty-state">
                     <p className="muted">
-                      该题库还没有结构化章节资料。点击上方「AI 生成考点资料」，即可根据题库与课件自动产出清晰易读的复习笔记。
+                      该题库还没有结构化章节资料。确认上方整理范围后点击生成按钮，即可仅根据所选章节的题库与课件产出复习笔记。
                     </p>
                   </div>
                 )}

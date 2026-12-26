@@ -39,14 +39,130 @@
 .manage-head-actions {
   flex-wrap: wrap;
 }
+.repair-feedback {
+  margin-top: 12px;
+}
+.repair-feedback .link {
+  flex: none;
+}
+dialog[aria-label='检查漏题'] {
+  width: min(820px, 94vw);
+  background: var(--paper);
+}
+.bank-repair {
+  gap: 14px;
+  min-width: 0;
+}
+.bank-repair > .soft-note {
+  margin: 0;
+}
+.repair-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.repair-summary > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-tint);
+}
+.repair-summary strong {
+  color: var(--accent);
+  font-size: 22px;
+  line-height: 1.15;
+}
+.repair-summary small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.repair-section {
+  min-width: 0;
+  gap: 10px;
+}
+.repair-section h3 {
+  font-size: 16px;
+}
+.repair-item {
+  min-width: 0;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+}
+.repair-item p {
+  margin: 0;
+}
+.repair-item-meta {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.repair-stem {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.repair-options {
+  gap: 4px;
+  font-size: 14px;
+}
+.repair-source {
+  min-width: 0;
+  margin-top: 2px;
+}
+.repair-pages {
+  max-height: 260px;
+  gap: 8px;
+  overflow: auto;
+  padding-right: 4px;
+}
+.repair-page {
+  min-width: 0;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.repair-explanation {
+  background: var(--surface-tint);
+}
+.repair-explanation > small {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.repair-review {
+  min-width: 0;
+}
+.repair-review summary {
+  padding-top: 0;
+}
+.repair-review p {
+  margin: 0;
+  font-size: 13px;
+}
+.repair-decisions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.repair-decisions button {
+  flex: 1 1 150px;
+}
 .manage-tabs button {
   padding: 11px 10px;
 }
 .manage-filter {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(130px, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(120px, 1fr)) auto;
   gap: 10px;
   padding: 16px;
+}
+.manage-filter-reset {
+  white-space: nowrap;
 }
 .section-group-head {
   flex-wrap: wrap;
@@ -116,6 +232,9 @@
   }
 }
 @media (max-width: 760px) {
+  .repair-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .manage-filter {
     grid-template-columns: minmax(0, 1fr);
   }

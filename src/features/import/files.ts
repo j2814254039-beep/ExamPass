@@ -32,6 +32,74 @@ export function textPages(text: string) {
     .map((s, i) => page(s, i + 1, `第 ${i + 1} 段`))
 }
 
+type PdfTextInput = {
+  str?: unknown
+  dir?: unknown
+  transform?: unknown
+  width?: unknown
+  height?: unknown
+  hasEOL?: unknown
+}
+
+type PdfTextRun = { text: string; x: number; y: number; width: number; height: number }
+
+const PDF_SPACE_MIN_EM = 0.24
+const PDF_SPACE_MAX_EM = 1.5
+const CJK_EDGE = /[\p{Script=Han}\u3000-\u303F\uFE00-\uFE0F\uFF00-\uFFEF]/u
+
+function pdfTextPosition(item: PdfTextInput) {
+  if (item.dir !== undefined && item.dir !== 'ltr') return null
+  if (!Array.isArray(item.transform) || item.transform.length < 6) return null
+  const transform = item.transform
+  if (transform.slice(0, 6).some((value) => typeof value !== 'number' || !Number.isFinite(value))) return null
+  const [a, b, c, d, e, f] = transform as number[]
+  const width = item.width
+  if (typeof width !== 'number' || !Number.isFinite(width) || width <= 0) return null
+  const scale = Math.hypot(a, b)
+  if (!(scale > 0) || a <= 0 || Math.abs(b) > scale * 0.01) return null
+  const height = typeof item.height === 'number' && Number.isFinite(item.height) && item.height > 0
+    ? item.height
+    : Math.hypot(c, d)
+  if (!(height > 0) || !Number.isFinite(height)) return null
+  return { x: e, y: f, width, height }
+}
+
+function pdfNeedsSpace(prev: PdfTextRun, next: PdfTextRun) {
+  const leftTail = prev.text.codePointAt(prev.text.length - 1) ?? 0
+  const left = leftTail >= 0xdc00 && leftTail <= 0xdfff && prev.text.length > 1 ? prev.text.slice(-2) : prev.text.slice(-1)
+  const right = String.fromCodePoint(next.text.codePointAt(0) ?? 0)
+  if (!left || !right || /\s/.test(left) || /\s/.test(right) || CJK_EDGE.test(left) || CJK_EDGE.test(right)) return false
+  const reference = Math.min(prev.height, next.height)
+  if (Math.abs(next.y - prev.y) > reference * 0.25) return false
+  if (Math.max(prev.height, next.height) > reference * 2) return false
+  const gap = next.x - (prev.x + prev.width)
+  return gap >= reference * PDF_SPACE_MIN_EM && gap <= reference * PDF_SPACE_MAX_EM
+}
+
+// PDF.js can split words across text items without emitting a space. Restore
+// only clear, word-sized horizontal gaps; keep run text, newlines, CJK and
+// tightly set text unchanged.
+export function pdfText(items: readonly unknown[]) {
+  let text = ''
+  let prev: PdfTextRun | null = null
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as PdfTextInput
+    if (typeof item.str !== 'string') continue
+    const position = pdfTextPosition(item)
+    const next = position && item.str ? { ...position, text: item.str } : null
+    if (prev && next && pdfNeedsSpace(prev, next)) text += ' '
+    text += item.str
+    if (item.hasEOL) {
+      text += '\n'
+      prev = null
+    } else if (item.str.length > 0) {
+      prev = next
+    }
+  }
+  return text
+}
+
 async function pdfPages(bytes: Uint8Array) {
   const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs')
   // Bundle the PDF worker and CMaps inside the app, including in file:// previews.
@@ -60,12 +128,7 @@ async function pdfPages(bytes: Uint8Array) {
     for (let i = 1; i <= doc.numPages; i++) {
       const p = await doc.getPage(i)
       const content = await p.getTextContent()
-      pages.push(
-        page(
-          content.items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join(''),
-          i,
-        ),
-      )
+      pages.push(page(pdfText(content.items), i))
       p.cleanup()
     }
     return pages

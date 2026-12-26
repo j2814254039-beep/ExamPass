@@ -22,6 +22,125 @@
   max-height: calc(100dvh - 120px);
   overflow: auto;
 }
+.note-generation-panel summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  font-weight: 700;
+}
+.note-generation-panel details[open] summary {
+  margin-bottom: 12px;
+}
+.note-generation-summary {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.note-generation-summary > div {
+  min-width: 0;
+  flex: 1;
+}
+.note-generation-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.note-generation-head > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: min(220px, 100%);
+  flex: 1;
+}
+.note-generation-head small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.note-scope-list {
+  display: grid;
+  gap: 7px;
+  max-height: 230px;
+  overflow: auto;
+  padding-inline: 1px;
+}
+.note-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.note-scope-row.selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--surface-tint);
+}
+.note-scope-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.note-scope-option input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.note-scope-option > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.note-scope-option strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.note-scope-option small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.note-scope-row > .link {
+  flex: none;
+  min-height: 30px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.note-scope-preview {
+  display: grid;
+  gap: 6px;
+  padding: 11px 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 11px;
+  background: var(--surface-tint);
+}
+.note-scope-preview p {
+  margin: 0;
+  line-height: 1.55;
+}
+.note-scope-preview small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.note-scope-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.note-scope-tags span {
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
 .mat-item {
   display: flex;
   align-items: center;

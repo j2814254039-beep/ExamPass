@@ -48,5 +48,42 @@ try{
   await page.evaluate(()=>window.backupStatus=500)
   await page.getByRole('button',{name:'导出全部数据备份'}).click()
   await page.getByRole('alert').filter({hasText:'保存失败'}).waitFor()
-  console.log('PASS: browser actual JSON download; native local save acknowledgement, cancellation, failure')
+
+  const input=page.getByLabel('导入数据备份')
+  const dialog=page.getByRole('dialog',{name:'确认恢复备份'})
+  await input.setInputFiles({name:'empty.json',mimeType:'application/json',buffer:Buffer.from('{"banks":[]}')})
+  await page.getByRole('alert').filter({hasText:'这不是本应用导出的备份文件'}).waitFor()
+  assert.equal(await dialog.count(),0)
+
+  const backup=structuredClone(json)
+  const source=backup.data.banks[0]
+  backup.data.banks=[{...source,name:'迁移校验题库',questions:source.questions.slice(0,2)}]
+  backup.data.active=backup.data.banks[0].id
+  const file={name:'ExamPass-backup-test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))}
+  await input.setInputFiles(file)
+  await dialog.waitFor()
+  const impact=await dialog.innerText()
+  assert.match(impact,/恢复会覆盖当前本机的学习数据/)
+  assert.match(impact,/1 个题库（2 道题）/)
+  assert.match(impact,/自定义字体文件不在备份范围/)
+  await dialog.getByRole('button',{name:'取消',exact:true}).click()
+  await page.getByText('已取消恢复，当前数据未修改。').waitFor()
+  assert.equal(await dialog.count(),0)
+  const unchanged=await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('exampass');r.onsuccess=()=>resolve(r.result)})
+    const state=await new Promise(resolve=>{const r=db.transaction('study').objectStore('study').get('state');r.onsuccess=()=>resolve(r.result)})
+    db.close();return state?.banks?.[0]?.name||''
+  })
+  assert.notEqual(unchanged,'迁移校验题库')
+
+  await input.setInputFiles(file)
+  await dialog.waitFor()
+  await dialog.getByRole('button',{name:'确认恢复',exact:true}).click()
+  await page.getByText('迁移成功：已恢复 1 个题库（2 道题）').waitFor()
+  await page.waitForFunction(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('exampass');r.onsuccess=()=>resolve(r.result)})
+    const state=await new Promise(resolve=>{const r=db.transaction('study').objectStore('study').get('state');r.onsuccess=()=>resolve(r.result)})
+    db.close();return state?.banks?.[0]?.name==='迁移校验题库'&&state.banks[0].questions.length===2
+  })
+  console.log('PASS: browser actual JSON download; native local save acknowledgement, cancellation, failure; backup restore preview, cancel, rejection and confirm')
 }finally{await b.close()}
