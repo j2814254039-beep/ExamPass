@@ -218,3 +218,34 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* File reading is complete; this is intentionally not an AI extraction result. */
+.import-read-toast {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: 18px;
+  z-index: 70;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--green);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--green);
+  box-shadow: var(--panel-shadow-lg);
+  pointer-events: none;
+  animation: import-toast-in .2s ease-out both;
+}
+.import-read-toast svg { flex: 0 0 auto; }
+.import-read-toast div { display: grid; gap: 4px; min-width: 0; }
+.import-read-toast strong { font-size: 14px; }
+.import-read-toast small { color: var(--muted); overflow-wrap: anywhere; line-height: 1.4; }
+@keyframes import-toast-in { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: translateY(0) } }
+@media(max-width:760px) {
+  .import-read-toast { top: calc(68px + env(safe-area-inset-top)); left: 50%; right: auto; transform: translateX(-50%); animation: none; }
+}
+@media(prefers-reduced-motion:reduce) { .import-read-toast { animation:none; } }

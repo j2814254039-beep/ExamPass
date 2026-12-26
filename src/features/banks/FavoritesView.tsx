@@ -116,7 +116,7 @@ export function FavoritesView({
                     </p>
                     <p>
                       <b>解析：</b>
-                      <MarkdownText text={item.explanation.text} />
+                      <MarkdownText text={item.explanation.text || '暂无解析 · 可按需追问 AI'} />
                     </p>
                   </div>
                 </details>

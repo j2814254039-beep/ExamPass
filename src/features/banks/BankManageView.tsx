@@ -655,7 +655,7 @@ export function BankManageView({
                         </p>
                         <p>
                           <b>解析：</b>
-                          <MarkdownText text={q.explanation.text}/>
+                          <MarkdownText text={q.explanation.text || '暂无解析 · 可按需追问 AI'}/>
                         </p>
                       </div>
                     </details>

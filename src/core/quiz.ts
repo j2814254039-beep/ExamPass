@@ -290,7 +290,6 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
   if (!Array.isArray(values) || (missing ? values.length !== 0 : !values.length || !values.every(nonempty))) return '答案缺失'
   if (!missing && !manual && !evidence(q.answer as Evidence)) return '缺少可查证的答案引用'
   if ((missing || manual) && (!Array.isArray(q.answer.refs) || q.answer.refs.length)) return '答案来源无效'
-  if (!missing && !manual && !nonempty(q.explanation.text)) return '缺少文字解析'
   const choice = q.type === 'single_choice' || q.type === 'multiple_choice'
   const validList = (items: Item[] | undefined) =>
     Array.isArray(items) &&
@@ -368,7 +367,15 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
     pages.filter((p) => Array.isArray(ids) && ids.includes(p.id)).map((p) => p.id)
   for (const r of batch.review) if (nonempty(r?.reason)) review.push({ reason: r.reason, refs: refs(r.refs) })
   const unique = new Map<string, number>()
-  for (const q of batch.questions) {
+  for (const candidate of batch.questions) {
+    // Explanation is optional. Never retain unverified prose or let a missing
+    // explanation discard an otherwise well-formed, sourced question/answer.
+    const ex = candidate?.explanation
+    const hasExplanation = nonempty(ex?.text) && ['ai', 'material'].includes(ex.origin)
+      && Array.isArray(ex.refs) && ex.refs.length > 0 && ex.refs.every(id => pages.some(p => p.id === id))
+    const q: Question = candidate && !hasExplanation
+      ? { ...candidate, explanation: { origin: 'material', text: '', refs: Array.isArray(candidate.source?.refs) ? candidate.source.refs : [] } }
+      : candidate
     const reason = problem(q, pages, allowNew)
     if (reason) {
       review.push({ reason, refs: refs(q?.source?.refs) })
@@ -384,7 +391,11 @@ export function validate(raw: unknown, pages: Page[], allowNew = false) {
     } else if (prior.source.kind === q.source.kind) {
       const refs = [...new Set([...prior.source.refs, ...q.source.refs])]
       if (!hasAnswer(prior) && hasAnswer(q)) questions[idx!] = {...normalized,source:{...normalized.source,refs}}
-      else prior.source.refs = refs
+      else {
+        prior.source.refs = refs
+        if (!prior.explanation.text && q.explanation.text && JSON.stringify(prior.answer.values) === JSON.stringify(q.answer.values))
+          prior.explanation = q.explanation
+      }
     }
     else if (q.source.kind === 'original') questions[idx!] = normalized
   }

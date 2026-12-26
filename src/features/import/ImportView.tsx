@@ -1,3 +1,4 @@
+import type { ImportReadResult } from './ImportReadToast.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
 import { useEffect, useMemo, useState } from 'react'
@@ -233,7 +234,7 @@ export function ReviewView({
               </p>
               <p>
                 <b>解析：</b>
-                <MarkdownText text={q.explanation.text}/>
+                <MarkdownText text={q.explanation.text || '暂无解析 · 可按需追问 AI'}/>
               </p>
               <Sources bank={preview} q={q} answered={true} />
             </div>
@@ -288,7 +289,7 @@ export function ImportView({
   const [enableImageOcr, setEnableImageOcr] = useAiSessionValue<boolean>('import-draft:enableImageOcr',false)
   const [templates, setTemplates] = useAiSessionValue<SourceDoc[]>('import-draft:templates',[])
   const [templateText, setTemplateText] = useAiSessionValue<string>('import-draft:templateText','')
-  const readTask=useAiRequest<string>('import-read')
+  const readTask=useAiRequest<ImportReadResult>('import-read')
   const reading=readTask.state.busy?(readTask.state.progress||'正在读取文件…'):''
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -372,7 +373,17 @@ export function ImportView({
       const notes: string[] = []
       if (skippedImages) notes.push(`已跳过 ${skippedImages} 张图片（如需 AI 识图转文本，请先勾选下方图片识别选项）`)
       if (ignored) notes.push(`已忽略 ${ignored} 个不支持或重复的文件`)
-      return notes.length?notes.join('；')+'。':'资料文件读取完成。'
+      const successful = added.filter(d => !d.error && d.pages.some(p => p.text.trim())).length
+      const failed = added.filter(d => d.error).length
+      if (successful) notes.unshift(`成功读取 ${successful} 份${target === 'template' ? '模板' : '资料'}`)
+      if (failed) notes.push(`${failed} 份文件读取失败，请查看文件列表`)
+      const message = notes.length ? notes.join('；')+'。' : '未读取到新文件。'
+      return { message, ...(successful ? { toast: {
+        title: `${target === 'template' ? '模板' : '资料'}导入成功 · ${successful} 份`,
+        detail: failed ? `另有 ${failed} 份读取失败。已成功的文件可用于 AI 提取。` :
+          target === 'template' ? '模板已经就绪，可以使用 AI 按模板提取。' : '文件已读取，可以使用 AI 模型提取题目。',
+        expiresAt: Date.now() + 4500,
+      } } : {}) }
     } finally {
       releaseFolder()
     }
@@ -951,9 +962,9 @@ export function ImportView({
                   : '使用 DeepSeek 按模板出题'}
             </button>
             {blockReason && !error && <small>{blockReason}</small>}
-            {(info||readTask.state.value) && !reading && (
+            {(info||readTask.state.value?.message) && !reading && (
               <p className="info-banner" role="status">
-                {info||readTask.state.value}
+                {info||readTask.state.value?.message}
               </p>
             )}
             {(error||readTask.state.error) && <p role="alert">{error||readTask.state.error}</p>}

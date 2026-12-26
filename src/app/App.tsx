@@ -6,6 +6,7 @@ import { ImportView, ReviewView } from '../features/import/ImportView.tsx'
 import { AnnouncementDialog, UpdateNotice, useUpdates } from '../features/updates/UpdateNotice.tsx'
 import { QuickStart } from '../features/home/QuickStart.tsx'
 import { MaterialsView } from '../features/materials/MaterialsView.tsx'
+import { ImportReadToast } from '../features/import/ImportReadToast.tsx'
 import { TaskDock } from '../features/import/TaskDock.tsx'
 import { initialData } from '../features/banks/example.ts'
 import { accountOf } from '../features/usage/usage.ts'
@@ -113,6 +114,7 @@ function App(props: AppProps) {
   )
   const overlays = (
     <>
+      <ImportReadToast />
       <TaskDock
         accounts={data.banks.map(accountOf)}
         usage={usage}

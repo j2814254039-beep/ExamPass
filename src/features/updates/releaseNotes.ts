@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.6',title:'导入体验与解析修复',
+    announcement:'没有文字解析的有效题目也可以导入；文件完成读取后会弹出成功提醒。',
+    added:['资料或模板成功读取后显示自动消失的主题浮窗，提醒可开始 AI 提取。'],
+    fixed:['缺少文字解析不再导致题目被丢弃，保留题目、答案及原文引用校验。','核对题目和练习中明确提示暂无解析，按需追问 AI。'],
+  },
+  {
     version:'0.5.5',title:'Word 题目导入修复',
     announcement:'修复 Word 自动编号丢失导致的题目与答案识别问题。导入失败时可查看更具体的诊断信息。',
     added:[],

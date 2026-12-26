@@ -11,14 +11,14 @@ test('only originals and mixed stay distinct', () => {
   assert.equal(review.length, 2)
   assert.ok(accepted.every((q) => q.source.kind === 'original'))
 })
-test('rejects edited questions, wrong order, absent references and missing explanations', () => {
+test('rejects edited questions, wrong order, absent references and invalid answers; preserves missing explanations', () => {
   const data = raw()
   data.questions[0].stem = '这是改写的题目吗？'
   data.questions[1].options.reverse()
   data.questions[4].source.refs = ['bogus']
   data.questions[5].explanation.text = ''
   data.questions[6].answer.values = ['Z']
-  assert.equal(validate(data, pages, true).review.length, 5)
+  assert.equal(validate(data, pages, true).review.length, 4)
   assert.throws(() => validate(null, pages))
 })
 test('deduplicate and handle malformed responses', () => {
@@ -118,4 +118,19 @@ test('complete unanswered originals survive validation and reference answers can
   assert.equal(filled.answer.origin,'user')
   assert.equal(correctAnswer(filled,['A']),true)
   assert.equal(validate({questions:[questions[1],filled],review:[],notice:''},p).questions[0].answer.origin,'user')
+})
+
+test('optional explanations normalize missing, invalid and unverified explanations without weakening answer validation', () => {
+  const q = questions[0]
+  for (const explanation of [undefined, null, {text:''}, {text:'made up',origin:'ai',refs:['unknown']}]) {
+    const result=validate({questions:[{...q,explanation}],review:[],notice:''},pages)
+    assert.equal(result.questions.length,1)
+    assert.deepEqual(result.questions[0].explanation,{origin:'material',text:'',refs:q.source.refs})
+    assert.ok(correctAnswer(result.questions[0],q.answer.values))
+    assert.equal(result.review.length,0)
+  }
+  const rejected=validate({questions:[{...q,explanation:null,answer:{...q.answer,refs:['unknown']}}],review:[],notice:''},pages)
+  assert.equal(rejected.questions.length,0)
+  const result=validate({questions:[{...q,explanation:null},q],review:[],notice:''},pages)
+  assert.equal(result.questions[0].explanation.text,q.explanation.text)
 })
