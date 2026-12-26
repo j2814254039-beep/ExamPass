@@ -1,7 +1,7 @@
 import type { Data } from '../../core/quiz.ts'
 import type { AssistantState } from './assistant.ts'
 import type { Source } from '../usage/usage.ts'
-import { type GlobalMemory, type MemoryRecord, type MemoryMode, type VectorRecord, bump, storeOf, queueRecord, attachVector, allRecords, cleanMemory, embeddingIndexKey, migrationPlan, completeVectorMigration, switchToTextMode, isVector, nextRecord } from './globalMemory.ts'
+import { type GlobalMemory, type MemoryRecord, type MemoryMode, type VectorRecord, bump, storeOf, cleanUserCue, queueRecord, attachVector, allRecords, cleanMemory, embeddingIndexKey, migrationPlan, completeVectorMigration, switchToTextMode, isVector, nextRecord } from './globalMemory.ts'
 
 type Update = (fn:(current:AssistantState)=>AssistantState)=>void
 type Embed = (text:string,st:AssistantState)=>Promise<number[]|undefined>
@@ -16,14 +16,17 @@ export function updateMemory(fn:(store:GlobalMemory,st:AssistantState)=>Partial<
   write?.(st=>({...st,...fn(storeOf(st,current?.ai?.apiUrl),st),memories:undefined}))
 }
 export function runtimeIndexKey(st:AssistantState){return embeddingIndexKey(st,current?.ai?.apiUrl)}
-export const isBusinessRequest=(source:Source)=>!['记忆整理','记忆向量化','校验模型'].includes(source.purpose)
+// Bulk operations are summarized once when a completed result is saved, not per
+// subrequest; otherwise an import creates dozens of low-value memory entries.
+const NO_REQUEST_SUMMARY = new Set(['记忆整理','记忆向量化','校验模型','出题','复查出题','生成大纲','整理大纲','归类题目','章节笔记','AI 去重','图片识别'])
+export const isBusinessRequest=(source:Source)=>!NO_REQUEST_SUMMARY.has(source.purpose)
 export const isConversational=(source:Source)=>['AI 助手','题目追问','资料问答','学习总结','题目解析'].includes(source.purpose)
 
 // Preserve the original business response. Model summaries are appended to the
 // same call, never a second paid summarization request.
 export function summaryInstruction(structured:boolean,source:Source){
   if(!isBusinessRequest(source))return ''
-  const rule='另外为本次成功请求提供一小段记忆摘要（50～150字，概括主题、结果或已证实的学习信息；不要抄原文、记录密钥或把模型猜测当作用户事实；无法归纳时只写任务完成情况）。不影响原任务的正确性。'
+  const rule='另外为本次成功请求提供一小段记忆摘要（50～150字，概括主题、结果、已证实的学习信息；如果用户明确表达交流习惯、提问方式、长期兴趣或回答/总结偏好，也可记录，不根据一次提问猜测性格或喜好；不要抄原文、记录密钥或把模型猜测当作用户事实；无法归纳时只写任务完成情况）。不影响原任务的正确性。'
   return structured?rule+' 若篇幅允许，在原 JSON 对象顶层增加 "_memory_summary" 字符串，不改变其余字段。':
     rule+' 在正常答案之后另起一行附上 <EXAMPASS_MEMORY>摘要</EXAMPASS_MEMORY>，摘要放在标签内。'
 }
@@ -72,7 +75,7 @@ export function explicitPreference(query:string){
 }
 const ongoing=new Set<string>()
 export async function appendMemory(r:MemoryRecord,embed:Embed){
-  if(!current||!write||!r.content)return
+  if(!current||!write||!r.content||allRecords(memorySnapshot()).some(x=>x.id===r.id))return
   const st=current.assistant||{},mode=storeOf(st,current.ai?.apiUrl).mode,indexKey=runtimeIndexKey(st)
   updateMemory(s=>({globalMemory:queueRecord(s,r)}))
   if(mode==='text')return
@@ -90,15 +93,16 @@ export async function appendMemory(r:MemoryRecord,embed:Embed){
     })
   }catch{updateMemory(s=>({globalMemory:bump(s,{error:'向量写入失败，原记忆保留或进入待同步队列。'})}))}finally{ongoing.delete(r.id)}
 }
-export function recordBusinessMemory(source:Source,summary:string,query:string,embed:Embed){
+export function recordBusinessMemory(source:Source,summary:string,query:string,embed:Embed,userInput?:string){
   if(!current||!isBusinessRequest(source))return
-  void appendMemory(nextRecord(source,summary),embed)
+  const cue=cleanUserCue(userInput)
+  void appendMemory({...nextRecord(source,summary),...(cue?{userCue:cue}:{})},embed)
   if(source.purpose==='AI 助手'){
     const preference=explicitPreference(query)
     if(preference&&!allRecords(memorySnapshot()).some(x=>x.kind==='preference'&&x.content===preference)){
       void appendMemory(nextRecord(source,preference,'preference'),embed)
       if(/讲解|总结|回复|回答|代码|格式|详细|简洁|例子|示例|中文|分点|结论|表格|提纲/.test(preference))
-        updateMemory((s,st)=>({userProfile:{summary:st.userProfile?.summary||'',...st.userProfile,
+        updateMemory((s,st)=>st.userProfile?.manualFields?.includes('style')?{}:({userProfile:{summary:st.userProfile?.summary||'',...st.userProfile,
           style:cleanMemory(preference+'；'+(st.userProfile?.style||''),350),updatedAt:Date.now()}}))
     }
   }

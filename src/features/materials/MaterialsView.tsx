@@ -26,7 +26,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { generateChapterNotes } from '../ai/ai.ts'
+import { generateChapterNotes, recordStudyAggregate } from '../ai/ai.ts'
 import { message } from '../../shared/Panels.tsx'
 import {
   accept,
@@ -312,6 +312,7 @@ export function MaterialsView({
         ? activeBank.notes?.find(previous => previous.section === note.section && !previous.fallback) || note
         : note)
       onSaveNotes(activeBank.id, finalNotes)
+      if(notes.length>failed)void recordStudyAggregate('章节整理',`整理了「${activeBank.name.slice(0,80)}」的 ${notes.length-failed} 个章节复习资料。`,activeBank.usageId??activeBank.id)
       return `已为「${activeBank.name}」完成 ${notes.length - failed} / ${notes.length} 章详细总结。` +
         (failed ? `${failed} 章 AI 整理未成功，已保留已有章节笔记或原题摘要。` : '')
     },message)

@@ -23,7 +23,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { organizeSections } from '../ai/ai.ts'
+import { organizeSections, recordStudyAggregate } from '../ai/ai.ts'
 import { message } from '../../shared/Panels.tsx'
 import { originSummary, sectionOf, sortSections, types, type Bank, type Entry, type Question } from '../../core/quiz.ts'
 
@@ -114,6 +114,7 @@ export function BankManageView({
         questions: b.questions.map((q, i) => ({ ...q, section: nextSections[i] || q.section })),
       }:{})
       setSectionFilter('all')
+      void recordStudyAggregate('题库整理',`重新整理了「${bank.name.slice(0,80)}」的 ${bank.questions.length} 道题，归为 ${new Set(nextSections).size} 个章节/知识点。`,bank.usageId??bank.id)
       return {backup:snapshot,info:`已按你的要求重新整理为 ${new Set(nextSections).size} 个章节/知识点。`}
     },message)
   }

@@ -17,6 +17,7 @@ export type Diagnostic = {
   completionTokens?: number
   contextChars?: number
   sentContextChars?: number
+  personaSource?: 'theme' | 'custom' | 'none'
 }
 
 const STORAGE_KEY = 'exampass.ai.diagnostics.v1'
@@ -74,6 +75,7 @@ function normalize(value: unknown): Diagnostic | undefined {
   if (finite(raw.completionTokens)) item.completionTokens = raw.completionTokens
   if (finite(raw.contextChars)) item.contextChars = raw.contextChars
   if (finite(raw.sentContextChars)) item.sentContextChars = raw.sentContextChars
+  if (raw.personaSource === 'theme' || raw.personaSource === 'custom' || raw.personaSource === 'none') item.personaSource = raw.personaSource
   return item
 }
 

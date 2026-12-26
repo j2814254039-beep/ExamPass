@@ -30,7 +30,8 @@ try{
   await page.locator('.advanced-ai-card > summary').click()
   const mode=page.getByLabel('记忆检索模式',{exact:true})
   assert.equal(await mode.inputValue(),'text')
-  assert.equal(await page.getByLabel('启用全局 AI 人设（默认关闭）').isChecked(),false)
+  assert.equal(await page.getByLabel('启用全局 AI 人设（默认开启）').isChecked(),true)
+  await page.getByLabel('启用全局 AI 人设（默认开启）').uncheck()
   await page.getByLabel('人设提示词（System Prompt）').fill('耐心的学姐')
   await page.evaluate(()=>{
     window.chatRequests=[];window.vectorRequests=[];window.vectorFailure=false
@@ -55,7 +56,7 @@ try{
   assert.doesNotMatch(await page.evaluate(()=>window.chatRequests[0].messages[0].content),/耐心的学姐/)
   await click('打开设置')
   await page.locator('.advanced-ai-card > summary').click()
-  await page.getByLabel('启用全局 AI 人设（默认关闭）').check()
+  await page.getByLabel('启用全局 AI 人设（默认开启）').check()
   await page.locator('.global-memory-settings details').filter({hasText:'向量接口与密钥配置'}).locator('summary').click()
   await click('推荐 · 阿里千问 Flash')
   await page.getByLabel('独立 Embedding API Key').fill('mock-embedding')

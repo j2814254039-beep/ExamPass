@@ -51,6 +51,14 @@ try {
   assert.equal(await page.locator('.preview-q').count(),1)
   assert.match(await page.locator('.preview-q').innerText(),/LIFO/)
   assert.match(await page.locator('.preview-q').innerText(),/暂无解析/)
+  await page.getByRole('button',{name:'保存到题库',exact:true}).first().click()
+  await page.waitForFunction(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('exampass');r.onsuccess=()=>resolve(r.result)})
+    const memory=await new Promise(resolve=>{const r=db.transaction('memory-text').objectStore('memory-text').get('records');r.onsuccess=()=>resolve(r.result)})
+    db.close()
+    return memory?.entries?.filter(r=>r.purpose==='资料导入'&&r.reviewed).length===1 && memory.entries.every(r=>r.purpose!=='出题')
+  })
+  assert.equal(await page.evaluate(()=>window.aiCalls),1)
   assert.deepEqual(errors,[])
   console.log('PASS: failure gets no success toast, valid file toast disappears, one AI call retains original and answer without explanation')
 } finally {await browser.close()}

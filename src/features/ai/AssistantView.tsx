@@ -11,7 +11,7 @@ import {
   type RequestOverride,
 } from './ai.ts'
 import {
-  createSession,
+  createSession, USER_PROFILE_LABELS, type UserProfileField,
   type AssistantState,
   type ChatSession,
 } from './assistant.ts'
@@ -234,7 +234,7 @@ export function AssistantView({
 
       <div className="soft-note between">
         <small><b>全局记忆：</b>{allRecords(storeOf(st,data.ai?.apiUrl)).length} 条 · 待整理 {unreviewed(storeOf(st,data.ai?.apiUrl)).length} 条</small>
-        {st.userProfile?.summary&&<small className="muted">当前适配画像：<MarkdownText text={st.userProfile.summary+(st.userProfile.style?"\n"+st.userProfile.style:"")}/></small>}
+        {st.userProfile&&Object.keys(USER_PROFILE_LABELS).some(key=>st.userProfile?.[key as UserProfileField])&&<details className="muted"><summary>查看当前用户画像</summary>{(Object.keys(USER_PROFILE_LABELS) as UserProfileField[]).filter(key=>st.userProfile?.[key]).map(key=><p key={key}><b>{USER_PROFILE_LABELS[key]}：</b><MarkdownText text={st.userProfile![key]||''}/></p>)}</details>}
       </div>
 
       <div className="assistant-layout">

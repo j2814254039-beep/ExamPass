@@ -1,3 +1,4 @@
+import { recordStudyAggregate } from '../features/ai/ai.ts'
 import { useStudySelection } from '../features/reading/Annotations.tsx'
 import { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -210,7 +211,10 @@ function App(props: AppProps) {
           keyReady={ready}
           onClearFocus={() => setMatFocus(null)}
           onReturnToQuestion={matFocus ? returnFromSource : returnToStudy}
-          onAddMaterials={(docs) => setData(d=>({...d,materials:[...docs,...(d.materials||[])]}))}
+          onAddMaterials={(docs) => {
+            setData(d=>({...d,materials:[...docs,...(d.materials||[])]}))
+            if(docs.length)void recordStudyAggregate('资料导入',`读入 ${docs.length} 份资料：${docs.slice(0,2).map(doc=>doc.name.split('/').pop()?.slice(0,48)).join('、')}${docs.length>2?' 等':''}。`,undefined,docs[0].id)
+          }}
           onDeleteMaterial={(id) => update({ materials: (data.materials || []).filter((m) => m.id !== id) })}
           onSaveNotes={(bankId, notes) =>
             edit(

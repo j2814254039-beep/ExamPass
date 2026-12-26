@@ -2,6 +2,9 @@ import type { Bank } from '../../core/quiz.ts'
 
 export type Purpose =
   | '出题'
+  | '资料导入'
+  | '题库整理'
+  | '章节整理'
   | '复查出题'
   | 'AI 去重'
   | '题目追问'

@@ -5,7 +5,7 @@ export type MemoryMode = 'text' | 'hybrid' | 'vector'
 export type MemoryKind = 'event' | 'preference' | 'learning' | 'manual'
 export type MemoryRecord = {
   id: string; kind: MemoryKind; content: string; at: number; purpose: string
-  bankId?: string; question?: number; section?: string; sessionId?: string; reviewed?: boolean
+  bankId?: string; question?: number; section?: string; sessionId?: string; reviewed?: boolean; userCue?: string
 }
 export type VectorRecord = MemoryRecord & { vector: number[]; indexKey: string }
 export type GlobalMemory = {
@@ -29,6 +29,14 @@ export function cleanMemory(text: string, limit = 180) {
     .replace(/\b(?:sk-|sk_|eyJ)[A-Za-z0-9_.-]{12,}/g,'[敏感信息已省略]')
     .replace(/\s+/g,' ').trim().slice(0,limit)
 }
+/** Short evidence from the actual user input, not the model's inferred answer.
+ * Omit long pasted text and potentially identifying/credential data. */
+export function cleanUserCue(value: unknown): string | undefined {
+  if(typeof value!=='string')return
+  const trimmed=value.trim()
+  if(!trimmed || trimmed.length>500 || /密码|密钥|api\s*key|验证码|身份证|银行卡|Bearer\s|sk[-_][A-Za-z0-9]|token\s*[:=：]|https?:\/\/|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b\d{11,}\b|```/i.test(trimmed))return
+  return cleanMemory(trimmed,120)||undefined
+}
 function record(raw: unknown): MemoryRecord | undefined {
   if (!raw || typeof raw !== 'object') return
   const x=raw as Partial<MemoryRecord>
@@ -36,7 +44,7 @@ function record(raw: unknown): MemoryRecord | undefined {
   const content=cleanMemory(x.content,240)
   if (!content) return
   return {id:x.id,kind:x.kind!,content,at:Number.isFinite(x.at)?x.at!:0,purpose:typeof x.purpose==='string'?x.purpose.slice(0,40):'学习记忆',
-    ...(typeof x.bankId==='string'?{bankId:x.bankId}:{}),...(typeof x.question==='number'?{question:x.question}:{}),...(typeof x.section==='string'?{section:x.section.slice(0,160)}:{}),...(typeof x.sessionId==='string'?{sessionId:x.sessionId}:{}),...(x.reviewed?{reviewed:true}:{})}
+    ...(typeof x.bankId==='string'?{bankId:x.bankId}:{}),...(typeof x.question==='number'?{question:x.question}:{}),...(typeof x.section==='string'?{section:x.section.slice(0,160)}:{}),...(typeof x.sessionId==='string'?{sessionId:x.sessionId}:{}),...(x.reviewed?{reviewed:true}:{}),...(x.kind==='event'&&cleanUserCue(x.userCue)?{userCue:cleanUserCue(x.userCue)}:{})}
 }
 const dedupe = <T extends MemoryRecord>(entries:T[]) => [...new Map(entries.map(r=>[r.id,r])).values()]
 export function embeddingIndexKey(st: AssistantState, defaultUrl = '') {
@@ -86,7 +94,7 @@ export function migrateGlobalMemory(st:AssistantState={},defaultUrl=''):GlobalMe
 }
 export const storeOf=(st:AssistantState|undefined,defaultUrl='')=>st?.globalMemory??migrateGlobalMemory(st,defaultUrl)
 export const activeRecords=(s:GlobalMemory):MemoryRecord[]=>s.mode==='vector'?s.vectors:s.text
-export const allRecords=(s:GlobalMemory):MemoryRecord[]=>dedupe([...activeRecords(s),...s.pending].map(({id,kind,content,at,purpose,bankId,question,section,sessionId,reviewed})=>({id,kind,content,at,purpose,bankId,question,section,sessionId,reviewed})))
+export const allRecords=(s:GlobalMemory):MemoryRecord[]=>dedupe([...activeRecords(s),...s.pending].map(({id,kind,content,at,purpose,bankId,question,section,sessionId,reviewed,userCue})=>({id,kind,content,at,purpose,bankId,question,section,sessionId,reviewed,...(userCue?{userCue}:{})})))
 export const bump=(s:GlobalMemory,patch:Partial<GlobalMemory>):GlobalMemory=>({...s,...patch,revision:s.revision+1})
 export function switchToTextMode(s:GlobalMemory,mode:'text'|'hybrid'):GlobalMemory{
   if(s.mode===mode)return s

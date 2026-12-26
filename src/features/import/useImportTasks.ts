@@ -2,6 +2,8 @@ import { useState, type Dispatch, type SetStateAction } from 'react'
 import type { Bank, Data } from '../../core/quiz.ts'
 import { message } from '../../shared/Panels.tsx'
 import { mergeBank } from '../banks/merge.ts'
+import { recordStudyAggregate } from '../ai/ai.ts'
+import { sectionOf } from '../../core/quiz.ts'
 import { accountOf } from '../usage/usage.ts'
 import { buildBankFromTask, createTaskManager, type BackgroundTask } from './tasks.ts'
 
@@ -37,6 +39,9 @@ export function useImportTasks(
         usage: d.usage?.map((row) => (row.bankId === b.id ? { ...row, bankId: accountOf(target) } : row)),
       }
     })
+    const sections=new Set(b.questions.map(q=>sectionOf(q,b.pages)))
+    const files=new Set(b.pages.map(p=>p.file||b.file))
+    void recordStudyAggregate('资料导入',`整理了「${b.name.slice(0,80)}」，导入 ${b.questions.length} 道题、${sections.size} 个章节、${files.size} 份资料。`,destination||accountOf(b),taskId||b.id)
     if (taskId) manager.remove(taskId)
     setReviewData(null)
     onSaved()

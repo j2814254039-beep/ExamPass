@@ -1,3 +1,4 @@
+import { USER_PROFILE_LABELS, type UserProfileField } from './assistant.ts'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { useEffect, useState } from 'react'
 import {useAiRequest} from './useAiRequest.ts'
@@ -41,13 +42,13 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
     setNotice('已填入推荐配置，未发起请求。请配置对应服务的密钥。')
   }
   const profile=st.userProfile
-  function editProfile(key:'summary'|'style'|'weaknesses',value:string){
+  function editProfile(key:UserProfileField,value:string){
     updateGlobalUserProfile(key,value)
   }
   return <div className="stack global-memory-settings">
     <div className="soft-note stack">
       <h3>全局 AI 记忆</h3>
-      <small>所有业务 AI 调用成功后都会形成一小段摘要。助手中的明确长期偏好直接入库，其余摘要定期归纳为学习记忆和用户画像。</small>
+      <small>问答等有效交互形成简短摘要及本人实际提问线索；批量出题、章节整理等仅在保存或整项完成时写一条记录，不逐个请求存记忆。明确偏好立即记录，其余定期归纳。</small>
       <label className="field">记忆检索模式
         <select aria-label="记忆检索模式" value={s.mode} disabled={busy} onChange={e=>chooseMode(e.target.value as MemoryMode)}>
           {Object.entries(MEMORY_MODES).map(([value,label])=><option key={value} value={value}>{label}</option>)}
@@ -112,9 +113,11 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
       </div>
       {s.error&&<p role="alert">{s.error}</p>}
       <h4>用户画像（独立于人设和手动讲解偏好）</h4>
-      <label className="field">学习目标及画像<textarea value={profile?.summary||''} maxLength={350} onChange={e=>editProfile('summary',e.target.value)}/></label>
-      <label className="field">归纳的讲解偏好<textarea value={profile?.style||''} maxLength={350} onChange={e=>editProfile('style',e.target.value)}/></label>
-      <label className="field">学习薄弱点<textarea value={profile?.weaknesses||''} maxLength={350} onChange={e=>editProfile('weaknesses',e.target.value)}/></label>
+      <small>根据真实交流、提问习惯、明确偏好和实际学习反馈定期归纳。不会根据单次问题猜测用户性格。手动填写的字段优先保留，清空恢复自动归纳。</small>
+      {(Object.keys(USER_PROFILE_LABELS) as UserProfileField[]).map(field=><label key={field} className="field">
+        {USER_PROFILE_LABELS[field]} {profile?.manualFields?.includes(field)&&<small>（已手动设置）</small>}
+        <textarea value={profile?.[field]||''} maxLength={350} placeholder="暂无可靠归纳，可手动补充" onChange={e=>editProfile(field,e.target.value)}/>
+      </label>)}
     </div>
     <div className="soft-note stack">
       <h3>记忆管理（{allRecords(s).length} 条）</h3>
@@ -133,7 +136,7 @@ export function GlobalMemorySettings({data,profiles,updateAssistant}:{
         {editing?.id===r.id?<><textarea maxLength={240} value={editing.content} onChange={e=>setEditing({id:r.id,content:e.target.value})}/>
           <div className="row"><button type="button" className="outline" disabled={busy||!editing.content.trim()} onClick={()=>void run(async()=>{await editGlobalMemory(r.id,editing.content);setEditing(undefined)},'已修改。')}>保存修改</button>
             <button type="button" className="link" onClick={()=>setEditing(undefined)}>取消</button></div></>:<>
-          <p><MarkdownText text={r.content}/></p><div className="row"><button type="button" className="link" disabled={busy} onClick={()=>setEditing({id:r.id,content:r.content})}>编辑</button>
+          <p><MarkdownText text={r.content}/></p>{r.userCue&&<small>提问线索：{r.userCue}</small>}<div className="row"><button type="button" className="link" disabled={busy} onClick={()=>setEditing({id:r.id,content:r.content})}>编辑</button>
             <button type="button" className="link" disabled={busy} aria-label="删除记忆" onClick={()=>deleteGlobalMemory(r.id)}>删除</button></div></>}
       </div>)}
       {pages.controls}

@@ -40,7 +40,7 @@ test('three modes keep separate stores, never automatically backfill old text',(
   s=removeRecord(s,'old'); assert.equal(s.vectors.length,3)
   s=switchToTextMode(s,'text'); assert.equal(s.text.length,3)
 })
-test('legacy memory migrates and both stores survive backup without auto enabling persona',()=>{
+test('legacy memory migrates and both stores survive backup and use the new default persona',()=>{
   const data=initialData()
   data.assistant={vectorEnabled:true,embeddingApiUrl:'https://example.test/v1',embeddingModel:'m',memories:[{id:'legacy',content:'复习操作系统',source:'manual',at:1,vector:[1,0]}]}
   const store=migrateGlobalMemory(data.assistant)
@@ -49,7 +49,7 @@ test('legacy memory migrates and both stores survive backup without auto enablin
   const restored=parseBackupJson(exportBackupJson(data))
   assert.deepEqual(restored.assistant.globalMemory.text,store.text)
   assert.equal(restored.assistant.globalMemory.vectors.length,1)
-  assert.equal(restored.assistant.globalPersonaEnabled,false)
+  assert.equal(restored.assistant.globalPersonaEnabled,true)
 })
 test('summary is stripped from business response, no raw secret or recursive housekeeping',()=>{
   const r=unpackMemoryReply('答案。<EXAMPASS_MEMORY>学习了栈；API Key: sk-example1234567890123</EXAMPASS_MEMORY>',false,{purpose:'AI 助手'})

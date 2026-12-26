@@ -152,6 +152,7 @@ export function DiagnosticsPanel() {
                 <summary>查看完整指标</summary>
                 <dl className="diagnostics-detail">
                   <div><dt>记录 ID</dt><dd>{item.id}</dd></div>
+                  {item.personaSource && <div><dt>实际发送的人设</dt><dd>{item.personaSource === 'theme' ? '主题预设' : item.personaSource === 'custom' ? '用户自定义' : '未附带'}</dd></div>}
                   <div><dt>回复上限</dt><dd>{limitLabel(item.maxTokens)}</dd></div>
                   {item.finishReason && <div><dt>结束原因</dt><dd>{item.finishReason}</dd></div>}
                   {item.promptTokens !== undefined && <div><dt>输入 token</dt><dd>{item.promptTokens}</dd></div>}

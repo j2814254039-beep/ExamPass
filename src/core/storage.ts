@@ -3,7 +3,7 @@ import { initialData } from '../features/banks/example.ts'
 import { migrateGlobalMemory, storeOf, allRecords, cleanMemory, queueRecord, type GlobalMemory } from '../features/ai/globalMemory.ts'
 import { LEGACY_WORD_CACHE, normalizeDictionaryAdditions } from '../features/dictionary/dictionary.ts'
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 const CONFIG_STORAGE_KEY = 'exampass_config_v1'
 
 export type UserConfigSnapshot = Pick<
@@ -26,6 +26,7 @@ export type UserConfigSnapshot = Pick<
     activeProfileId?: string
     assistantProfileId?: string
     globalPersonaEnabled?: boolean
+    personaDefaultVersion?: 1
     globalPersona?: string
     separatePersona?: boolean
     assistantPersona?: string
@@ -57,7 +58,8 @@ export function extractConfig(data: Data): UserConfigSnapshot {
           profiles: st.profiles,
           activeProfileId: st.activeProfileId,
           assistantProfileId: st.assistantProfileId,
-          globalPersonaEnabled: st.globalPersonaEnabled,
+          globalPersonaEnabled: st.globalPersonaEnabled !== false,
+          personaDefaultVersion: 1,
           globalPersona: st.globalPersona,
           separatePersona: st.separatePersona,
           assistantPersona: st.assistantPersona,
@@ -95,6 +97,7 @@ export function loadConfigSync(): Partial<UserConfigSnapshot> | null {
 
 export function applyConfigSnapshot(data: Data, cfg: Partial<UserConfigSnapshot> | null): Data {
   if (!cfg) return data
+  const { personaDefaultVersion, ...assistantConfig } = cfg.assistantConfig ?? {}
   return {
     ...data,
     ...(cfg.theme !== undefined ? { theme: cfg.theme } : {}),
@@ -110,7 +113,13 @@ export function applyConfigSnapshot(data: Data, cfg: Partial<UserConfigSnapshot>
     ...(typeof cfg.introDismissed === 'boolean' ? { introDismissed: cfg.introDismissed } : {}),
     ...(cfg.introPage !== undefined ? { introPage: cfg.introPage } : {}),
     ...(cfg.assistantConfig
-      ? { assistant: { ...(data.assistant || {}), ...cfg.assistantConfig } }
+      ? { assistant: { ...(data.assistant || {}), ...assistantConfig,
+          // Prior snapshots recorded false even if the old default was never changed.
+          // Only a snapshot saved under the new default may override the migrated switch.
+          globalPersonaEnabled: personaDefaultVersion === 1
+            ? assistantConfig.globalPersonaEnabled !== false
+            : data.assistant?.globalPersonaEnabled !== false,
+        } }
       : {}),
   }
 }
@@ -185,12 +194,12 @@ export function migrateData(raw: unknown): Data {
         ...src.assistant,
         profiles: Array.isArray(src.assistant.profiles) ? src.assistant.profiles : undefined,
         globalMemory: migrateGlobalMemory(src.assistant, src.ai?.apiUrl),
-        globalPersonaEnabled: src.assistant.globalPersonaEnabled === true,
+        globalPersonaEnabled: (src.schemaVersion ?? 1) < 5 ? true : src.assistant.globalPersonaEnabled !== false,
         globalPersona: typeof src.assistant.globalPersona === 'string' ? src.assistant.globalPersona : src.ai?.systemPrompt || src.assistant.assistantPersona || '',
         memories: undefined,
         sessions: Array.isArray(src.assistant.sessions) ? src.assistant.sessions : undefined,
       }
-    : { globalMemory: migrateGlobalMemory(), globalPersonaEnabled: false, globalPersona: src.ai?.systemPrompt || '' }
+    : { globalMemory: migrateGlobalMemory(), globalPersonaEnabled: true, globalPersona: src.ai?.systemPrompt || '' }
 
   return migrateLegacyStudyMemo({
     ...fallback,

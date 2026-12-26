@@ -347,7 +347,7 @@ flowchart LR
     Q --> C["记忆内容和偏好<br/>进入相关 AI 对话上下文"]
 ```
 
-**写入与读取不同**：所有业务请求可产生摘要，当前 `isConversational` 中的对话类请求（助手、本题追问、资料问答、学习总结、生成题目解析）才检索记忆及讲解偏好。记忆整理、向量化、校验模型不递归产生业务摘要。
+**写入与读取不同**：有效答疑、判题和学习总结等可产生摘要；题目录入、章节整理等批量请求不逐项写入，保存/完成后由 recordStudyAggregate 生成一条已整理的记录。真实助手、题目追问与资料提问的短 userCue 可供整理画像，userProfile.ts 依据独立提问/明确偏好及真实判题证据更新画像字段；手动字段优先。，当前 `isConversational` 中的对话类请求（助手、本题追问、资料问答、学习总结、生成题目解析）才检索记忆及讲解偏好。记忆整理、向量化、校验模型不递归产生业务摘要。
 
 | 切换 | 状态 / 保护 |
 |---|---|
@@ -361,7 +361,7 @@ flowchart LR
 向量配置用 indexKey（endpoint、模型、维度）标识，不同索引不应混用。自动整理条件见 `organizationDue`：开启且有事件，当未整理 >=20 条或达到约 24 小时时间条件，App 可见且有密钥时定期检查；有失败尝试冷却时间，非后台常驻服务。整理可能收费。
 
 入口：[GlobalMemorySettings.tsx](../src/features/ai/GlobalMemorySettings.tsx) → [ai.ts](../src/features/ai/ai.ts) → [memoryRuntime.ts](../src/features/ai/memoryRuntime.ts) / `appendMemory`、`changeMode`、`recordBusinessMemory` → [globalMemory.ts](../src/features/ai/globalMemory.ts) / `queueRecord`、`attachVector`、`retrieveGlobal`。  
-角色人设由 [themePersona.ts](../src/features/ai/themePersona.ts) / `resolvePersona` 决定，人设默认关闭；用户自写优先于主题默认。讲解偏好与用户画像是其他字段。
+角色人设由 [themePersona.ts](../src/features/ai/themePersona.ts) / `resolvePersona` 决定，人设默认开启（可关闭）；用户自写优先于主题默认。讲解偏好与用户画像是其他字段。
 
 ## 8. 资料、阅读与字典（M08 / M11）
 
