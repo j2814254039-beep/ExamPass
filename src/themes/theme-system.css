@@ -204,6 +204,14 @@
   border-width: 1px;
   border-color: var(--border-color);
 }
+:root:not([data-theme='manga']) .origin:not(.derived) {
+  background: var(--mint);
+  color: var(--green);
+}
+:root:not([data-theme='manga']) .origin.derived {
+  background: var(--wash);
+  color: var(--accent);
+}
 :root:not([data-theme='manga']) .badge.active-badge {
   background: var(--accent);
   color: var(--on-accent);

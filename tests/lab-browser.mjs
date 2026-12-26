@@ -67,7 +67,24 @@ try {
     }
     await page.setViewportSize({ width: 1320, height: 816 })
     await startOrdered(page)
-    await take(t + '-exercise')
+    const badge = page.getByRole('button', {name:'查看题目出处'})
+    await badge.waitFor()
+    for (const width of [1320, 390]) {
+      await page.setViewportSize({ width, height:816 })
+      const contrast = await badge.evaluate(el => {
+        const style = getComputedStyle(el)
+        const luma = color => {
+          const rgb = color.match(/[\d.]+/g).slice(0,3).map(Number)
+          const c = rgb.map(v => {v/=255; return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4})
+          return c[0]*0.2126+c[1]*0.7152+c[2]*0.0722
+        }
+        const a = luma(style.color), b = luma(style.backgroundColor)
+        return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)
+      })
+      assert.ok(contrast>=4.5,t+' origin badge contrast at '+width+': '+contrast)
+      await take(t + '-exercise-' + width)
+    }
+    await page.setViewportSize({width:1320,height:816})
     await click('首页')
   }
   assert.deepEqual(errors, [])
