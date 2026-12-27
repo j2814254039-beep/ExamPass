@@ -1,5 +1,6 @@
 import { generateChapterNotes, inferSyllabus, organizeSections, processJob } from '../ai/ai.ts'
-import { combine, type Job, type Mode, type Plan, type Result } from './batch.ts'
+import { LengthLimitError } from '../ai/completion.ts'
+import { combine, originalPages, splitTruncatedJob, type Job, type Mode, type Plan, type Result } from './batch.ts'
 import type { Bank, ChapterNote, Page, Question } from '../../core/quiz.ts'
 
 export const DEFAULT_CONCURRENCY = 3
@@ -27,6 +28,7 @@ export type BackgroundTask = {
   syllabus?: string[]
   sections?: string[]
   notes?: ChapterNote[]
+  splitCount?: number
   retriedFiles: string[]
   missedFiles: string[]
   createdAt: number
@@ -120,7 +122,7 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
 
 export type ImportRequest={name:string;file:string;plan:Plan;jobs:Job[]}
 export function importRequestKey(input:ImportRequest) {
-  return JSON.stringify([input.name,input.file,input.plan,input.jobs])
+  return JSON.stringify([input.name,input.file,input.plan,originalPages(input.jobs)])
 }
 export function activeImport(tasks:BackgroundTask[],input:ImportRequest) {
   const key=importRequestKey(input)
@@ -151,15 +153,15 @@ export function createTaskManager(
     if (!current) return
     stops.set(id, false)
     const { plan } = current
-    const separate = plan.strategy === 'separate'
     let jobs = current.jobs
+    let separate = jobs.length > 1 || !jobs[0].includeNotes
     let syllabus = current.syllabus || []
 
     // Step 0: Before fanning out multiple concurrent jobs, infer one canonical chapter syllabus.
     if (separate && !plan.merge && planner && !syllabus.length && jobs.length > 1 && !stops.get(id)) {
       updateTask(id, (t) => ({ ...t, status: 'planning' }))
       try {
-        const allPages = jobs.flatMap((j) => j.pages)
+        const allPages = originalPages(jobs)
         const inferred = await planner(allPages, current.name, id)
         if (inferred.length >= 2) {
           syllabus = inferred
@@ -171,12 +173,9 @@ export function createTaskManager(
       }
     }
 
-    const perJobCount =
-      plan.strategy === 'separate' && plan.mode === 'style'
-        ? Math.max(1, Math.ceil(plan.count / jobs.length))
-        : plan.count
-
     async function runBatch(indices: number[], notes: string, statusWhileRunning: 'running' | 'retrying') {
+      const splits = new Map<number, Job[]>()
+      const perJobCount = plan.mode === 'original' ? plan.count : Math.max(1, Math.ceil(plan.count / jobs.length))
       await runConcurrent(
         indices,
         concurrency,
@@ -206,6 +205,10 @@ export function createTaskManager(
               return { ...t, states, questionCount }
             })
           } catch (e) {
+            if (e instanceof LengthLimitError && !stops.get(id)) {
+              const children = splitTruncatedJob(jobs[i])
+              if (children.length) splits.set(i, children)
+            }
             const err = e instanceof Error ? e.message : '请求失败，请重试。'
             updateTask(id, (t) => {
               const states = [...t.states]
@@ -215,6 +218,26 @@ export function createTaskManager(
           }
         },
       )
+      if (!splits.size || stops.get(id)) return
+      // Replace failed slots only after all concurrent writers have stopped using the old indices.
+      const retry: number[] = []
+      const targeted = new Set(targetIndices)
+      targetIndices = []
+      updateTask(id, t => {
+        const states: JobState[] = []
+        jobs = t.jobs.flatMap((job, i) => {
+          const children = splits.get(i)
+          for (let part = 0; part < (children?.length ?? 1); part++) {
+            if (targeted.has(i)) targetIndices.push(states.length)
+            if (children) retry.push(states.length)
+            states.push(children ? { status: 'pending' } : t.states[i])
+          }
+          return children ?? [job]
+        })
+        return { ...t, jobs, states, splitCount: (t.splitCount || 0) + splits.size }
+      })
+      separate = true
+      await runBatch(retry, notes, statusWhileRunning)
     }
 
     await runBatch(targetIndices, plan.notes, 'running')
@@ -225,7 +248,7 @@ export function createTaskManager(
     if (separate && autoSecondPass && afterRound1 && !stops.get(id)) {
       const zeroIndices = targetIndices.filter((i) => {
         const s = afterRound1.states[i]
-        return s?.status === 'done' && s.result.questions.length === 0
+        return s?.status === 'done' && s.result.questions.length === 0 && !s.result.materialOnly
       })
       if (zeroIndices.length > 0) {
         retriedFiles = Array.from(new Set([...retriedFiles, ...zeroIndices.map((i) => jobs[i].label)]))
@@ -303,7 +326,7 @@ export function createTaskManager(
       }
     })
 
-    // Combined imports get one request per explicit submission, even if it returned no notes or questions.
+    // Short documents request optional notes inline.
     if (!separate) return
     const latest = tasks.find((t) => t.id === id)
     if (
@@ -353,8 +376,7 @@ export function createTaskManager(
 
   return {
     enqueue(input: { name: string; file: string; plan: Plan; jobs: Job[] }) {
-      if (input.plan.strategy === 'combined' && input.jobs.length !== 1)
-        throw Error('合并模式只能提交一个任务。请重新选择资料。')
+      if (!input.jobs.length) throw Error('请先选择资料。')
       const existing=activeImport(tasks,input)
       if(existing)return existing.id
       const id = crypto.randomUUID()

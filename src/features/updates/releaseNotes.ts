@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.12',title:'长试卷分批录入与独立资料整理',
+    announcement:'导入时可选择题库或独立资料。长试卷自动分批，达到模型长度限制时只拆分重试受影响的批次。',
+    added:['讲义可直接保存原文，或整理为章节笔记和思维导图，无需创建题库。','提交前预览批次数，后台显示因长度限制拆分的批次。'],
+    fixed:['同一页中的多题也能分批，按原题号关联随题答案和卷末答案表。','分批后保留章节线索和原文页码，重号或答案错位时提示核对。'],
+  },
+  {
     version:'0.5.11',title:'原题核对与场次续练',
     announcement:'AI 导入时优先保留原解析，旧题库也可以检查漏题。从记录继续未完成的练习，或重刷同一组题。',
     added:['错题本支持组合筛选，练习场次支持分页、续练和重刷。','章节资料可选择一章或多章重新整理，保留未选章节与已有批注。','题库管理可预览并补回有明确原文依据的漏题与解析。'],

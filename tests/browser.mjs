@@ -511,22 +511,19 @@ try {
   await page.locator('#secret').fill('fake-key')
   await click('保存')
 
-  // An oversized file must not silently turn a single request into many.
+  // Preview the number of batches before submitting a long file.
   await load({ name: '长讲义.txt', mimeType: 'text/plain', buffer: Buffer.from('课件'.repeat(21000)) })
   await main.getByText('长讲义.txt', { exact: true }).waitFor()
-  assert.equal(await btn('一次性合并交给 AI').getAttribute('aria-pressed'), 'true')
-  await click('使用 DeepSeek 提取原题')
-  assert.match(await main.getByRole('alert').innerText(), /40,000/)
+  assert.equal(await btn('一次性合并交给 AI').count(), 0)
+  await main.getByText(/自动分批 · 预计 [2-9] 批/).waitFor()
   assert.equal(await page.evaluate(() => window.__aiCalls), 0)
-  await click('返回练习')
-  await click('导入资料')
+  await click('清空文件')
 
   // Test 1: per-file concurrent background processing does NOT block main page
   await page.getByLabel('选择文件', { exact: true }).setInputFiles([
     { name: '第一章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text) },
     { name: '第二章.txt', mimeType: 'text/plain', buffer: Buffer.from(example().pages[0].text + '\n补充') },
   ])
-  await click('逐文件并发调用 AI')
   await click('使用 DeepSeek 提取原题')
   // Immediately switch back to Practice while background tasks run; main page stays interactive.
   await click('返回练习')
@@ -586,8 +583,6 @@ try {
     { name: '模板1.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题1：栈的特征是什么？') },
     { name: '模板2.txt', mimeType: 'text/plain', buffer: Buffer.from('示例题2：队列的特征是什么？') },
   ])
-  // The import draft remembers the separate strategy chosen in the preceding scenario.
-  await click('一次性合并交给 AI')
   const beforeCombined = await page.evaluate(() => window.__aiCalls)
   await click('使用 DeepSeek 按模板出题')
   await dock.getByRole('button', { name: '核对题目' }).click()

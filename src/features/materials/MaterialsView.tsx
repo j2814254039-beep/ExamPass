@@ -70,6 +70,8 @@ export function MaterialsView({
   banks,
   usage=[],
   materials,
+  openedMaterial,
+  onOrganize,
   focus,
   keyReady,
   onClearFocus,
@@ -85,6 +87,8 @@ export function MaterialsView({
   replyLimit: ReplyLimitControl
   banks: Bank[]
   usage?:Usage[]
+  openedMaterial?: string
+  onOrganize: (doc: MaterialDoc) => void
   materials: MaterialDoc[]
   focus: MaterialFocus | null
   keyReady: boolean
@@ -99,13 +103,15 @@ export function MaterialsView({
   onOpenSettings: () => void
   onLookup: (text: string, owner?: Bank) => void
 }) {
-  const [mode, setMode] = useState<'notes' | 'files'>(focus?.chapter ? 'notes' : focus || !banks.length ? 'files' : 'notes')
-  const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || banks[0]?.id || '')
+  const sources = useMemo(() => focus ? banks : [...banks,...materials], [banks,materials,focus])
+  const initialDoc = materials.find(doc => doc.id === openedMaterial)
+  const [mode, setMode] = useState<'notes' | 'files'>(focus?.chapter || (!focus && initialDoc) ? 'notes' : focus || !banks.length ? 'files' : 'notes')
+  const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || initialDoc?.id || sources[0]?.id || '')
   const [search, setSearch] = useState('')
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set())
   const chapterRefs = useRef(new Map<string, HTMLElement>())
   const [jump,setJump]=useState({id:'',seq:0})
-  const [selectedKey, setSelectedKey] = useState('')
+  const [selectedKey, setSelectedKey] = useState(initialDoc ? 'mat::'+initialDoc.id : '')
   const [reading, setReading] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -122,8 +128,10 @@ export function MaterialsView({
     }
   }, [focus])
 
-  const activeBank = banks.find((b) => b.id === selectedBankId) || banks[0]
-  const notesTask=useAiRequest<string>(aiScope('generate-notes',activeBank?.usageId??activeBank?.id))
+  const active = sources.find(b=>b.id === selectedBankId) || sources[0]
+  const activeBank = active && 'questions' in active ? active : undefined
+  const ownerId = activeBank?.usageId ?? active?.id
+  const notesTask=useAiRequest<string>(aiScope('generate-notes',ownerId))
   const generating=notesTask.state.busy
   const chapterOptions = useMemo(() => chapterOptionsFor(activeBank), [activeBank])
   const scopeKey = `${activeBank?.id ?? ''}::${chapterOptions.map((option) => option.section).join('\u0001')}::${focus?.chapter ? focus.section : ''}`
@@ -189,8 +197,8 @@ export function MaterialsView({
   }, [entries,directory.start])
 
   const sortedActiveNotes = useMemo(
-    () => (activeBank?.notes ? [...activeBank.notes].filter(n=>!focus?.chapter||n.section===focus.section).sort((a, b) => compareNatural(a.section, b.section)) : []),
-    [activeBank,focus],
+    () => (active?.notes ? [...active.notes].filter(n=>!focus?.chapter||n.section===focus.section).sort((a, b) => compareNatural(a.section, b.section)) : []),
+    [active,focus],
   )
 
   useEffect(() => {
@@ -200,7 +208,7 @@ export function MaterialsView({
     if (target && (focus?.section || jump.id === target)) {
       requestAnimationFrame(() => chapterRefs.current.get(target)?.scrollIntoView({ block: 'start' }))
     }
-  }, [activeBank?.id, mode, focus?.section, jump.seq, sortedActiveNotes.length])
+  }, [active?.id, mode, focus?.section, jump.seq, sortedActiveNotes.length])
 
   const activeKey = useMemo(() => {
     if (focus) {
@@ -227,8 +235,8 @@ export function MaterialsView({
   const query = search.trim().toLowerCase()
   const noteHits = useMemo(() => {
     if (!query) return []
-    const hits: { bank: Bank; note: ChapterNote }[] = []
-    for (const bank of banks) {
+    const hits: { bank: Bank | MaterialDoc; note: ChapterNote }[] = []
+    for (const bank of sources) {
       for (const note of bank.notes || []) {
         const blob = [
           note.section,
@@ -244,7 +252,7 @@ export function MaterialsView({
       }
     }
     return hits
-  }, [banks, query])
+  }, [sources, query])
 
   const fileHits = useMemo(() => {
     if (!query) return []
@@ -368,7 +376,7 @@ export function MaterialsView({
     Math.max(0,activeDoc?.pages.findIndex(p=>p.id===(activeDoc.pages.some(x=>x.id===jump.id)?jump.id:focus?.pageIds[0]))??0),'原文目标页码')
   function sourceLinks(refs: string[] = []) {
     const links = refs.flatMap(id => {
-      const doc = entries.find(e => e.bank?.id === activeBank?.id && e.pages.some(p => p.id === id))
+      const doc = entries.find(e => (e.bank?.id ?? e.materialId) === active?.id && e.pages.some(p => p.id === id))
       const page = doc?.pages.find(p => p.id === id)
       return doc && page ? [{ doc, page }] : []
     })
@@ -389,7 +397,7 @@ export function MaterialsView({
     })
   }
 
-  const totalNotes = banks.reduce((s, b) => s + (b.notes?.length || 0), 0)
+  const totalNotes = sources.reduce((s, b) => s + (b.notes?.length || 0), 0)
   const totalPages = entries.reduce((s, e) => s + e.pages.length, 0)
 
   return (
@@ -587,20 +595,20 @@ export function MaterialsView({
             )}
           </section>
         </div>
-      ) : mode === 'notes' && !banks.length ? (
-        <p className="card empty-state">还没有题库。导入题库后可按章节查看笔记，独立保存的资料仍可在「原始文件与出处页」中查看。</p>
+      ) : mode === 'notes' && !sources.length ? (
+        <p className="card empty-state">还没有资料。可导入讲义或题库，再整理章节笔记。</p>
       ) : mode === 'notes' ? (
         <div className={focus?"stack":"materials-grid"}>
           {(!focus||focus.chapter)&&<aside className="card stack mat-sidebar">
             <div className="between">
-              <h3>按题库查看</h3>
-              <small>{banks.length} 个题库</small>
+              <h3>选择资料</h3>
+              <small>{banks.length} 个题库 · {materials.length} 份独立资料</small>
             </div>
             <div className="stack">
-              {banks.map((b) => (
+              {sources.map((b) => (
                 <div
                   key={b.id}
-                  className={b.id === activeBank?.id ? 'mat-item active' : 'mat-item'}
+                  className={b.id === active?.id ? 'mat-item active' : 'mat-item'}
                 >
                   <button
                     data-pose="read"
@@ -613,7 +621,7 @@ export function MaterialsView({
                       <strong>{b.name}</strong>
                       <small>
                         {b.notes?.length ? `${b.notes.length} 章资料文档` : '尚未生成资料文档'} ·{' '}
-                        {b.questions.length} 题
+                        {'questions' in b ? b.questions.length + ' 题' : '独立资料'}
                       </small>
                     </div>
                   </button>
@@ -623,8 +631,18 @@ export function MaterialsView({
           </aside>}
 
           <section className="stack">
-            {activeBank && (
+            {active && (
               <>
+                {'addedAt' in active ? <div className="card between note-generation-summary">
+                  <div><h3>{active.name}</h3>
+                    <button type="button" className="link" onClick={()=>{setSelectedKey('mat::'+active.id);setMode('files')}}>查看原文 · {active.pages.length} 页</button>
+                    <small>按篇幅分批整理，可能产生多次 AI 请求。</small>
+                  </div>
+                  <button type="button" className="outline" disabled={generating}
+                    onClick={()=>keyReady ? onOrganize(active) : onOpenSettings()}>
+                    {generating ? notesTask.state.progress || '正在整理…' : !keyReady ? '去设置密钥' : active.notes?.length ? '重新整理资料' : 'AI 整理资料'}
+                  </button>
+                </div> : activeBank && <>
                 <div className="card between note-generation-summary">
                   <div>
                     <h3>{activeBank.name} · 章节复习资料</h3>
@@ -755,6 +773,7 @@ export function MaterialsView({
                   </section>
                 )}
 
+                </>}
                 {sortedActiveNotes.length ? (
                   <>
                     <div className="row chapter-tree-tools">
@@ -765,7 +784,7 @@ export function MaterialsView({
                       const slot = 'chapter:' + note.section
                       const isFocusedSection = focus?.section === note.section
                       const opened = openChapters.has(note.section)
-                      return <article key={activeBank.id + ':' + note.section}
+                      return <article key={active.id + ':' + note.section}
                         ref={node => { if (node) chapterRefs.current.set(note.section, node); else chapterRefs.current.delete(note.section) }}
                         className={isFocusedSection ? 'card note-card active-note stack' : 'card note-card stack'}>
                         <button type="button" className="note-tree-toggle" aria-expanded={opened} onClick={() => toggleChapter(note.section)}>
@@ -774,7 +793,7 @@ export function MaterialsView({
                           <small>{note.topics.length} 个重点</small>
                         </button>
                         {opened && <>
-                          <StudyScope onLookup={lookup} items={activeBank.annotations?.[slot]} onSave={items => onAnnotate({bankId:activeBank.id},slot,items)}>
+                          <StudyScope onLookup={lookup} items={active.annotations?.[slot]} onSave={items => onAnnotate(activeBank ? {bankId:active.id} : {materialId:active.id},slot,items)}>
                             <ChapterKnowledgeMap note={note} sourceLinks={sourceLinks}/>
                             {note.trap && <div className="trap-box">
                               <strong><AlertTriangle size={15}/> 易错提醒</strong>
@@ -784,9 +803,9 @@ export function MaterialsView({
                           </StudyScope>
                           {sourceLinks(note.refs)}
                           <LinkedNoteCost rows={usage} ids={note.usageIds}/>
-                          <StudyAiPanel replyLimit={replyLimit} key={activeBank.id+':'+note.section} scope={JSON.stringify(['chapter-qa',activeBank.usageId??activeBank.id,note.section])}
+                          <StudyAiPanel replyLimit={replyLimit} key={active.id+':'+note.section} scope={JSON.stringify(['chapter-qa',ownerId,note.section])}
                             context={JSON.stringify({section:note.section,summary:note.summary,topics:note.topics,trap:note.trap,code:note.code})}
-                            purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeBank.usageId??activeBank.id} onReturnToMaterial={()=>returnToMaterial(chapterRefs.current.get(note.section))}/>
+                            purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={ownerId} onReturnToMaterial={()=>returnToMaterial(chapterRefs.current.get(note.section))}/>
                         </>}
                       </article>
                     })}
@@ -794,7 +813,7 @@ export function MaterialsView({
                 ) : (
                   <div className="card empty-state">
                     <p className="muted">
-                      该题库还没有结构化章节资料。确认上方整理范围后点击生成按钮，即可仅根据所选章节的题库与课件产出复习笔记。
+                      {activeBank ? '该题库还没有结构化章节资料。确认整理范围后点击生成按钮。' : '原文已保存在资料库。整理后可在这里查看章节笔记和思维导图。'}
                     </p>
                   </div>
                 )}
@@ -868,6 +887,7 @@ export function MaterialsView({
                 <div className="between mat-reader-head">
                   <div>
                     <h3>{activeDoc.file}</h3>
+                    {activeDoc.materialId && <button className="link" onClick={()=>{setSelectedBankId(activeDoc.materialId!);setMode('notes')}}>查看或整理章节笔记</button>}
                     <small>
                       所属：{activeDoc.groupLabel} · 共 {activeDoc.pages.length} 页
                     </small>

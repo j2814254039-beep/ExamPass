@@ -192,7 +192,7 @@ test('structured AI output prompts are shared across business requests', async (
     assert.deepEqual(notes[0].keywords, noteReply.keywords)
   })
 
-  await t.test('combined import shares chapter note formatting and extraction explanations keep original fields plain', async (st) => {
+  await t.test('short import shares chapter note formatting and extraction explanations keep original fields plain', async (st) => {
     const extractionRules = deepseekPrompt()
     assert.match(extractionRules, /短解析自然简短/)
     assert.match(extractionRules, /\*\*重点\*\*/)
@@ -203,13 +203,11 @@ test('structured AI output prompts are shared across business requests', async (
     assert.match(extractionRules, /原题不得为了排版添加或改写原文字符/)
 
     globalThis.__EXTRACTION_RULES__ = extractionRules
-    const [job] = prepare(pages, {
+    const [job] = prepare(pages.filter(p=>['P12','P12A'].includes(p.id)).map(p=>({...p,file:'习题.txt'})), {
       mode: 'original',
-      strategy: 'combined',
       count: 5,
       templates: [],
       notes: '',
-      split: true,
     })
     assert.equal(job.includeNotes, true)
     const { guard } = instruction(job, 'original', 5, '')

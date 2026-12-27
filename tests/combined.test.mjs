@@ -7,11 +7,11 @@ import { buildBankFromTask, createTaskManager } from '../src/features/import/tas
 
 const { pages, questions } = example()
 const [original, , derived] = questions
-const files = pages.map((p, i) => ({ ...p, file: i ? '讲义.txt' : '习题.txt' }))
-const plan = { strategy: 'combined', mode: 'original', count: 5, notes: '', split: true, templates: [] }
+const files = pages.filter(p => ['P12','P12A','P14'].includes(p.id)).map(p => ({ ...p, file: '习题.txt' }))
+const plan = { mode: 'original', count: 5, notes: '', templates: [] }
 const sample = (mode) => {
   const config = { ...plan, mode, templates: mode === 'style' ? [{ ...files[0], text: '示例模板' }] : [] }
-  return { name: '测试题库', file: '2 份资料', jobs: prepare(files, config), plan: config }
+  return { name: '测试题库', file: '习题.txt', jobs: prepare(files, config), plan: config }
 }
 
 async function mockApi(t, reply) {
@@ -32,7 +32,7 @@ async function mockApi(t, reply) {
   return calls
 }
 
-test('combined imports use one HTTP request including optional chapter notes in every mode', async (t) => {
+test('short imports use one HTTP request including optional chapter notes in every mode', async (t) => {
   const note = { section: original.section, topics: [{ title: '栈', content: '后进先出' }], refs: ['T1'] }
   const calls = await mockApi(t, () => ({
     questions: [original, derived],
@@ -55,7 +55,7 @@ test('combined imports use one HTTP request including optional chapter notes in 
     assert.equal(calls.length - before, 1)
     const [system, user] = calls.at(-1)
     assert.match(system.content, /chapterNotes/)
-    assert.match(user.content, /【资料 2/)
+    assert.match(user.content, /【资料 1/)
     if (mode === 'style') assert.match(user.content, /示例模板/)
     const { bank } = buildBankFromTask(task)
     assert.deepEqual(
@@ -75,7 +75,7 @@ test('combined imports use one HTTP request including optional chapter notes in 
   }
 })
 
-test('combined imports never auto-retry empty, rejected or failed results or fetch missing notes', async (t) => {
+test('short imports never auto-retry empty, rejected or failed results or fetch missing notes', async (t) => {
   const replies = [{ questions: [] }, { questions: [derived] }, null, { questions: [original] }]
   const calls = await mockApi(t, () => replies.shift())
   const manager = createTaskManager(() => {})
@@ -93,6 +93,6 @@ test('combined imports never auto-retry empty, rejected or failed results or fet
     assert.match(calls.at(-1)[1].content, /只提取原题/)
   }
   const input = sample('original')
-  assert.throws(() => manager.enqueue({ ...input, jobs: [...input.jobs, ...input.jobs] }), /合并模式/)
+  assert.throws(() => manager.enqueue({ ...input, jobs: [] }), /请选择资料|请先选择资料/)
   assert.equal(calls.length, 4)
 })

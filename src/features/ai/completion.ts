@@ -10,6 +10,8 @@ export class CompletionError extends Error {
   }
 }
 
+export class LengthLimitError extends CompletionError {}
+
 export function httpFailure(status: number, body = '') {
   const messages: Record<number, string> = {
     400: '接口拒绝了请求参数，请检查模型、输入长度与输出上限。',
@@ -23,12 +25,14 @@ export function httpFailure(status: number, body = '') {
     429: '请求较多，请稍后重试。',
     504: 'AI 接口响应超时，请稍后重试。',
   }
-  const reason =
+  const contextLimit =
     (status === 400 || status === 422) &&
     /context_length_exceeded|maximum context length|context window|上下文长度/i.test(body.slice(0, 4096))
+  const reason = contextLimit
       ? '输入与预留回复超出模型上下文限制，请缩减输入。'
       : messages[status] || '请求未完成，请检查接口配置与网络后重试。'
-  return new CompletionError(reason + '（HTTP ' + status + '）', status)
+  const Failure = contextLimit || status === 413 ? LengthLimitError : CompletionError
+  return new Failure(reason + '（HTTP ' + status + '）', status)
 }
 
 export function diagnosticModel(name: string) {
@@ -89,7 +93,7 @@ export function readCompletion(body: string, log: Diagnostic, onUsage: (usage: u
   }
   log.outputChars = text.length
   if (truncated && !text)
-    throw new CompletionError('模型达到输出上限，未返回可显示的正文。请缩短问题或切换模型。')
+    throw new LengthLimitError('模型达到输出上限，未返回可显示的正文。请缩短问题或切换模型。')
   if (!text)
     throw new CompletionError(
       choice.message?.reasoning_content
@@ -97,6 +101,6 @@ export function readCompletion(body: string, log: Diagnostic, onUsage: (usage: u
         : '模型未返回正文，请检查模型设置或重试。',
     )
   if (truncated && log.purpose !== '资料问答')
-    throw new CompletionError('模型达到输出上限，未能生成完整结果。请缩小任务范围。')
+    throw new LengthLimitError('模型达到输出上限，未能生成完整结果。请缩小任务范围。')
   return { text, truncated }
 }

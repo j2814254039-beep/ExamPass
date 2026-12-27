@@ -6,19 +6,16 @@ const pages = [
   { file: 'a/notes.docx', id: 'P1', label: '1', text: 'stack LIFO' },
   { file: 'b/notes.docx', id: 'P2', label: '1', text: 'queue FIFO' },
 ]
-const plan = { mode: 'original', strategy: 'combined', count: 5, templates: [], notes: '', split: true }
-test('combined request is one call even for long files, per-file mode never mixes sources', () => {
+const plan = { mode: 'original', count: 5, templates: [], notes: '' }
+test('automatic batching isolates files and limits dense inputs even with stale preferences', () => {
   const jobs = prepare(pages, plan)
-  assert.equal(jobs.length, 1)
+  assert.equal(jobs.length, 2)
   const { input } = instruction(jobs[0], 'original', 2, '')
-  assert.ok(input.includes('[P2]') && input.includes('[P1]') && !input.includes('notes.docx'))
-  const byFile = prepare(pages, { ...plan, strategy: 'separate' })
-  assert.equal(byFile.length, 2)
-  assert.ok(!instruction(byFile[0], 'original', 2, '').input.includes('FIFO'))
+  assert.ok(input.includes('[P1]') && !input.includes('[P2]') && !input.includes('notes.docx'))
+  assert.ok(!input.includes('FIFO'))
   const dense = Array.from({ length: 25 }, (_, i) => ({ ...pages[0], id: 'P' + i, text: 'Q\nAnswer: A' }))
-  assert.equal(prepare(dense, plan).length, 1)
-  assert.equal(prepare(dense, { ...plan, strategy: 'separate', split: false }).length, 1)
-  assert.equal(prepare(dense, { ...plan, strategy: 'separate' }).length, 3)
+  assert.equal(prepare(dense, plan).length, 3)
+  assert.equal(prepare(dense, { ...plan, strategy: 'combined', split: false }).length, 3)
 })
 function derived(id, stem) {
   const q = example().questions[2]
@@ -36,7 +33,7 @@ test('style spaces are distinct, template references and direct copies are rejec
   assert.match(input, /\[T1\] Sample stem/)
   assert.match(input, /\[T2\] Example two/)
   const filtered = checkBatch(
-    batch(derived('T1', 'wrong ref'), derived('P1', 'Sample stem'), derived('P2', 'new')),
+    batch(derived('T1', 'wrong ref'), derived('P1', 'Sample stem'), derived('P1', 'new')),
     job,
     'style',
     3,
@@ -65,9 +62,9 @@ test('module context is passed without extensions and questions inherit section 
     { file: '数据结构/第一章_栈.docx', id: 'P1', label: '1', text: 'stack LIFO' },
     { file: '数据结构/第二章_队列.docx', id: 'P2', label: '1', text: 'queue FIFO' },
   ]
-  const [job] = prepare(multi, plan)
+  const [,job] = prepare(multi, plan)
   const { input } = instruction(job, 'original', 5, '')
-  assert.ok(input.includes('模块：数据结构 · 第一章_栈'))
+  assert.ok(input.includes('数据结构 · 第一章_栈'))
   assert.ok(input.includes('模块：数据结构 · 第二章_队列'))
   assert.ok(!input.includes('.docx'))
   const out = checkBatch(batch({ ...derived('P2', '队列特性'), section: undefined }), job, 'extend', 5)

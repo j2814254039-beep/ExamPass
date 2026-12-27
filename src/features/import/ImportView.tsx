@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { KeyForm, Sources, message, type KeyProps } from '../../shared/Panels.tsx'
 import { recognizeImageToText } from '../ai/ai.ts'
-import { prepare, type Job, type Mode, type Plan, type Strategy } from './batch.ts'
+import { prepare, type Job, type Mode, type Plan } from './batch.ts'
 import { useDuplicateReview } from '../banks/DuplicateReview.tsx'
 import { mergeTarget } from '../banks/merge.ts'
 import { accountOf, type Usage } from '../usage/usage.ts'
@@ -264,6 +264,7 @@ export function ImportView({
   close,
   add,
   onEnqueue,
+  onMaterial,
   tasks=[],
 }: {
   keys: KeyProps
@@ -273,6 +274,7 @@ export function ImportView({
   usage: Usage[]
   add: (b: Bank, target?: string) => void
   tasks?:BackgroundTask[]
+  onMaterial: (name: string, pages: Page[], organize: boolean) => void
   onEnqueue: (task: { name: string; file: string; plan: Plan; jobs: Job[] }) => void
 }) {
   const [destination, setDestination] = useAiSessionValue<string>('import-draft:destination','')
@@ -283,8 +285,7 @@ export function ImportView({
   const [skip, setSkip] = useAiSessionValue<Set<string>>('import-draft:skip',new Set<string>())
   const [mode, setMode] = useAiSessionValue<Mode>('import-draft:mode','original')
   const [generateMissingAnswers, setGenerateMissingAnswers] = useAiSessionValue<boolean>('import-draft:generateMissingAnswers',false)
-  const [strategy, setStrategy] = useAiSessionValue<Strategy>('import-draft:strategy','combined')
-  const [split, setSplit] = useAiSessionValue<boolean>('import-draft:split',true)
+  const [materialOnly, setMaterialOnly] = useAiSessionValue<boolean>('import-draft:material',false)
   const [count, setCount] = useAiSessionValue<number>('import-draft:count',10)
   const [extra, setExtra] = useAiSessionValue<string>('import-draft:extra','')
   const [enableImageOcr, setEnableImageOcr] = useAiSessionValue<boolean>('import-draft:enableImageOcr',false)
@@ -300,20 +301,14 @@ export function ImportView({
     if(!getAiRequest('import-read').busy)releaseFolder()
   }, [])
 
-  const contentPages = flattenPages(docs, pasted, skip, '粘贴的资料')
-  const templatePages = flattenPages(templates, templateText, new Set(), '粘贴的模板')
+  const contentPages = useMemo(() => flattenPages(docs, pasted, skip, '粘贴的资料'), [docs, pasted, skip])
+  const templatePages = useMemo(() => flattenPages(templates, templateText, new Set(), '粘贴的模板'), [templates, templateText])
   const contentChars = contentPages.reduce((s, p) => s + p.text.length, 0)
   const templateChars = templatePages.reduce((s, p) => s + p.text.length, 0)
   const validDocs = docs.filter((d) => !d.error).sort((a, b) => compareNatural(a.path, b.path))
   const failedDocs = docs.filter((d) => !!d.error).sort((a, b) => compareNatural(a.path, b.path))
-  const sourceFiles = new Set(contentPages.map((p) => p.file).filter(Boolean)).size
-  const isStyle = mode === 'style'
+  const isStyle = !materialOnly && mode === 'style'
   const templateOnly = isStyle && contentPages.length === 0
-  const effectiveChars =
-    strategy === 'combined'
-      ? (templateOnly ? templateChars : contentChars) + (isStyle && !templateOnly ? templateChars : 0)
-      : 0
-  const combinedTooLong = strategy === 'combined' && effectiveChars > 40000
   const countInvalid = mode !== 'original' && (!Number.isInteger(count) || count < 1 || count > 50)
   const blockReason = !keys.ready
     ? '请先填写 DeepSeek API Key 并点击「保存」。'
@@ -321,11 +316,9 @@ export function ImportView({
       ? '请先添加至少一份风格模板文件或粘贴样题。'
       : !isStyle && contentPages.length === 0
         ? '请先导入学习资料文件或粘贴文字内容。'
-        : combinedTooLong
-          ? `当前合并字数 ${effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限，请切换为「逐文件调用 AI」或减少页数。`
-          : countInvalid
-            ? '请输入 1～50 之间的目标题数。'
-            : ''
+        : !materialOnly && countInvalid
+          ? '请输入 1～50 之间的目标题数。'
+          : ''
 
   function fileToDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -427,7 +420,7 @@ export function ImportView({
     if (validDocs.length === 1) return validDocs[0].path.split('/').pop()!.replace(/\.[^.]+$/, '')
     if (validDocs.length > 1) return `${validDocs[0].path.split('/').pop()!.replace(/\.[^.]+$/, '')} 等 ${validDocs.length} 份`
     if (isStyle && templates.length) return templates[0].path.split('/').pop()!.replace(/\.[^.]+$/, '') + ' · 仿题'
-    return '复习练习'
+    return materialOnly ? '复习资料' : '复习练习'
   }
 
   function defaultFileLabel() {
@@ -437,12 +430,15 @@ export function ImportView({
     return '粘贴的资料'
   }
 
-  function importInput(){
-    const plan:Plan={merge:target&&mergeTarget(target),mode,generateMissingAnswers,strategy,split,count,notes:extra.trim(),templates:templatePages}
-    return {name:target?.name??defaultBankName(),file:defaultFileLabel(),plan,jobs:prepare(contentPages,plan)}
-  }
-  const existingImport=tasks.some(t=>['planning','running','retrying','organizing'].includes(t.status))&&
-    !!activeImport(tasks,importInput())
+  const plan = useMemo<Plan>(()=>({
+    merge: !materialOnly && target ? mergeTarget(target) : undefined,
+    materialOnly, mode: materialOnly ? 'original' : mode, generateMissingAnswers, count, notes:extra.trim(),
+    templates:isStyle ? templatePages : [],
+  }), [materialOnly, target, mode, generateMissingAnswers, count, extra, isStyle, templatePages])
+  const jobs = useMemo(()=>prepare(contentPages,plan), [contentPages,plan])
+  const request = {name:target?.name??defaultBankName(),file:defaultFileLabel(),plan,jobs}
+  const existingImport=!materialOnly && tasks.some(t=>['planning','running','retrying','organizing'].includes(t.status))&&
+    !!activeImport(tasks,request)
 
   function submitAI() {
     if (reading) return
@@ -453,7 +449,10 @@ export function ImportView({
     }
     setError('')
     if(existingImport){setInfo('相同出题任务已在运行，请到后台任务查看。');return}
-    const request=importInput()
+    if (materialOnly) {
+      onMaterial(defaultBankName(), contentPages, true)
+      return
+    }
     const jobList=request.jobs
     if (!jobList.length) {
       setError(isStyle ? '请先提供至少一份风格模板。' : '请先导入文件或粘贴学习资料。')
@@ -461,11 +460,7 @@ export function ImportView({
     }
     const bankName=request.name
     onEnqueue(request)
-    setInfo(
-      strategy === 'combined'
-        ? `「${bankName}」已合并提交，本次仅请求一次。可在后台任务中查看结果。`
-        : `「${bankName}」已提交 ${jobList.length} 个出题任务，可在后台查看进度。`,
-    )
+    setInfo(`「${bankName}」已提交 ${jobList.length} 批，可在后台查看进度。`)
   }
 
   function runLocal() {
@@ -816,9 +811,20 @@ export function ImportView({
           <section className="card stack">
             <h3>
               <Layers />
-              出题设置
+              导入设置
             </h3>
-
+            <div className="mode" aria-label="导入用途">
+              <button type="button" aria-pressed={!materialOnly} onClick={()=>{setMaterialOnly(false);setError('')}}>导入题库</button>
+              <button type="button" aria-pressed={materialOnly} onClick={()=>{setMaterialOnly(true);setError('')}}>只整理资料</button>
+            </div>
+            {materialOnly ? <>
+              <label className="field">资料名称
+                <input value={name} maxLength={80} placeholder="例如，操作系统课堂讲义" onChange={e=>setName(e.target.value)} />
+              </label>
+              <small>原文直接存入资料库，可整理为章节笔记和思维导图，不生成题目。</small>
+              <button className="outline" type="button" disabled={!contentPages.length || !!reading}
+                onClick={()=>onMaterial(defaultBankName(),contentPages,false)}>仅保存原文</button>
+            </> : <>
             <label className="field">
               保存到题库
               <select value={destination} onChange={e => setDestination(e.target.value)}>
@@ -877,41 +883,6 @@ export function ImportView({
               </label>
             )}
 
-            <div className="field">
-              <span className="label-text">多文件处理方式</span>
-              <div className="mode">
-                <button
-                  type="button"
-                  aria-pressed={strategy === 'combined'}
-                  onClick={() => setStrategy('combined')}
-                >
-                  一次性合并交给 AI
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={strategy === 'separate'}
-                  onClick={() => setStrategy('separate')}
-                >
-                  逐文件并发调用 AI
-                </button>
-              </div>
-              <small>
-                {strategy === 'combined'
-                  ? '每次提交只请求一次，最多 4 万字。章节笔记随题返回，缺失时可在资料库手动生成。'
-                  : `逐文件出题并汇总去重，最多 3 路并行${sourceFiles > 1 ? `，当前 ${sourceFiles} 份资料` : ''}。大纲、空结果复查、章节整理和笔记可能产生额外请求。`}
-              </small>
-              {strategy === 'separate' && !isStyle && (
-                <label className="row check-row">
-                  <input
-                    type="checkbox"
-                    checked={split}
-                    onChange={(e) => setSplit(e.target.checked)}
-                  />
-                  单个大文件自动分段并发处理
-                </label>
-              )}
-            </div>
-
             <label className="field">
               给 AI 的补充要求（可选）
               <input
@@ -923,31 +894,18 @@ export function ImportView({
               />
             </label>
 
-            {!keys.ready && <KeyForm keys={keys} />}
-
-            {combinedTooLong && (
-              <div className="warning stack">
-                <span>
-                  当前合并内容共 {effectiveChars.toLocaleString()} 字，超过单次 40,000 字上限。
-                </span>
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => {
-                    setStrategy('separate')
-                    setError('')
-                  }}
-                >
-                  切换为「逐文件并发调用 AI」
-                </button>
-              </div>
-            )}
-
             {mode !== 'style' && <label className="row check-row">
               <input type="checkbox" checked={generateMissingAnswers} onChange={e => setGenerateMissingAnswers(e.target.checked)} />
               为无答案的原题自动生成 AI 参考答案
             </label>}
-            <small>未勾选则保留无答案的完整原题，不擅自生成答案。可在练习时选择 AI 判题或留下待判定记录。</small>
+            {mode !== 'style' && <small>未勾选则保留无答案的完整原题，可在练习时选择 AI 判题或留下待判定记录。</small>}
+            </>}
+            {jobs.length > 0 && <small>
+              自动分批 · 预计 {jobs.length} 批。{materialOnly ? '按文件和段落整理。' : '按文件、题号和篇幅分批，保留原页码。多批时可能额外请求大纲、复查与笔记。'}
+              {jobs.some(job=>job.sampled) && '风格模板较长，仅选取部分样例。'}
+              超出模型长度限制时，仅对受影响的批次再拆分，最多两轮，可能增加费用。
+            </small>}
+            {!keys.ready && <KeyForm keys={keys} />}
             <button
               data-pose="chat"
               type="button"
@@ -956,7 +914,7 @@ export function ImportView({
               onClick={submitAI}
             >
               <Upload size={18} />
-              {existingImport?'同一任务运行中…':mode === 'original'
+              {materialOnly?'保存并用 AI 整理资料':existingImport?'同一任务运行中…':mode === 'original'
                 ? '使用 DeepSeek 提取原题'
                 : mode === 'extend'
                   ? '使用 DeepSeek 出题'
@@ -971,7 +929,7 @@ export function ImportView({
             {(error||readTask.state.error) && <p role="alert">{error||readTask.state.error}</p>}
           </section>
 
-          <section className="card stack">
+          {!materialOnly && <section className="card stack">
             <details>
               <summary>
                 <BookMarked size={16} /> 离线本地提取已有题目
@@ -997,7 +955,7 @@ export function ImportView({
                 </button>
               </div>
             </details>
-          </section>
+          </section>}
         </aside>
       </fieldset>
 

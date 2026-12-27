@@ -6,6 +6,9 @@ import { AssistantView, useAssistantRequests } from '../features/ai/AssistantVie
 import { ImportView, ReviewView } from '../features/import/ImportView.tsx'
 import { AnnouncementDialog, UpdateNotice, useUpdates } from '../features/updates/UpdateNotice.tsx'
 import { QuickStart } from '../features/home/QuickStart.tsx'
+import { organizeMaterial } from '../features/materials/standalone.ts'
+import type { MaterialDoc, Page } from '../core/quiz.ts'
+import { originalPages } from '../features/import/batch.ts'
 import { MaterialsView } from '../features/materials/MaterialsView.tsx'
 import { ImportReadToast } from '../features/import/ImportReadToast.tsx'
 import { TaskDock } from '../features/import/TaskDock.tsx'
@@ -52,6 +55,20 @@ function App(props: AppProps) {
     returnToStudy,
     navigate,
   } = nav
+  const [openedMaterial, setOpenedMaterial] = useState('')
+  function organize(doc: MaterialDoc) {
+    void organizeMaterial(doc, notes => setData(d => ({
+      ...d, materials: d.materials?.map(m => m.id === doc.id ? { ...m, notes } : m),
+    })))
+  }
+  function importMaterial(name: string, pages: Page[], generate: boolean) {
+    const doc = { id: crypto.randomUUID(), name, pages, addedAt: Date.now() }
+    setData(d => ({ ...d, materials: [doc, ...(d.materials || [])] }))
+    setOpenedMaterial(doc.id)
+    setMatFocus(null)
+    navigate('资料库')
+    if (generate) organize(doc)
+  }
   const study = useStudy(app, nav, busy, setBusy)
   const { practice, select, lookupSelection } = study
   const openUpdateLog=()=>{navigate('设置');requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('update-center')?.scrollIntoView({block:'start'})))}
@@ -133,6 +150,10 @@ function App(props: AppProps) {
         onRetry={(id) => manager.retry(id)}
         onRemove={(id) => manager.remove(id)}
         onReview={openTaskReview}
+        onMaterial={task => {
+          importMaterial(task.plan.merge ? task.file : task.name, originalPages(task.jobs), false)
+          manager.remove(task.id)
+        }}
         onSave={saveTaskDirect}
       />
 
@@ -158,6 +179,7 @@ function App(props: AppProps) {
           close={returnToStudy}
           add={(b, destination) => saveBank(b, undefined, destination)}
           tasks={tasks}
+          onMaterial={importMaterial}
           onEnqueue={(task) => manager.enqueue(task)}
         />
       )}
@@ -207,6 +229,8 @@ function App(props: AppProps) {
           banks={data.banks}
           usage={data.usage??[]}
           materials={data.materials || []}
+          openedMaterial={openedMaterial}
+          onOrganize={organize}
           focus={matFocus}
           backLabel={
             matFocus ? (fromSource.current.view === '练习' ? '返回当前题' : '返回上一页') : backLabel

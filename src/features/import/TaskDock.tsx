@@ -14,12 +14,17 @@ import {
 import { money, type Usage } from '../usage/usage.ts'
 import type { BackgroundTask } from './tasks.ts'
 
+function pureMaterial(task: BackgroundTask) {
+  return task.states.every(s => s.status === 'done' && s.result.materialOnly)
+}
+
 export function TaskDock({
   accounts,
   usage,
   tasks,
   onStop,
   onRetry,
+  onMaterial,
   onRemove,
   onReview,
   onSave,
@@ -28,6 +33,7 @@ export function TaskDock({
   usage: Usage[]
   tasks: BackgroundTask[]
   onStop: (id: string) => void
+  onMaterial: (task: BackgroundTask) => void
   onRetry: (id: string) => void
   onRemove: (id: string) => void
   onReview: (task: BackgroundTask, merge?: boolean) => void
@@ -58,7 +64,7 @@ export function TaskDock({
         <div className="row" data-pose={runningCount ? 'write' : primary.questionCount ? 'cheer' : 'oops'}>
           {runningCount > 0 ? (
             <CharacterLoader size={18} className="good-blue"/>
-          ) : primary.status === 'done' || (primary.status === 'partial' && primary.questionCount > 0) ? (
+          ) : pureMaterial(primary) || primary.status === 'done' || (primary.status === 'partial' && primary.questionCount > 0) ? (
             <CheckCircle2 size={18} className="good" />
           ) : (
             <XCircle size={18} className="bad" />
@@ -73,7 +79,7 @@ export function TaskDock({
                     ? '正在整理章节并生成复习资料…'
                     : runningCount > 0
                       ? `后台并发处理中（${primaryDone}/${primary.jobs.length}）`
-                      : primary.status === 'done'
+                      : pureMaterial(primary) ? '已识别为纯资料' : primary.status === 'done'
                         ? `已完成 · ${primary.questionCount} 道题`
                         : primary.status === 'partial'
                           ? `已完成 · ${primary.questionCount} 道题`
@@ -113,6 +119,7 @@ export function TaskDock({
                 <div className="between">
                   <div className="dock-task-name">
                     <strong>{missing ? '原库已删除，将新建题库' : task.plan.merge ? '合并到「' + task.name + '」' : task.name}</strong>
+                    {!!task.splitCount && <small>触发长度限制，已拆分 {task.splitCount} 批重试</small>}
                     <small>任务消费 · {money(usage.filter(r => r.bankId === task.id))}</small>
                     <small>
                       {task.status === 'planning'
@@ -186,8 +193,10 @@ export function TaskDock({
                     {failed} 个请求失败。{task.states.find((s) => s.status === 'error')?.error}
                   </p>
                 )}
-                {!working && !failed && task.error && <p className="soft-note">{task.error}</p>}
-                {!working && task.jobs.length > 1 && task.missedFiles.length > 0 && (
+                {!working && pureMaterial(task) &&
+                  <p className="soft-note">识别为纯资料。可转存原文，再到资料库整理章节笔记。</p>}
+                {!working && !failed && task.error && !pureMaterial(task) && <p className="soft-note">{task.error}</p>}
+                {!working && !pureMaterial(task) && task.jobs.length > 1 && task.missedFiles.length > 0 && (
                   <p className="soft-note">
                     未获得可用题目（{task.missedFiles.length} 份）：{task.missedFiles.join('、')}
                   </p>
@@ -206,6 +215,9 @@ export function TaskDock({
                       按原设置重试
                     </button>
                   )}
+                  {!working && task.status === 'error' && task.plan.mode === 'original' && !task.questionCount &&
+                    task.states.every(s => s.status === 'done' && !s.result.questions.length && !s.result.review.length) &&
+                    <button type="button" className="solid" onClick={()=>onMaterial(task)}>转存到资料库</button>}
                   {canSave && (
                     <>
                       <button type="button" className="outline" onClick={() => onReview(task)}>
