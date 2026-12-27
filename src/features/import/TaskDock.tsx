@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { money, type Usage } from '../usage/usage.ts'
-import type { BackgroundTask } from './tasks.ts'
+import { isImportRunning, type BackgroundTask } from './tasks.ts'
 
 function pureMaterial(task: BackgroundTask) {
   return task.states.every(s => s.status === 'done' && s.result.materialOnly)
@@ -24,6 +24,7 @@ export function TaskDock({
   tasks,
   onStop,
   onRetry,
+  onRetryAnswers,
   onMaterial,
   onRemove,
   onReview,
@@ -34,6 +35,7 @@ export function TaskDock({
   tasks: BackgroundTask[]
   onStop: (id: string) => void
   onMaterial: (task: BackgroundTask) => void
+  onRetryAnswers: (id: string) => void
   onRetry: (id: string) => void
   onRemove: (id: string) => void
   onReview: (task: BackgroundTask, merge?: boolean) => void
@@ -42,21 +44,11 @@ export function TaskDock({
   const [expanded, setExpanded] = useState(true)
   if (!tasks.length) return null
 
-  const runningCount = tasks.filter(
-    (t) =>
-      t.status === 'planning' ||
-      t.status === 'running' ||
-      t.status === 'retrying' ||
-      t.status === 'organizing',
-  ).length
+  const runningCount = tasks.filter(isImportRunning).length
   const primary = tasks[0]
   const primaryDone = primary.states.filter((s) => s.status === 'done').length
   const primaryActive = primary.states.filter((s) => s.status === 'running').length
-  const primaryWorking =
-    primary.status === 'planning' ||
-    primary.status === 'running' ||
-    primary.status === 'retrying' ||
-    primary.status === 'organizing'
+  const primaryWorking = isImportRunning(primary)
 
   return (
     <aside className="task-dock" aria-label="后台出题任务状态">
@@ -75,6 +67,8 @@ export function TaskDock({
                 ? '正在识别课程章节大纲…'
                 : primary.status === 'retrying'
                   ? `正在补提未出题文件（${primary.retriedFiles.length} 份）…`
+                  : primary.status === 'answering' && primary.answerProgress
+                    ? `正在补充答案（${primary.answerProgress?.checked}/${primary.answerProgress?.total}）`
                   : primary.status === 'organizing'
                     ? '正在整理章节并生成复习资料…'
                     : runningCount > 0
@@ -107,11 +101,9 @@ export function TaskDock({
             const done = task.states.filter((s) => s.status === 'done').length
             const active = task.states.filter((s) => s.status === 'running').length
             const failed = task.states.filter((s) => s.status === 'error').length
-            const working =
-              task.status === 'planning' ||
-              task.status === 'running' ||
-              task.status === 'retrying' ||
-              task.status === 'organizing'
+            const working = isImportRunning(task)
+            const answers = task.answerProgress
+            const remaining = answers ? answers.total - answers.filled : 0
             const missing = task.plan.merge && !accounts.includes(task.plan.merge.account)
             const canSave = !working && task.questionCount > 0
             return (
@@ -126,6 +118,8 @@ export function TaskDock({
                         ? '正在分析所有文件骨架，先锁定标准章节大纲…'
                         : task.status === 'retrying'
                           ? `对 ${task.retriedFiles.length} 份首轮未出题文件进行第二轮 AI 补提…`
+                          : task.status === 'answering' && answers
+                            ? `已核对原文，正在为 ${answers?.total} 道缺答题分批补答…`
                           : task.status === 'organizing'
                             ? `已提取 ${task.questionCount} 题，正在归纳章节并同步产出资料文档…`
                             : task.status === 'running'
@@ -147,7 +141,17 @@ export function TaskDock({
                   )}
                 </div>
 
-                <progress value={done} max={Math.max(1, task.jobs.length)} />
+                {task.status === 'answering' && answers
+                  ? <progress value={answers.checked} max={answers.total} />
+                  : <progress value={done} max={Math.max(1, task.jobs.length)} />}
+                {answers && <small>
+                  AI 已补答 {answers.filled} 题{!working && remaining > 0 && `，仍有 ${remaining} 题待补充，可直接保存原题`}
+                  {answers.held > 0 && `，另有 ${answers.held} 题的出处需要核对，已跳过`}
+                  {answers.splits > 0 && `，因长度限制拆分 ${answers.splits} 批`}
+                </small>}
+                {task.status === 'partial' && task.plan.generateMissingAnswers &&
+                  task.compiled?.questions.some(q=>q.answer.origin==='missing') &&
+                  <small>部分批次尚未完成，暂未自动补答。完成提取后再核对整份资料。</small>}
 
                 {task.jobs.length > 1 && (
                   <details>
@@ -203,7 +207,7 @@ export function TaskDock({
                 )}
 
                 <div className="row dock-actions">
-                  {(task.status === 'running' || task.status === 'retrying') && (
+                  {(task.status === 'running' || task.status === 'retrying' || task.status === 'answering') && (
                     <button type="button" className="outline" onClick={() => onStop(task.id)}>
                       <Square size={14} />
                       停止剩余
@@ -218,6 +222,11 @@ export function TaskDock({
                   {!working && task.status === 'error' && task.plan.mode === 'original' && !task.questionCount &&
                     task.states.every(s => s.status === 'done' && !s.result.questions.length && !s.result.review.length) &&
                     <button type="button" className="solid" onClick={()=>onMaterial(task)}>转存到资料库</button>}
+                  {task.status === 'done' && remaining > 0 && (
+                    <button type="button" className="outline" onClick={()=>onRetryAnswers(task.id)}>
+                      <RotateCcw size={15}/> 仅重试补答（{remaining} 题）
+                    </button>
+                  )}
                   {canSave && (
                     <>
                       <button type="button" className="outline" onClick={() => onReview(task)}>

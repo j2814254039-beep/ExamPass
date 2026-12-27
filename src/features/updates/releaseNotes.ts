@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.13',title:'原题录入与 AI 补答分开处理',
+    announcement:'先核对原文答案，再按需补答。开启自动补答后，只向 AI 发送仍缺少答案的原题，补答费用单独记录。',
+    added:['后台任务显示补答进度，支持只重试未成功的补答。','补答请求过长时自动分批，失败时仍可保存原题。'],
+    fixed:['优先采用随题答案或卷末答案表，防止提前生成的 AI 答案盖过原文答案。','缺答的原题保留已有解析，出处有疑问时跳过自动补答。'],
+  },
+  {
     version:'0.5.12',title:'长试卷分批录入与独立资料整理',
     announcement:'导入时可选择题库或独立资料。长试卷自动分批，达到模型长度限制时只拆分重试受影响的批次。',
     added:['讲义可直接保存原文，或整理为章节笔记和思维导图，无需创建题库。','提交前预览批次数，后台显示因长度限制拆分的批次。'],

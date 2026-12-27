@@ -148,6 +148,7 @@ function App(props: AppProps) {
         }
         onStop={(id) => manager.stop(id)}
         onRetry={(id) => manager.retry(id)}
+        onRetryAnswers={id => manager.retryAnswers(id)}
         onRemove={(id) => manager.remove(id)}
         onReview={openTaskReview}
         onMaterial={task => {

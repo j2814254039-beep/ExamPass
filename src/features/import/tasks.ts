@@ -1,4 +1,5 @@
-import { generateChapterNotes, inferSyllabus, organizeSections, processJob } from '../ai/ai.ts'
+import { generateChapterNotes, inferSyllabus, organizeSections, processJob, requestMissingAnswers } from '../ai/ai.ts'
+import { fillMissingAnswers, type AnswerProgress, type AnswerRequest } from './answers.ts'
 import { LengthLimitError } from '../ai/completion.ts'
 import { combine, originalPages, splitTruncatedJob, type Job, type Mode, type Plan, type Result } from './batch.ts'
 import type { Bank, ChapterNote, Page, Question } from '../../core/quiz.ts'
@@ -12,7 +13,7 @@ export type JobState =
   | { status: 'error'; error: string }
 
 export type TaskStatus =
-  'planning' | 'running' | 'retrying' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
+  'planning' | 'running' | 'retrying' | 'answering' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
 
 export type BackgroundTask = {
   id: string
@@ -28,6 +29,8 @@ export type BackgroundTask = {
   syllabus?: string[]
   sections?: string[]
   notes?: ChapterNote[]
+  compiled?: ReturnType<typeof combine>
+  answerProgress?: AnswerProgress
   splitCount?: number
   retriedFiles: string[]
   missedFiles: string[]
@@ -92,7 +95,7 @@ function combineTaskResults(task: Pick<BackgroundTask, 'jobs' | 'states' | 'plan
 }
 
 export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: string } {
-  const combined = combineTaskResults(task)
+  const combined = task.compiled ?? combineTaskResults(task)
   if (!combined.questions.length) {
     throw Error(
       task.missedFiles.length
@@ -124,9 +127,13 @@ export type ImportRequest={name:string;file:string;plan:Plan;jobs:Job[]}
 export function importRequestKey(input:ImportRequest) {
   return JSON.stringify([input.name,input.file,input.plan,originalPages(input.jobs)])
 }
+export function isImportRunning(t: BackgroundTask) {
+  return ['planning','running','retrying','answering','organizing'].includes(t.status)
+}
+
 export function activeImport(tasks:BackgroundTask[],input:ImportRequest) {
   const key=importRequestKey(input)
-  return tasks.find(t=>['planning','running','retrying','organizing'].includes(t.status)&&t.requestKey===key)
+  return tasks.find(t=>isImportRunning(t)&&t.requestKey===key)
 }
 
 export function createTaskManager(
@@ -137,6 +144,7 @@ export function createTaskManager(
   autoSecondPass = true,
   planner: SyllabusPlanner | null = inferSyllabus,
   synthesizer: NoteSynthesizer | null = generateChapterNotes,
+  answerRequest: AnswerRequest = requestMissingAnswers,
 ) {
   let tasks: BackgroundTask[] = []
   const stops = new Map<string, boolean>()
@@ -146,6 +154,18 @@ export function createTaskManager(
   function updateTask(id: string, fn: (t: BackgroundTask) => BackgroundTask) {
     tasks = tasks.map((t) => (t.id === id ? fn(t) : t))
     emit()
+  }
+
+  async function supplement(task: BackgroundTask) {
+    if (!task.compiled || !task.plan.generateMissingAnswers) return
+    const { id, compiled } = task
+    const {questions, progress} = await fillMissingAnswers(
+      compiled, id, answerRequest, () => !!stops.get(id),
+      answerProgress => updateTask(id, t => ({ ...t, status:'answering', answerProgress })),
+    )
+    updateTask(id, t => ({
+      ...t, compiled: { ...compiled, questions }, answerProgress: progress, status: 'done',
+    }))
   }
 
   async function execute(id: string, targetIndices: number[]) {
@@ -272,16 +292,28 @@ export function createTaskManager(
         .map((job, i) => {
           const s = t.states[i]
           if (s?.status === 'error') return job.label
-          if (s?.status === 'done' && s.result.questions.length === 0) return job.label
+          if (s?.status === 'done' && s.result.questions.length === 0 && !s.result.materialOnly) return job.label
           return ''
         })
         .filter(Boolean)
+      let compiled: BackgroundTask['compiled']
       let questionCount = 0
       let notice = ''
       let error = ''
       if (done > 0) {
         try {
           const combined = combineTaskResults(t)
+          // A manual retry of empty files can reorder rows. Carry over successful
+          // supplements by exact question identity, never by the previous index.
+          if (t.compiled && plan.generateMissingAnswers) {
+            const key = (q: Question) => JSON.stringify([q.type, q.stem, q.options, q.left, q.source.refs])
+            const prior = new Map(t.compiled.questions.filter(q=>q.source.kind==='original' && q.answer.origin==='ai').map(q=>[key(q),q]))
+            combined.questions = combined.questions.map(q => {
+              const saved = q.answer.origin === 'missing' && prior.get(key(q))
+              return saved ? { ...q, answer:saved.answer, rubric:saved.rubric } : q
+            })
+          }
+          compiled = combined
           questionCount = combined.questions.length
           notice = combined.notice
           if (questionCount === 0) {
@@ -311,11 +343,15 @@ export function createTaskManager(
             : stopped
               ? 'stopped'
               : 'error'
+      const shouldAnswer = status === 'done' && !stopped && plan.generateMissingAnswers &&
+        compiled?.questions.some(q => q.source.kind === 'original' && q.answer.origin === 'missing')
       const first = t.states[0]
       const notes = !separate && first.status === 'done' ? first.result.notes : undefined
       return {
         ...t,
-        status,
+        status: shouldAnswer ? 'answering' : status,
+        compiled,
+        answerProgress: undefined,
         questionCount,
         notice,
         error,
@@ -325,6 +361,9 @@ export function createTaskManager(
         missedFiles,
       }
     })
+
+    const extracted = tasks.find(t=>t.id === id)
+    if (extracted?.status === 'answering') await supplement(extracted)
 
     // Short documents request optional notes inline.
     if (!separate) return
@@ -341,7 +380,7 @@ export function createTaskManager(
       let sections = latest.sections
       let notes = latest.notes
       try {
-        const combined = combineTaskResults(latest)
+        const combined = latest.compiled ?? combineTaskResults(latest)
         if (!plan.merge && organizer && latest.jobs.length > 1 && latest.questionCount >= 2) {
           try {
             sections = await organizer(
@@ -407,11 +446,17 @@ export function createTaskManager(
     stop(id: string) {
       stops.set(id, true)
     },
+    retryAnswers(id: string) {
+      const task = tasks.find(t => t.id === id)
+      if (!task || task.status !== 'done' || !task.answerProgress || task.answerProgress.total <= task.answerProgress.filled) return
+      stops.set(id, false)
+      void supplement(task)
+    },
     retry(id: string) {
       const task = tasks.find((t) => t.id === id)
       if (!task || !['done', 'partial', 'stopped', 'error'].includes(task.status)) return
       const pending = task.states
-        .map((s, i) => (s.status !== 'done' || s.result.questions.length === 0 ? i : -1))
+        .map((s, i) => (s.status !== 'done' || (!s.result.questions.length && !s.result.materialOnly) ? i : -1))
         .filter((i) => i >= 0)
       if (!pending.length) return
       updateTask(id, (t) => ({

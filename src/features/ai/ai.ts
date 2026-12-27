@@ -1,3 +1,4 @@
+import { answerPrompt, type AnswerRequest } from '../import/answers.ts'
 import { structuredReplyTokens } from '../import/budget.ts'
 import { reimportPages, validateReimport, type ReimportResult } from '../practice/questionReimport.ts'
 import { mergeOrganizedProfile, hasRepeatedUserEvidence } from './userProfile.ts'
@@ -445,6 +446,22 @@ export async function generateDocumentNotes(job: Job, id: string): Promise<Chapt
     if (!note) throw Error('缺少有效的章节内容，请重试。')
     return usageId ? { ...note, usageIds: [usageId] } : note
   })
+}
+
+export const requestMissingAnswers: AnswerRequest = async (items, bankId) => {
+  let rows: unknown[] = []
+  await request(
+    { purpose: '补充答案', bankId }, answerPrompt, [user(JSON.stringify({ questions: items }))],
+    true, undefined, '', undefined, undefined, undefined,
+    (text, log) => {
+      const raw = parse(text.replace(/^```(?:json)?\s*|\s*```$/gi, '')) as {answers?: unknown}
+      if (!Array.isArray(raw?.answers)) throw new CompletionError('补答结果格式不完整，原题已保留。')
+      rows = raw.answers
+      log.reason = `已请求补答 ${items.length} 题，返回 ${rows.length} 条，逐题核对后采用。`
+      return rows.length === items.length ? 'success' : 'partial'
+    },
+  )
+  return rows
 }
 
 export async function processJob(

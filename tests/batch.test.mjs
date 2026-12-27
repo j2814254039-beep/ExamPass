@@ -101,6 +101,7 @@ test('missing-answer opt-out preserves originals even when model tries to supply
   const b=example()
   const q=structuredClone(b.questions.find(q=>q.source.kind==='original'))
   q.answer.origin='ai'
+  q.explanation.origin='ai'
   const [job]=prepare(b.pages,{...plan,generateMissingAnswers:false})
   const result=checkBatch(batch(q),job,'original',10)
   assert.equal(result.questions.length,1)

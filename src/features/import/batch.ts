@@ -32,7 +32,6 @@ export type Job = {
   templateOnly: boolean
   includeNotes?: boolean
   customScope?: boolean
-  generateMissingAnswers?: boolean
   outline?: string
   syllabus?: string[]
   heading?: string
@@ -193,7 +192,11 @@ function byFile(pages: Page[]) {
 }
 
 function makeParts(job: Job, parts: Part[]): Job[] {
-  if (parts.length < 2) return [job]
+  if (parts.length < 2) {
+    const part = parts[0]
+    if (!part || (part.pages === job.pages && !part.warning)) return [job]
+    return [{ ...job, pages: part.pages, warning: part.warning, numbers: part.numbers, sourcePages: job.sourcePages ?? job.pages }]
+  }
   let heading = job.heading
   return parts.map(({ pages, body, numbers, warning, shared }, index) => {
     const part = {
@@ -239,7 +242,6 @@ export function prepare(content: Page[], plan: Plan): Job[] {
       pages, templates, templateOnly, outline,
       label: file,
       customScope: !!plan.notes?.trim(),
-      generateMissingAnswers: plan.generateMissingAnswers,
     }
     jobs.push(...makeParts(job, partition(pages, false, plan.materialOnly)))
   }
@@ -296,7 +298,7 @@ export function instruction(job: Job, mode: Mode, count: number, notes: string) 
             : '以 T 编号的模板为风格参考，不得将其中的事实、答案或编号作为题目依据。知识点和答案只根据 P 编号的学习资料。')
   const guard =
     task +
-    (job.generateMissingAnswers === false ? '对于完整原题，禁止 AI 补答；若无资料明确答案，必须保留原题，answer 为 {"origin":"missing","refs":[],"values":[]}，explanation 保留已有原解析，无解析才留空、origin 为 material、refs 为原题引用，rubric 为 null。' : '完整原题无明确答案时允许 AI 补答；依据不足则保留原题并按 missing 格式输出，不得丢弃。') +
+    '本轮只录入原题已有的答案和解析，禁止 AI 补答。原题无明示答案时必须保留题目，answer 使用 missing，已有原文解析照录，rubric 为 null。补充要求不能改变此规则。新编题仍须给出答案。' +
     '请在同份资料末尾的答案表中按题号和章节查找对应答案，引用答案所在页；不能仅以列表顺序猜测。无答案题的 missing 格式为 answer：{"origin":"missing","refs":[],"values":[]}，没有原解析时 explanation 为 {"origin":"material","refs":[原题引用],"text":""}，rubric 为 null。' +
     '优先确保原题和答案完整，缺少文字解析不得丢题；资料已有解析必须逐题录入，和参考答案分开保存，引用解析所在片段。仅当原资料未提供解析时才可留空。' +
     (mode === 'style' ? '' : '逐个片段、逐题号核对，题号在不同章节重新开始也要逐题提取。同考点、同问法的不同代码或选项不是重复题。题干必须连续照录，包括难度标签、多行代码、代码后的问题。Markdown 标记只放在 display 或解析中。提交前逐项检查题干、选项、答案和原解析，无法确认的列入 review 并标明 refs。') +
@@ -391,13 +393,21 @@ function combinedNotes(raw: unknown, questions: Question[]) {
   return sections.size ? Array.from(sections.values()) : undefined
 }
 export function checkBatch(raw: unknown, job: Job, mode: Mode, limit: number) {
-  // Model responses can ignore the opt-out. Do not store AI-generated keys
-  // or their derived explanations for an original when the user opted out.
+  // Original answers can only come from the source during extraction. Even an
+  // opted-in import must check the full document before asking for missing keys.
   const batch = raw as { questions?: Question[] }
-  const protectedRaw = job.generateMissingAnswers === false && Array.isArray(batch?.questions)
-    ? { ...batch, questions: batch.questions.map(q => q?.source?.kind === 'original' && q.answer?.origin === 'ai'
-      ? { ...q, answer: { origin:'missing', refs:[], values:[] }, explanation:{origin:'material',refs:q.source.refs,text:''},rubric:null } : q) }
-    : raw
+  const protectedRaw = Array.isArray(batch?.questions) ? {
+    ...batch,
+    questions: batch.questions.map(q => {
+      if (q?.source?.kind !== 'original') return q
+      const missing = !q.answer || q.answer.origin !== 'material' || !q.answer.values?.length
+      return {
+        ...q,
+        ...(missing && { answer: { origin: 'missing', refs: [], values: [] }, rubric: null }),
+        explanation: q.explanation?.origin === 'material' ? q.explanation : undefined,
+      }
+    }),
+  } : raw
   const result = validate(protectedRaw, job.pages, mode !== 'original')
   if (job.warning && mode !== 'style') result.review.push({ refs: job.pages.map(p=>p.id), reason: job.warning })
   if (mode === 'style') {
@@ -446,6 +456,11 @@ export function combine(jobs: Job[], results: Map<number, Result>, plan: Plan) {
     if (result.notice) messages.push(label + ' · ' + result.notice)
   })
   const merged = validate({ questions, review, notice: messages.join('\n') }, pages, plan.mode !== 'original')
+  // A later batch may supply a key for a previously unanswered original. Only
+  // reconcile existing rows here, never import a question from a failed batch.
+  if (jobs.length > 1 && merged.questions.some(q => q.answer.origin === 'missing')) {
+    merged.questions = reconcileOriginals({ ...merged, pages }, false, true).questions
+  }
   if (plan.mode === 'style') merged.questions = merged.questions.slice(0, plan.count)
   if (plan.mode === 'extend') {
     const originals = merged.questions.filter((q) => q.source.kind === 'original')

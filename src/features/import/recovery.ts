@@ -19,11 +19,12 @@ const identity = (q: Question) =>
 
 // Only compare within the cited source. A page can contain several exercises,
 // and the same opening sentence can precede completely different code.
+const unnumbered = (stem: string) =>
+  compact(stem.trim().replace(/^(?:\d+(?:[、．)）]|\.(?!\d))|题目[：:]|第\s*\d+\s*题)\s*/, ''))
+
 function sameExercise(a: Question, b: Question) {
-  const x = compact(a.stem),
-    y = compact(b.stem)
   return (
-    (x.includes(y) || y.includes(x)) &&
+    unnumbered(a.stem) === unnumbered(b.stem) &&
     a.options.length === b.options.length &&
     a.options.every((item, i) => compact(item.text) === compact(b.options[i].text)) &&
     JSON.stringify(a.left?.map((o) => compact(o.text))) ===

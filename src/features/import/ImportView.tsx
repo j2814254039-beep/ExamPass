@@ -5,7 +5,7 @@ import { CharacterLoader } from '../../themes/Motion.tsx'
 import { useEffect, useMemo, useState } from 'react'
 import {useAiRequest,useAiSessionValue} from '../ai/useAiRequest.ts'
 import {getAiRequest} from '../ai/requestState.ts'
-import {activeImport,type BackgroundTask} from './tasks.ts'
+import {activeImport,isImportRunning,type BackgroundTask} from './tasks.ts'
 import {
   ArrowLeft,
   BookMarked,
@@ -437,7 +437,7 @@ export function ImportView({
   }), [materialOnly, target, mode, generateMissingAnswers, count, extra, isStyle, templatePages])
   const jobs = useMemo(()=>prepare(contentPages,plan), [contentPages,plan])
   const request = {name:target?.name??defaultBankName(),file:defaultFileLabel(),plan,jobs}
-  const existingImport=!materialOnly && tasks.some(t=>['planning','running','retrying','organizing'].includes(t.status))&&
+  const existingImport=!materialOnly && tasks.some(isImportRunning)&&
     !!activeImport(tasks,request)
 
   function submitAI() {
@@ -898,7 +898,7 @@ export function ImportView({
               <input type="checkbox" checked={generateMissingAnswers} onChange={e => setGenerateMissingAnswers(e.target.checked)} />
               为无答案的原题自动生成 AI 参考答案
             </label>}
-            {mode !== 'style' && <small>未勾选则保留无答案的完整原题，可在练习时选择 AI 判题或留下待判定记录。</small>}
+            {mode !== 'style' && <small>{generateMissingAnswers ? '先核对原文和卷末答案，再只对缺答题分批请求 AI，另计费用。答案有歧义或补答失败时保留原题。' : '未勾选则保留无答案的完整原题，可在练习时选择 AI 判题或留下待判定记录。'}</small>}
             </>}
             {jobs.length > 0 && <small>
               自动分批 · 预计 {jobs.length} 批。{materialOnly ? '按文件和段落整理。' : '按文件、题号和篇幅分批，保留原页码。多批时可能额外请求大纲、复查与笔记。'}

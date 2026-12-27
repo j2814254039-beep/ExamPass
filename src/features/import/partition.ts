@@ -216,8 +216,9 @@ export function partition(pages: Page[], force = false, materialOnly = false): P
     questions += count
     output += expected
   }
-  if (batches.length <= 1)
-    return [{ pages, body: keys.size ? fragments(lines.slice(0, sheet)) : pages, numbers: [] }]
+  if (batches.length <= 1 && !keys.size)
+    return [{ pages, body: pages, numbers: [],
+      warning: !materialOnly && sheet>0 ? '答案表格式未能明确配对，请核对原文。' : undefined }]
   let shared = ''
   let lastSharedNumber = 0
   return batches.map((batch) => {
