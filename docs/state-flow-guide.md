@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.17 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.18 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
@@ -326,6 +326,8 @@ flowchart LR
 ---
 
 ## 8. 构建、版本同步与发布部署流转
+
+设置中的[版本更新记录](../src/components/updates/UpdateNotice.tsx)默认收起，展开后显示当前版本的详情。首页提醒和启动公告中的更新日志入口会直接展开并定位到该区域。
 
 ```mermaid
 flowchart LR

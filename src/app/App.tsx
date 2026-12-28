@@ -81,7 +81,16 @@ function App(props: AppProps) {
   }
   const study = useStudy(app, nav, busy, setBusy)
   const { practice, select, lookupSelection } = study
-  const openUpdateLog=()=>{navigate('设置');requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById('update-center')?.scrollIntoView({block:'start'})))}
+  const openUpdateLog = () => {
+    navigate('设置')
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const log = document.querySelector<HTMLDetailsElement>('#update-log')
+      if (!log) return
+      log.open = true
+      log.querySelector('summary')?.focus({ preventScroll: true })
+      log.scrollIntoView({ block: 'start' })
+    }))
+  }
   const { step, tourMove, resetTour, replayIntro } = useTour(app, nav, study.resetStudy)
   const { tasks, reviewData, manager, saveBank, openTaskReview, saveTaskDirect } = useImportTasks(
     setData,

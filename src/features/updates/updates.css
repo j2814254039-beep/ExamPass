@@ -87,7 +87,12 @@
   }
 }
 
-.update-settings{scroll-margin-top:76px}
+.update-settings,.update-log{scroll-margin-top:76px}
+.update-log{border-top:1px solid var(--line)}
+.update-log>summary{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}
+.update-log>summary::-webkit-details-marker{display:none}
+.update-log>summary>small{margin-left:auto;white-space:nowrap}
+.update-log[open]>summary>svg:last-child{transform:rotate(180deg)}
 .update-announcement-actions{flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:10px}
 .update-announcement-actions small{flex:1;min-width:135px}
 .release-entry{min-width:0;border:1px solid var(--border-color);background:var(--surface-tint);border-radius:var(--control-radius,9px);padding:8px 12px}

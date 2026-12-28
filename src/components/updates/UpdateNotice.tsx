@@ -1,7 +1,7 @@
 import { type useUpdates, current } from '../../hooks/useUpdates.ts'
 import { downloadPage, repositories, isNewer } from '../../features/updates/updates.ts'
 import { native } from '../../api/device.ts'
-import { ArrowUpRight, BellRing, RefreshCw, Megaphone, History } from 'lucide-react'
+import { ArrowUpRight, BellRing, RefreshCw, Megaphone, History, ChevronDown } from 'lucide-react'
 import { releaseNotes, releaseFor } from '../../features/updates/releaseNotes.ts'
 import type { ReleaseNote } from '../../type/updates.ts'
 import { useState } from 'react'
@@ -42,6 +42,7 @@ export function UpdateSettings({ updates }: Props) {
   const { prefs, status, latest, storageError, available, check, change } = updates
   const checking = status === 'checking'
   const failed = status === 'failed'
+  const releases = releaseNotes.filter(r => !isNewer(r.version, current))
   return (
     <section id="update-center" className="card stack update-settings" aria-label="应用更新">
       <div className="update-line">
@@ -90,13 +91,26 @@ export function UpdateSettings({ updates }: Props) {
         <small>{prefs.announcementDismissed===current?'本版本启动公告已关闭，下次版本更新时重新显示。':'每次启动显示当前版本公告。'}</small>
         <button type="button" className="outline" onClick={updates.showAnnouncement}><Megaphone size={16}/>查看本版公告</button>
       </div>
-      <div className="stack update-log">
-        <h3><History size={17}/> 版本更新记录</h3>
-        {releaseNotes.filter(r=>!isNewer(r.version,current)).map((r,i)=><details key={r.version} className="release-entry" open={i===0||undefined}>
-          <summary><span className="release-version">{r.version}</span><strong>{r.title}</strong>{r.version===current&&<span className="badge">当前版本</span>}</summary>
-          <ReleaseChanges release={r}/>
-        </details>)}
-      </div>
+      <details id="update-log" className="update-log">
+        <summary>
+          <History size={17} aria-hidden="true" />
+          <strong>版本更新记录</strong>
+          <small>{releases.length} 个版本</small>
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <div className="stack">
+          {releases.map(r => (
+            <details key={r.version} className="release-entry" open={r.version === current}>
+              <summary>
+                <span className="release-version">{r.version}</span>
+                <strong>{r.title}</strong>
+                {r.version === current && <span className="badge">当前版本</span>}
+              </summary>
+              <ReleaseChanges release={r} />
+            </details>
+          ))}
+        </div>
+      </details>
       {storageError && <p role="alert">设备无法保存更新偏好，本次更改仅在当前页面有效。</p>}
     </section>
   )

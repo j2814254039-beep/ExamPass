@@ -2,6 +2,12 @@ import type { ReleaseNote } from '../../type/updates.ts'
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.18',title:'版本更新记录可折叠',
+    announcement:'设置里的版本更新记录默认收起，点击标题即可查看。',
+    added:['从首页提醒或启动公告查看更新日志时，会直接展开并定位到版本记录。'],
+    fixed:[],
+  },
+  {
     version:'0.5.17',title:'课件公式与诊断日志',
     announcement:'Word 和新版 PPT 现在能保留更多数学公式。设置里的 AI 诊断日志默认收起，展开后可以逐条查看。',
     added:[

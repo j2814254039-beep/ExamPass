@@ -71,6 +71,11 @@ try {
     if (width !== 320)
       await page.screenshot({ path: 'release/updates-' + width + '.png', animations: 'disabled' })
   }
+  await page.setViewportSize({ width: 320, height: 840 })
+  await click('更新日志')
+  await settings.locator('#update-log[open] .release-entry').first().waitFor()
+  await click('首页')
+  await page.setViewportSize({ width: 1280, height: 840 })
   await click('跳过此版本')
   await home()
   assert.equal(await banner.count(), 0)
