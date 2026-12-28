@@ -34,7 +34,7 @@ export async function recognizeImageToText(
       {
         role: 'system',
         content:
-          '你是精准的课件与试卷文字识别助手。请忠实提取图片中的全部文字、选项、答案、公式（用简洁纯文本或 LaTeX 表示）和图表要点，不要编造不存在的内容，直接输出纯文本。' +
+          '你是精准的课件与试卷文字识别助手。请忠实提取图片中的全部文字、选项、答案、公式和图表要点。数学公式用 $...$ 包裹，保留正负号、分式、根号范围、上下标和积分上下限。看不清的公式写【公式未识别，请核对原页】，勿猜测。保留原题号、换行和题目顺序，直接输出原文。' +
           personaInstruction(memoryRuntimeData()) +
           (capture ? '\n' + summaryInstruction(false, source) : ''),
       },
@@ -54,21 +54,28 @@ export async function recognizeImageToText(
   let ok = false
   try {
     const body = await sendCompletion(endpoint, payload, getActiveKeySlot())
+    let result
     try {
-      const result = JSON.parse(body)
-      usage = result.usage
-      const text = result.choices?.[0]?.message?.content?.trim()
-      if (!text) throw Error()
-      ok = true
-      if (capture) {
-        const processed = unpackMemoryReply(text as string, false, source)
-        recordBusinessMemory(source, processed.summary, '', embedForState)
-        return processed.content
-      }
-      return text as string
+      result = JSON.parse(body)
     } catch {
-      throw Error('未能从图片识别出有效文字，请确认当前模型支持图片输入。')
+      throw Error('图片识别返回格式异常，请检查模型设置后重试。')
     }
+    usage = result?.usage
+    const choice = result?.choices?.[0]
+    if (['length', 'max_tokens'].includes(choice?.finish_reason))
+      throw Error('图片识别结果被截断，未导入。请将图片分成几张后重试。')
+    if (choice?.finish_reason && choice.finish_reason !== 'stop')
+      throw Error('图片识别未正常完成，请检查图片和模型设置。')
+    const raw = choice?.message?.content
+    const text = typeof raw === 'string' ? raw.trim() : ''
+    if (!text) throw Error('未能从图片识别出有效文字，请确认当前模型支持图片输入。')
+    ok = true
+    if (capture) {
+      const processed = unpackMemoryReply(text, false, source)
+      recordBusinessMemory(source, processed.summary, '', embedForState)
+      return processed.content
+    }
+    return text
   } finally {
     finish(ok, usage)
   }

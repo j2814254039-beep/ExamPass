@@ -1,3 +1,4 @@
+import { damagedText } from '../../shared/formula.ts'
 import { docChars } from '../../features/import/documents.ts'
 import type { SourceDoc } from '../../type/import.ts'
 import { Trash2 } from 'lucide-react'
@@ -59,6 +60,8 @@ export function ImportDocList({
             </button>
           </div>
           {validDocs.map((doc) => {
+            const warnings = doc.pages.filter((p) => damagedText(p.text) || /[\ue000-\uf8ff]/.test(p.text))
+            const blank = doc.pages.filter((p) => !p.text).length
             const selectedInDoc = doc.pages.filter((p) => p.text && !skip.has(`${doc.path}::${p.id}`)).length
             return (
               <div key={doc.path} className="doc-item">
@@ -68,6 +71,16 @@ export function ImportDocList({
                     <small>
                       已选 {selectedInDoc} / {doc.pages.length} 页 · {docChars(doc).toLocaleString()} 字
                     </small>
+                    {warnings.length > 0 && (
+                      <small className="bad">
+                        {warnings
+                          .slice(0, 3)
+                          .map((p) => p.label)
+                          .join('、')}
+                        {warnings.length > 3 ? ' 等' : ''}有未识别的公式或特殊字符，请核对原文。
+                      </small>
+                    )}
+                    {blank > 0 && <small>{blank} 页未提取到文字。若为扫描页，请转成图片后识别。</small>}
                   </div>
                   <button
                     type="button"

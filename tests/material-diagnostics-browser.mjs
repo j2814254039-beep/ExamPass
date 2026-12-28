@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { initialData } from '../src/features/banks/example.ts'
 
+const captureRelease = !process.argv.includes('--skip-release-screenshots')
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: true,
@@ -99,9 +100,9 @@ try {
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
   await page.setViewportSize({ width: 390, height: 1120 })
   await panel.locator('.study-ai-partial').evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await panel
-    .locator('.study-ai-partial')
-    .screenshot({ path: 'release/material-reply-limit.png', animations: 'disabled' })
+  if (captureRelease) {
+    await panel.locator('.study-ai-partial').screenshot({ path: 'release/material-reply-limit.png', animations: 'disabled' })
+  }
   assert.equal(await page.evaluate(() => window.sends.length), 1)
   await click('继续回答', panel)
   await panel.getByText('续写的内容', { exact: false }).first().waitFor()
@@ -128,7 +129,7 @@ try {
   await panel.locator('.study-ai-diagnostic summary').click()
   await page.setViewportSize({ width: 390, height: 1350 })
   await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await panel.screenshot({ path: 'release/material-diagnostic-390.png', animations: 'disabled' })
+  if (captureRelease) await panel.screenshot({ path: 'release/material-diagnostic-390.png', animations: 'disabled' })
   await click('复制本次诊断', panel)
   const json = await page.evaluate(() => window.copies.at(-1))
   assert.doesNotMatch(json, /私有资料|敏感的测试问题|secret|示例长章节|部分回答/)
@@ -149,23 +150,132 @@ try {
   await persistedLimit.waitFor()
   assert.equal(await persistedLimit.inputValue(), '16384')
   const logs = page.locator('.diagnostics-panel')
-  await logs.waitFor()
-  await click('复制全部', logs)
-  const records = await page.evaluate(() => window.copies.at(-1))
-  assert.equal(JSON.parse(records).length, 4)
-  assert.doesNotMatch(records, /私有资料|敏感的测试问题|secret|示例长章节|部分回答/)
-  assert.equal(await logs.locator('.diagnostics-item').count(), 4)
-  for (const width of [320, 390, 1280]) {
-    await page.setViewportSize({ width, height: 850 })
-    assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+  const heading = logs.locator('.diagnostics-heading')
+  const rows = logs.locator('.diagnostics-item')
+  const pager = logs.locator('.pager')
+  const storageKey = 'exampass.ai.diagnostics.v1'
+  const readLogs = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey)
+  const writeLogs = (items) => page.evaluate(({ key, items }) => {
+    localStorage.setItem(key, JSON.stringify(items))
+  }, { key: storageKey, items })
+  const checkWidth = async () => {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.ok(await logs.evaluate(el => el.scrollWidth <= el.clientWidth))
   }
+
+  await heading.waitFor()
+  assert.match(await heading.innerText(), /本机 AI 诊断日志/)
+  assert.match(await heading.innerText(), /共 4 条 · 异常 2 条/)
+  assert.equal(await logs.evaluate(el => el.open), false)
+  assert.equal(await logs.locator('.diagnostics-actions').isVisible(), false)
+  assert.equal(await rows.first().isVisible(), false)
+  await page.setViewportSize({ width: 320, height: 850 })
+  await checkWidth()
+  await heading.press('Enter')
+  assert.equal(await rows.count(), 4)
+  assert.equal(await pager.count(), 0)
+  assert.equal(await rows.locator('details[open]').count(), 0)
+  const original = await readLogs()
+  assert.equal(original.length, 4)
+  assert.equal(original[1].id, log.id)
+  const failed = rows.nth(1)
+  const summary = failed.locator('summary')
+  const summaryText = await summary.innerText()
+  assert.match(summaryText, /失败/)
+  assert.ok(summaryText.includes(log.purpose) && summaryText.includes(log.id))
+  assert.equal(await summary.locator('time').getAttribute('datetime'), new Date(log.at).toISOString())
+  assert.equal(await failed.locator('dl').isVisible(), false)
+  assert.equal(await failed.locator('button').isVisible(), false)
+  await heading.click()
+  assert.equal(await rows.first().isVisible(), false)
+
+  // Add older records while collapsed, without sending more requests.
+  const records = [...original]
+  for (const id of ['a00001', 'a00002', 'a00003']) {
+    records.push({ ...original[0], id, at: records.at(-1).at - 60000 })
+  }
+  await writeLogs(records)
+  await page.evaluate(() => window.dispatchEvent(new Event('storage')))
+  await heading.getByText('共 7 条 · 异常 2 条').waitFor()
+  assert.equal(await logs.evaluate(el => el.open), false)
+  await heading.click()
+  assert.equal(await rows.count(), 5)
+  assert.match(await pager.innerText(), /1 \/ 2/)
+  await summary.press('Space')
+  assert.equal(await rows.locator('details[open]').count(), 1)
+  await summary.press('Enter')
+  assert.equal(await failed.locator('dl').isVisible(), false)
+  await page.keyboard.press('Tab')
+  assert.ok(await rows.nth(2).locator('summary').evaluate(el => el === document.activeElement))
+  await summary.click()
+  assert.equal(await failed.locator('.diagnostics-reason').innerText(), log.reason)
+  assert.equal(await failed.locator('button').isVisible(), true)
+  const metrics = await failed.locator('dl').innerText()
+  for (const value of [log.model, 'HTTP 状态码', 413, log.contextChars, log.sentContextChars, '回复上限', '耗时']) {
+    assert.ok(metrics.includes(String(value)), String(value))
+  }
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 1200 })
+    await checkWidth()
+    if (width === 390) {
+      await logs.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await logs.screenshot({ path: 'build/logs-check.png', animations: 'disabled' })
+    }
+  }
+  await click('复制此条', failed)
+  assert.deepEqual(JSON.parse(await page.evaluate(() => window.copies.at(-1))), original[1])
+  await summary.click()
+  assert.equal(await failed.locator('dl').isVisible(), false)
+  await rows.first().locator('summary').click()
+  const successMetrics = await rows.first().locator('dl').innerText()
+  assert.match(successMetrics, /结束原因\s*stop/)
+  assert.match(successMetrics, /输入 token\s*3000/)
+  assert.match(successMetrics, /输出 token\s*1300/)
+  await click('下一页', pager)
+  assert.match(await pager.innerText(), /2 \/ 2/)
+  assert.equal(await rows.count(), 2)
+  assert.match(await rows.first().innerText(), /a00002/)
+  await click('上一页', pager)
+  assert.equal(await rows.count(), 5)
+  const jump = pager.getByLabel('诊断日志目标页码')
+  await jump.fill('2')
+  await jump.press('Enter')
+  assert.equal(await rows.count(), 2)
+
+  // Refresh and both bulk actions must read current storage, including off-page entries.
+  records.push({ ...original[0], id: 'a00004', model: 'long-model-'.repeat(20) })
+  await writeLogs(records)
+  await click('刷新', logs)
+  assert.equal(await rows.count(), 3)
+  await page.setViewportSize({ width: 320, height: 850 })
+  await rows.last().locator('summary').click()
+  await checkWidth()
+  records.push({ ...original[0], id: 'a00005' })
+  await writeLogs(records)
+  await click('复制全部', logs)
+  const copied = await page.evaluate(() => window.copies.at(-1))
+  assert.deepEqual(JSON.parse(copied), records)
+  assert.doesNotMatch(copied, /私有资料|敏感的测试问题|secret|示例长章节|部分回答/)
+  records.push({ ...original[0], id: 'a00006' })
+  await writeLogs(records)
   await click('导出 JSON', logs)
   const exportedLog = await page.evaluate(() => window.exported)
   assert.match(exportedLog.fileName, /^ExamPass-diagnostics-/)
-  assert.equal(exportedLog.value, records)
+  assert.deepEqual(JSON.parse(exportedLog.value), records)
+  await click('清空日志', logs)
+  await checkWidth()
+  await click('取消', logs)
+  assert.deepEqual(await readLogs(), records)
   await click('清空日志', logs)
   await click('确认清空', logs)
-  assert.equal(await logs.locator('.diagnostics-item').count(), 0)
+  assert.equal(await readLogs(), null)
+  assert.equal(await rows.count(), 0)
+  assert.equal(await pager.count(), 0)
+  assert.match(await heading.innerText(), /共 0 条 · 异常 0 条/)
+  assert.equal(await logs.locator('.diagnostics-empty').isVisible(), true)
+  for (const name of ['复制全部', '导出 JSON', '清空日志']) {
+    assert.ok(await logs.getByRole('button', { name }).isDisabled())
+  }
   const noKey = await newOfflinePage(browser, { viewport: { width: 320, height: 790 }, locale: 'zh-CN' })
   noKey.setDefaultTimeout(12000)
   noKey.on('pageerror', (e) => errors.push(e.message))
@@ -194,7 +304,7 @@ try {
   assert.ok(await noKey.evaluate(() => document.body.scrollWidth <= innerWidth))
   assert.deepEqual(errors, [])
   console.log(
-    'PASS: long material Q&A, adjustable reply cap, manual continuation, safe local diagnostics and compact retry',
+    'PASS: long material Q&A, adjustable reply cap, manual continuation, collapsible paged diagnostics, bulk actions and compact retry',
   )
 } finally {
   await browser.close()

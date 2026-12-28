@@ -1,11 +1,9 @@
-import CFB from 'cfb'
 import { unzlibSync } from 'fflate'
-import { equationTex } from './equation.ts'
+import { embeddedEquation } from './embeddedEquation.ts'
+import { unreadable } from '../../shared/formula.ts'
 
 export type PptRecord = { type: number; instance: number; start: number; end: number }
 type Children = (parent: PptRecord) => Iterable<PptRecord>
-
-const unreadable = '【公式未识别，请核对原页】'
 
 // Match ExObjRefAtom → ExOleObjAtom → persisted ExOleObjStg. Only open equation
 // streams, on demand. A bad object must not discard the rest of the presentation.
@@ -53,15 +51,7 @@ export function pptEquations(
         ? unzlibSync(data.subarray(start + 4, end), { out: new Uint8Array(size) })
         : data.subarray(start, end)
       if (bytes.length !== size || bytes[0] !== 0xd0 || bytes[1] !== 0xcf) throw Error()
-      const raw = CFB.find(CFB.parse(bytes), '/Equation Native')?.content
-      if (!raw || raw.length < 28 || raw.length > 131072) throw Error()
-      const stream = Uint8Array.from(raw)
-      const header = new DataView(stream.buffer)
-      const offset = header.getUint16(0, true),
-        length = header.getUint32(8, true)
-      if (offset < 28 || offset + length > stream.length) throw Error()
-      const tex = equationTex(stream.subarray(offset, offset + length))
-      result = tex ? '\\(' + tex + '\\)' : ''
+      result = embeddedEquation(bytes)
     } catch {
       // Keep an explicit review marker instead of an apparently complete exercise.
     }

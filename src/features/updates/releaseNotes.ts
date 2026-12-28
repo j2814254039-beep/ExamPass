@@ -2,6 +2,18 @@ import type { ReleaseNote } from '../../type/updates.ts'
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.17',title:'课件公式与诊断日志',
+    announcement:'Word 和新版 PPT 现在能保留更多数学公式。设置里的 AI 诊断日志默认收起，展开后可以逐条查看。',
+    added:[
+      '支持读取 DOCX、PPTX 中的常见分式、根号、上下标、积分和嵌入公式。导入时提示未提取到文字的页面、疑似乱码和未识别的公式。',
+      '诊断日志每页显示 5 条，收起时显示总数与异常数。复制全部和导出仍包含全部记录。',
+    ],
+    fixed:[
+      '减少小数被误拆成题号、表格中的绝对值被分栏和长公式被切断的情况。',
+      '图片识别因输出上限中断时会提示重试，避免录入半截内容。',
+    ],
+  },
+  {
     version:'0.5.16',title:'高数课件导入与公式排版',
     announcement:'旧版 PPT 中的常见嵌入公式现在可以随题干一起导入。之前漏掉公式的题目需要重新导入原课件。',
     added:[

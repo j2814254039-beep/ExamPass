@@ -1,3 +1,4 @@
+import { damagedText } from '../shared/formula.ts'
 import type { Question, Page, Bank, Evidence, Item, Review } from '../type/quiz.ts'
 import type { AnswerMatch } from '../type/settings.ts'
 import { types } from './defaults.ts'
@@ -68,10 +69,13 @@ function problem(q: Question, pages: Page[], allowNew: boolean): string | undefi
   if (q.source?.kind !== 'original' && !(allowNew && q.source?.kind === 'derived'))
     return '题目来源不符合本次出题范围'
   if (!refsOk(q.source.refs) || !q.answer || !evidence(q.explanation)) return '缺少可查证的引用'
-  if (q.stem.includes('【公式未识别，请核对原页】') ||
-    q.options.some((item) => typeof item?.text === 'string' && item.text.includes('【公式未识别，请核对原页】')) ||
-    (q.type === 'short_answer' && /(?:(?:下列|如下|以下)(?:微分|积分)?方程|^(?:例?\d+[.．、)]?)?求(?:解)?(?:微分|积分)?方程(?:的(?:通解|所有解|特解))?)[：:。.]?$/.test(clean(q.stem))))
-    return '题干或选项中的方程不完整，请核对原页'
+  if (damagedText(q.stem) || q.options.some(item => damagedText(item?.text)) ||
+      (Array.isArray(q.left) && q.left.some(item => damagedText(item?.text))) ||
+      (Array.isArray(q.answer.values) && q.answer.values.some(damagedText)))
+    return '题干、选项或答案有未识别的公式或乱码，请核对原页'
+  const missingEquation = /(?:(?:下列|如下|以下)(?:微分|积分)?方程|^(?:例?\d+[.．、)]?)?求(?:解)?(?:微分|积分)?方程(?:的(?:通解|所有解|特解))?)[：:。.]?$/
+  if (q.type === 'short_answer' && missingEquation.test(clean(q.stem)))
+    return '题干中的方程不完整，请核对原页'
   const values = q.answer.values
   const missing = q.answer.origin === 'missing' && q.source.kind === 'original'
   const manual = q.answer.origin === 'user' && q.source.kind === 'original'

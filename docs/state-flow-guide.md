@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.16 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.17 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
@@ -125,6 +125,10 @@ flowchart TD
 ---
 
 ## 4. 资料导入、后台出题与合并去重
+
+**Word 与新版 PPT 公式**　[officeMath.ts](../src/features/import/officeMath.ts) 读取 DOCX、PPTX 的原生公式和上下标。同一对象有多个兼容表示时优先读取原生公式，避免重复。文件内嵌的旧公式由 [embeddedEquation.ts](../src/features/import/embeddedEquation.ts) 解析。图片中的公式仍需单独识别。导入预览会提示未提取到文字的页、疑似乱码和未识别的公式。已有残缺题目需要从原文件重新导入。
+
+**格式保护**　[cut.ts](../src/features/import/cut.ts) 在长文本切分时尽量避开公式和成对编码的字符。题号识别跳过小数点，Markdown 表格保留公式和行内代码里的竖线。图片识别因输出上限中断时会提示重试。
 
 **旧版 PPT 公式**　[ppt.ts](../src/features/import/ppt.ts) 解析幻灯片与对象索引。[pptEquations.ts](../src/features/import/pptEquations.ts) 按形状引用找到嵌入对象，再将文字和公式按坐标排回同一行。[equation.ts](../src/features/import/equation.ts) 读取 Equation Native 中常见的 MTEF 3 和 5 结构，[pptText.ts](../src/features/import/pptText.ts) 处理文本框里的上下标。遇到暂不支持的公式结构会留下核对提示。图片里的公式仍需单独识别，旧题库已丢失的公式需要从原文件重新导入。
 
@@ -294,6 +298,8 @@ flowchart TD
 ```
 
 通用对话请求使用 [AiRequest](../src/type/api.ts) 对象。必填字段为 `source`、`system`、`messages` 和 `structured`。渠道覆盖用 `override`，费用通知用 `onCost`，校验返回内容用 `checkResult`。新增业务时先找相应的 API 文件，复用 [request](../src/api/request.ts) 和 [消息工具](../src/api/messages.ts)。调整超时、请求头或网络错误时查看 [transport](../src/api/transport.ts)。
+
+[本机 AI 诊断日志](../src/components/settings/DiagnosticsPanel.tsx) 默认收起，摘要显示总记录数和异常数（失败与部分完成）。展开后每页显示 5 条，每条可单独查看详情。复制全部和导出包含所有分页的记录。
 
 HTTP 成功之后仍需检查回复是否完整、JSON 是否可解析以及结果是否符合题目要求。失败或零题也可能产生费用。可分别查看 [用量](../src/features/usage/usage.ts) 与 [脱敏诊断](../src/features/ai/diagnostics.ts)。
 

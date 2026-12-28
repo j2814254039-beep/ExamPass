@@ -18,7 +18,7 @@ function formulaOpen(raw:string,i:number){
  if(brace>i+7&&/^[A-Za-z*]+$/.test(env))return {closer:`\\end{${env}}`,length:brace+1-i,block:false}
 }
 
-function scanFormulas(raw:string):FormulaRange[] {
+export function scanFormulas(raw:string):FormulaRange[] {
  const out:FormulaRange[]=[],marker=/[$\\]/g
  for(let m;(m=marker.exec(raw));){
   const i=m.index,c=raw[i],next=raw[i+1]
@@ -116,10 +116,11 @@ function blockFormula(lines:Range[],i:number,r:Range,s:string,clean:(r:Range)=>s
 
 function cells(text:string,r:Range):MarkdownPart[]{
   const end=trimEnd(text,r), raw=text.slice(r.start,end)
+  const masked=maskFormulas(raw,scanFormulas(raw)).replace(/(`+).*?\1/g,code=>' '.repeat(code.length))
   let a=raw.startsWith('|')?1:0
   const result:MarkdownPart[]=[]
   for(let i=a;i<=raw.length;i++){
-    if(i===raw.length||(raw[i]==='|'&&raw[i-1]!=='\\')){
+    if(i===raw.length||(masked[i]==='|'&&raw[i-1]!=='\\')){
       if(i===raw.length&&a===i&&raw.endsWith('|'))break
       const value=raw.slice(a,i), left=value.length-value.trimStart().length, right=value.trimEnd().length
       const st=r.start+a+left, en=r.start+a+Math.max(left,right)

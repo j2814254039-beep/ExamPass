@@ -1,4 +1,5 @@
 import type { Page } from '../../type/quiz.ts'
+import { textCut } from './cut.ts'
 import { answerHeading } from './localExtract.ts'
 import type { Part } from '../../type/import.ts'
 import { estimateTokens, outputTarget } from './budget.ts'
@@ -9,7 +10,7 @@ const maxChars = 9000
 const maxQuestions = 12
 
 const start =
-  /^(?:(?:question\s*|q\s*|题\s*)(\d+)\b|第\s*(\d+)\s*题|(\d+)(?:[、．)）:：]|\.(?!\d))|题目[：:])/i
+  /^(?:(?:question\s*|q\s*|题\s*)(\d+)\b|第\s*(\d+)\s*题|(\d+)(?:[、)）:：]|[.．](?!\d))|题目[：:])/i
 
 const sectionHeading =
   /^(?:#{1,6}\s+|第[一二三四五六七八九十百\d]+[章篇节]|[一二三四五六七八九十]+[、.．]|(?:chapter|section|unit)\s+\w+)/i
@@ -23,7 +24,7 @@ const tableHeader = /^(?:题号|questions?|no\.?)\s*[：:]?\s*[|\s]+(\d+(?:[|\s]
 
 const tableAnswers = /^(?:参考答案|答案|answers?|key)\s*[：:]?\s*[|\s]+(.+)$/i
 
-const keyEntry = /(?:^|[ \t]+)(\d+)[.、．)）：:]\s*(.+?)(?=[ \t]+\d+[.、．)）：:]|$)/g
+const keyEntry = /(?:^|[ \t]+)(\d+)(?:[、)）：:]|[.．](?!\d))\s*(.+?)(?=[ \t]+\d+(?:[、)）：:]|[.．](?!\d))|$)/g
 
 type Line = { page: Page; text: string; number?: string; question?: boolean; answer?: boolean }
 
@@ -178,7 +179,7 @@ function units(lines: Line[], force: boolean) {
         used = 0
       }
       while (rest.length > limit) {
-        const cut = /[\uD800-\uDBFF]/.test(rest[limit - 1]) ? limit - 1 : limit
+        const cut = textCut(rest,limit)
         result.push([{ ...line, text: rest.slice(0, cut) }])
         rest = rest.slice(cut)
       }

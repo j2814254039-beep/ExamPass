@@ -41,9 +41,9 @@ function matchTable(lines: string[]) {
 // the same document, and for question numbers unique in that document.
 export const answerHeading = /^(?:#{1,6}\s*)?(?:参考答案|正确答案|答案汇总|答案|answer\s*key|answers)\s*[：:]?\s*$/i
 
-const numbered = /^\s*(\d+)[.、．)]\s*/
+const numbered = /^\s*(\d+)(?:[、)）]|[.．](?!\d))\s*/
 
-const splitQuestions = (text: string) => text.split(/\n(?=[ \t]*(?![^\n]*\t)(?:\d+[.、．)]|题目[：:]))/)
+const splitQuestions = (text: string) => text.split(/\n(?=[ \t]*(?![^\n]*\t)(?:\d+(?:[、)）]|[.．](?!\d))|题目[：:]))/)
 
 function separateAnswerSheets(pages: Page[]) {
   const groups = new Map<string, Page[]>()
@@ -65,7 +65,7 @@ function separateAnswerSheets(pages: Page[]) {
         if (!inAnswers) { body.push(line); continue }
         // Numbered entries need an explicit delimiter; never infer a key
         // from its position or borrow one from a different file.
-        const matches = [...line.matchAll(/(?:^|[ \t]+)(\d+)[.、．)）：:]\s*(.+?)(?=[ \t]+\d+[.、．)）：:]|$)/g)]
+        const matches = [...line.matchAll(/(?:^|[ \t]+)(\d+)(?:[、)）：:]|[.．](?!\d))\s*(.+?)(?=[ \t]+\d+(?:[、)）：:]|[.．](?!\d))|$)/g)]
         for (const match of matches) {
           const n = String(Number(match[1]))
           const value = match[2].trim()
@@ -96,7 +96,7 @@ export function materialExplanation(text: string) {
   const rest = lines.slice(index + 1)
   const boundary = rest.findIndex(line =>
     /^[A-Z][A-Z &-]{5,}$/.test(line.trim()) ||
-    /^(?:#{1,6}\s|(?:section|chapter|part|unit)\s+[\dA-Z]+\b|第.{1,8}[章节部分]|\d+[.、．)]\s*|(?:answer|答案|题目)\s*[:：])/i.test(line.trim()))
+    /^(?:#{1,6}\s|(?:section|chapter|part|unit)\s+[\dA-Z]+\b|第.{1,8}[章节部分]|\d+(?:[、)）]|[.．](?!\d))\s*|(?:answer|答案|题目)\s*[:：])/i.test(line.trim()))
   return [lines[index].replace(explanationLabel, ''), ...rest.slice(0, boundary < 0 ? rest.length : boundary)].join('\n').trim()
 }
 
@@ -145,7 +145,7 @@ export function localExtract(pages: Page[]) {
       const stem = rawLines
         .slice(0, from > 0 ? from : a)
         .join('\n').trim()
-        .replace(/^(?:\d+[.、．)]|题目[：:])\s*/, '')
+        .replace(/^(?:\d+(?:[、)）]|[.．](?!\d))|题目[：:])\s*/, '')
       let type: Question['type'],
         values: string[],
         options: Item[] = []
