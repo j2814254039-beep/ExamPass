@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.14 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.15 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
