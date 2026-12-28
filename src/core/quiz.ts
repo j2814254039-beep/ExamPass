@@ -71,6 +71,7 @@ export type Bank = {
   onlyOriginal?: boolean
 }
 export type MaterialDoc = {
+  batchId?: string
   notes?: ChapterNote[]
   annotations?: Annotations
   id: string

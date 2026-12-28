@@ -1,14 +1,21 @@
 /* Materials library & bidirectional citation linking */
+.materials-view.page-view {
+  gap: 12px;
+}
+.materials-view .page-head {
+  gap: 8px;
+}
 .mat-search-bar {
-  padding: 12px 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }
 .mat-search-bar input {
-  border: 0;
-  background: transparent;
-  padding: 4px 0;
+  min-width: 0;
+  flex: 1;
 }
-.mat-search-bar input:focus-visible {
-  outline: none;
+.mat-search-bar button {
+  flex-shrink: 0;
 }
 .materials-grid {
   display: grid;
@@ -141,37 +148,82 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.mat-item {
+.mat-sidebar.card {
+  min-width: 0;
+  padding: 0 12px;
+  top: 76px;
+}
+.mat-sidebar .mat-toggle,
+.mat-sidebar .mat-item-btn {
   display: flex;
+  width: 100%;
+  gap: 9px;
   align-items: center;
-  gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 6px 8px;
-  background: var(--surface-tint);
+  text-align: left;
+  white-space: normal;
+  justify-content: start;
+  min-height: 44px;
+  padding: 9px 2px;
 }
-.mat-group {
-  gap: 8px;
+.mat-sidebar .doc-meta {
+  flex: 1;
 }
-.mat-group-title {
-  font-size: 12px;
+.mat-toggle .doc-meta strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mat-sidebar .mat-toggle + .mat-toggle,
+.mat-options {
+  border-top: 1px solid var(--line);
+}
+.mat-switch {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-weight: 700;
-  color: var(--muted);
-  padding: 4px 2px 0;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  white-space: nowrap;
+  font-size: 14px;
 }
-.mat-item.active {
-  border-color: var(--accent);
+.mat-switch svg {
+  width: 16px;
+}
+.mat-options {
+  padding: 6px 0;
+}
+.mat-options .mat-item-btn {
+  padding-inline: 8px;
+  border-radius: 9px;
+}
+.mat-item-btn[aria-pressed=true] {
+  color: var(--accent);
   background: var(--wash);
 }
-.mat-item-btn {
-  flex: 1;
+.mat-options .pager {
+  margin: 6px 0;
+}
+.mat-reader-head > div {
   min-width: 0;
-  justify-content: start;
-  text-align: left;
-  padding: 4px;
-  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .materials-view .page-head .picker-btn,
+  .materials-view .manage-head-actions button {
+    font-size: 14px;
+    min-height: 40px;
+    padding: 0 10px;
+  }
+  .materials-view .manage-tabs button {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+  .materials-view .note-generation-summary {
+    padding: 12px;
+  }
+  .materials-view .materials-grid {
+    gap: 12px;
+  }
 }
 .mat-reader-head {
   padding-bottom: 12px;

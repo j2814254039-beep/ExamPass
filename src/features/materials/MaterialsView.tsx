@@ -4,12 +4,14 @@ import { ChapterKnowledgeMap } from './ChapterKnowledgeMap.tsx'
 import { MarkdownText } from '../../shared/MarkdownText.tsx'
 import { CharacterLoader } from '../../themes/Motion.tsx'
 import {useAiRequest} from '../ai/useAiRequest.ts'
-import {aiScope} from '../ai/requestState.ts'
+import { MaterialPicker } from './MaterialPicker.tsx'
+import { buildCatalog, fileContent, sourceId, type DocEntry } from './catalog.ts'
+import {aiScope, getAiRequest} from '../ai/requestState.ts'
 import type { ReplyLimitControl } from '../ai/ReplyLimitField.tsx'
 import {StudyAiPanel} from '../ai/StudyAiPanel.tsx'
 import {usePage} from '../practice/StudyViews.tsx'
 import { StudyScope } from '../reading/Annotations.tsx'
-import type { Annotation, Annotations } from '../reading/annotations.ts'
+import type { Annotation } from '../reading/annotations.ts'
 import { PagedStudyText } from '../reading/PagedStudyText.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -54,17 +56,6 @@ export type MaterialFocus = {
   chapter?: boolean
 }
 
-type DocEntry = {
-  key: string
-  kind: 'bank' | 'standalone'
-  bank?: Bank
-  annotations?:Annotations
-  materialId?: string
-  groupLabel: string
-  file: string
-  pages: Page[]
-}
-
 export function MaterialsView({
   replyLimit,
   banks,
@@ -87,7 +78,7 @@ export function MaterialsView({
   replyLimit: ReplyLimitControl
   banks: Bank[]
   usage?:Usage[]
-  openedMaterial?: string
+  openedMaterial?: {id: string; fileKey?: string}
   onOrganize: (doc: MaterialDoc) => void
   materials: MaterialDoc[]
   focus: MaterialFocus | null
@@ -103,15 +94,38 @@ export function MaterialsView({
   onOpenSettings: () => void
   onLookup: (text: string, owner?: Bank) => void
 }) {
-  const sources = useMemo(() => focus ? banks : [...banks,...materials], [banks,materials,focus])
-  const initialDoc = materials.find(doc => doc.id === openedMaterial)
-  const [mode, setMode] = useState<'notes' | 'files'>(focus?.chapter || (!focus && initialDoc) ? 'notes' : focus || !banks.length ? 'files' : 'notes')
-  const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || initialDoc?.id || sources[0]?.id || '')
+  const groups = useMemo(() => {
+    if (focus) {
+      const bank = banks.find(b => b.id === focus.bankId)
+      if (!bank) return []
+      const [group] = buildCatalog([bank],[])
+      group.files = group.files.flatMap(file => {
+        if (!focus.chapter && (!focus.file || file.file === focus.file)) return [file]
+        const pages = file.pages.filter(p => focus.pageIds.includes(p.id))
+        return pages.length ? [{ ...file, pages }] : []
+      })
+      return [group]
+    }
+    return buildCatalog(banks,materials,m => {
+      const task = getAiRequest(aiScope('generate-notes',m.id))
+      return task.busy || !!task.error || m.pages.some(p => {
+        const state = getAiRequest(aiScope('page-qa',undefined,'mat::'+m.id,p.id))
+        return state.busy || state.pending || state.value
+      })
+    })
+  }, [banks,materials,focus])
+  const sources = useMemo(() => groups.flatMap(g => g.sources), [groups])
+  const entries = useMemo(() => groups.flatMap(g => g.files), [groups])
+  const initialDoc = sources.find(doc => doc.id === openedMaterial?.id)
+  const initialNotes = initialDoc ? !openedMaterial?.fileKey : banks.length || sources.some(s => s.notes?.length)
+  const [mode, setMode] = useState<'notes' | 'files'>((focus ? focus.chapter : initialNotes) ? 'notes' : 'files')
+  const [selectedBankId, setSelectedBankId] = useState(focus?.bankId || initialDoc?.id || sources.find(s => s.notes?.length)?.id || sources[0]?.id || '')
   const [search, setSearch] = useState('')
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set())
   const chapterRefs = useRef(new Map<string, HTMLElement>())
   const [jump,setJump]=useState({id:'',seq:0})
-  const [selectedKey, setSelectedKey] = useState(initialDoc ? 'mat::'+initialDoc.id : '')
+  const [selectedKey, setSelectedKey] = useState(focus ? '' : openedMaterial?.fileKey ?? '')
+  const [deleting, setDeleting] = useState('')
   const [reading, setReading] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -128,7 +142,9 @@ export function MaterialsView({
     }
   }, [focus])
 
-  const active = sources.find(b=>b.id === selectedBankId) || sources[0]
+  const current = groups.find(g => g.sources.some(s => s.id === selectedBankId) && (mode === 'notes' || g.files.length))
+    ?? groups.find(g => mode === 'notes' || g.files.length)
+  const active = current?.sources.find(s => s.id === selectedBankId) ?? current?.sources[0]
   const activeBank = active && 'questions' in active ? active : undefined
   const ownerId = activeBank?.usageId ?? active?.id
   const notesTask=useAiRequest<string>(aiScope('generate-notes',ownerId))
@@ -145,56 +161,6 @@ export function MaterialsView({
     [activeBank, selectedSections],
   )
   const selectedChapterCount = scopedGeneration.sections.length
-
-  const entries = useMemo<DocEntry[]>(() => {
-    const standalone: DocEntry[] = (focus?[]:materials)
-      .map((m) => ({
-        key: `mat::${m.id}`,
-        kind: 'standalone' as const,
-        materialId: m.id,
-        annotations:m.annotations,
-        groupLabel: '独立参考资料',
-        file: m.name,
-        pages: m.pages,
-      }))
-      .sort((a, b) => compareNatural(a.file, b.file))
-
-    const bankDocs: DocEntry[] = []
-    for (const bank of banks) {
-      if(focus&&bank.id!==focus.bankId)continue
-      const byFile = new Map<string, Page[]>()
-      for (const p of bank.pages) {
-        const f = p.file || bank.file || '课件资料'
-        if(focus?.chapter&&!focus.pageIds.includes(p.id))continue
-        if(focus&&focus.file&&f!==focus.file&&!focus.pageIds.includes(p.id))continue
-        if (!byFile.has(f)) byFile.set(f, [])
-        byFile.get(f)!.push(p)
-      }
-      const sortedFiles = Array.from(byFile.entries()).sort(([a], [b]) => compareNatural(a, b))
-      for (const [file, pages] of sortedFiles) {
-        bankDocs.push({
-          key: `bank::${bank.id}::${file}`,
-          kind: 'bank',
-          annotations:bank.annotations,
-          bank,
-          groupLabel: bank.name,
-          file,
-          pages,
-        })
-      }
-    }
-    return [...standalone, ...bankDocs]
-  }, [banks, materials, focus])
-
-  const directory=usePage(entries,'directory')
-  const groupedEntries = useMemo(() => {
-    const groups = new Map<string, DocEntry[]>()
-    for (const e of directory.items) {
-      if (!groups.has(e.groupLabel)) groups.set(e.groupLabel, [])
-      groups.get(e.groupLabel)!.push(e)
-    }
-    return Array.from(groups.entries())
-  }, [entries,directory.start])
 
   const sortedActiveNotes = useMemo(
     () => (active?.notes ? [...active.notes].filter(n=>!focus?.chapter||n.section===focus.section).sort((a, b) => compareNatural(a.section, b.section)) : []),
@@ -218,11 +184,21 @@ export function MaterialsView({
         entries.find((e) => e.bank?.id === focus.bankId && e.pages.some((p) => focus.pageIds.includes(p.id)))
       if (target) return target.key
     }
-    if (selectedKey && entries.some((e) => e.key === selectedKey)) return selectedKey
-    return entries[0]?.key || ''
-  }, [entries, focus, selectedKey])
+    const owned = current?.files.filter(e => sourceId(e) === active?.id) ?? []
+    return owned.find(e => e.key === selectedKey)?.key ?? owned[0]?.key ?? ''
+  }, [entries, focus, selectedKey,current,active])
 
-  const activeDoc = entries.find((e) => e.key === activeKey) || null
+  const activeDoc = entries.find(e => e.key === activeKey)
+  function selectSource(id: string, file?: DocEntry) {
+    setDeleting('')
+    setSelectedBankId(id)
+    setSelectedKey(file?.key ?? '')
+    setJump(j => ({id:'',seq:j.seq+1}))
+    setInfo('')
+  }
+  const picker = current && (!focus || focus.chapter) && <MaterialPicker
+    key={mode + current.id} groups={groups} current={current} file={activeDoc}
+    notes={mode === 'notes'} focused={!!focus} onSelect={selectSource}/>
   const lookup = (text: string) => onLookup(text, mode === 'notes' ? activeBank : activeDoc?.bank)
   const citedSet = new Set(focus && activeDoc?.bank?.id === focus.bankId ? focus.pageIds : [])
 
@@ -285,22 +261,27 @@ export function MaterialsView({
         (s) => setReading(s),
         () => false,
       )
-      const valid = added.filter((d) => !d.error && d.pages.length > 0)
-      const failed = added.filter((d) => d.error)
-      if (valid.length) {
-        const now = Date.now()
-        onAddMaterials(
-          valid.map((d, i) => ({
-            id: crypto.randomUUID(),
-            name: d.path,
-            pages: d.pages,
-            addedAt: now + i,
-          })),
-        )
+      const seen = new Set(entries.map(e => fileContent(e.pages)))
+      const valid = added.filter(d => !d.error && d.pages.length > 0)
+      const failed = added.filter(d => d.error)
+      const batchId = crypto.randomUUID()
+      const addedAt = Date.now()
+      const docs: MaterialDoc[] = []
+      for (const d of valid) {
+        const key = fileContent(d.pages)
+        if (seen.has(key)) continue
+        seen.add(key)
+        docs.push({ id: crypto.randomUUID(), name: d.path, pages: d.pages, addedAt, batchId })
+      }
+      if (docs.length) {
+        onAddMaterials(docs)
+        setSearch('')
+        selectSource(docs[0].id)
         setMode('files')
       }
       const notices = []
-      if (valid.length) notices.push(`已存入 ${valid.length} 份资料文件。`)
+      if (docs.length) notices.push(`已存入 ${docs.length} 份资料文件。`)
+      if (valid.length > docs.length) notices.push(`已跳过 ${valid.length - docs.length} 份内容相同的文件。`)
       if (skippedImages) notices.push(`已跳过 ${skippedImages} 张图片。资料库只提取文档文字。请到「导入」开启图片识别后重新选择图片。`)
       if (ignored) notices.push(`已忽略 ${ignored} 个重复或不支持的文件。`)
       setInfo(notices.join(''))
@@ -398,10 +379,10 @@ export function MaterialsView({
   }
 
   const totalNotes = sources.reduce((s, b) => s + (b.notes?.length || 0), 0)
-  const totalPages = entries.reduce((s, e) => s + e.pages.length, 0)
+
 
   return (
-    <div className="page-view">
+    <div className="page-view materials-view">
       {!focus&&<div className="page-head between">
         <div className="row">
           <button className="outline" onClick={onReturnToQuestion}>
@@ -409,9 +390,6 @@ export function MaterialsView({
           </button>
           <div>
             <h1 data-pose="read">资料库</h1>
-            <p className="muted">
-              按章节查看复习笔记，随时回到原文和相关题目
-            </p>
           </div>
         </div>
         <div className="row manage-head-actions">
@@ -480,7 +458,7 @@ export function MaterialsView({
           onClick={() => setMode('notes')}
         >
           <Sparkles size={16} />
-          AI 章节资料文档（{totalNotes} 章）
+          AI 章节（{totalNotes} 章）
         </button>
         <button
           role="tab"
@@ -490,7 +468,7 @@ export function MaterialsView({
           onClick={() => setMode('files')}
         >
           <FileText size={16} />
-          原始文件与出处页（{entries.length} 份）
+          原始文件（{entries.length} 份）
         </button>
       </div>
 
@@ -513,11 +491,10 @@ export function MaterialsView({
         </div>
       )}
 
-      <button className="link" onPointerDown={e=>e.preventDefault()} onClick={() => lookup(document.getSelection()?.toString() ?? '')}>查单词</button>
-      <div className="card mat-search-bar row">
+      <div className="mat-search-bar">
         <Search size={18} className="muted" />
         <input
-          placeholder={`全文搜索 ${totalNotes} 章考点资料与 ${entries.length} 份原始文档（共 ${totalPages} 页）…`}
+          aria-label="全文搜索" placeholder="搜索全部章节和原文"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -526,6 +503,7 @@ export function MaterialsView({
             清空
           </button>
         )}
+        <button className="link" onPointerDown={e=>e.preventDefault()} onClick={() => lookup(document.getSelection()?.toString() ?? '')}>查单词</button>
       </div>
 
       </>}
@@ -579,6 +557,7 @@ export function MaterialsView({
                         setSearch('')
                         onClearFocus()
                         setJump({id:page.id,seq:jump.seq+1})
+                        setSelectedBankId(sourceId(doc))
                         setSelectedKey(doc.key)
                         setMode('files')
                       }}
@@ -598,45 +577,15 @@ export function MaterialsView({
       ) : mode === 'notes' && !sources.length ? (
         <p className="card empty-state">还没有资料。可导入讲义或题库，再整理章节笔记。</p>
       ) : mode === 'notes' ? (
-        <div className={focus?"stack":"materials-grid"}>
-          {(!focus||focus.chapter)&&<aside className="card stack mat-sidebar">
-            <div className="between">
-              <h3>选择资料</h3>
-              <small>{banks.length} 个题库 · {materials.length} 份独立资料</small>
-            </div>
-            <div className="stack">
-              {sources.map((b) => (
-                <div
-                  key={b.id}
-                  className={b.id === active?.id ? 'mat-item active' : 'mat-item'}
-                >
-                  <button
-                    data-pose="read"
-                    type="button"
-                    className="mat-item-btn"
-                    onClick={() => setSelectedBankId(b.id)}
-                  >
-                    <BookOpen size={17} />
-                    <div className="doc-meta">
-                      <strong>{b.name}</strong>
-                      <small>
-                        {b.notes?.length ? `${b.notes.length} 章资料文档` : '尚未生成资料文档'} ·{' '}
-                        {'questions' in b ? b.questions.length + ' 题' : '独立资料'}
-                      </small>
-                    </div>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </aside>}
-
+        <div className={focus || !picker ? "stack" : "materials-grid"}>
+          {picker}
           <section className="stack">
             {active && (
               <>
                 {'addedAt' in active ? <div className="card between note-generation-summary">
-                  <div><h3>{active.name}</h3>
-                    <button type="button" className="link" onClick={()=>{setSelectedKey('mat::'+active.id);setMode('files')}}>查看原文 · {active.pages.length} 页</button>
-                    <small>按篇幅分批整理，可能产生多次 AI 请求。</small>
+                  <div>
+                    <button type="button" className="link" onClick={()=>{setMode('files')}}>查看原文 · {active.pages.length} 页</button>
+                    <small>{current && current.sources.length > 1 ? '仅整理当前文件，可能分批调用 AI。' : '按篇幅分批整理，可能多次调用 AI。'}</small>
                   </div>
                   <button type="button" className="outline" disabled={generating}
                     onClick={()=>keyReady ? onOrganize(active) : onOpenSettings()}>
@@ -645,10 +594,10 @@ export function MaterialsView({
                 </div> : activeBank && <>
                 <div className="card between note-generation-summary">
                   <div>
-                    <h3>{activeBank.name} · 章节复习资料</h3>
+                    <h3>章节复习资料</h3>
                     <small>
                       {activeBank.notes?.length
-                        ? `共 ${activeBank.notes.length} 章资料，可选择一章或多章重新整理`
+                        ? `共 ${activeBank.notes.length} 章，可按章整理`
                         : `共 ${chapterOptions.length} 个可选章节，每章调用一次 AI`}
                     </small>
                   </div>
@@ -822,65 +771,8 @@ export function MaterialsView({
           </section>
         </div>
       ) : (
-        <div className={focus?"stack":"materials-grid"}>
-          {(!focus||focus.chapter)&&<aside className="card stack mat-sidebar">
-            <div className="between">
-              <h3>原始资料目录（{entries.length}）</h3>
-              <small>{totalPages} 页</small>
-            </div>
-            <div className="stack">
-              {directory.controls}
-              {groupedEntries.map(([groupName, list]) => (
-                <div key={groupName} className="mat-group stack">
-                  <small className="mat-group-title">
-                    {groupName}（{list.length}）
-                  </small>
-                  {list.map((doc) => {
-                    const linkedCount = doc.bank
-                      ? doc.bank.questions.filter((q) => {
-                          const allRefs = new Set([...q.source.refs, ...q.answer.refs, ...q.explanation.refs])
-                          return doc.pages.some((p) => allRefs.has(p.id))
-                        }).length
-                      : 0
-                    const isSelected = doc.key === activeKey
-                    return (
-                      <div key={doc.key} className={isSelected ? 'mat-item active' : 'mat-item'}>
-                        <button
-                          data-pose="read"
-                          type="button"
-                          className="mat-item-btn"
-                          onClick={() => {
-                            if(!focus?.chapter)onClearFocus()
-                            setSelectedKey(doc.key)
-                          }}
-                        >
-                          <FileText size={17} />
-                          <div className="doc-meta">
-                            <strong>{doc.file.split('/').pop()}</strong>
-                            <small>
-                              {doc.pages.length} 页
-                              {linkedCount > 0 ? ` · 关联 ${linkedCount} 题` : ''}
-                            </small>
-                          </div>
-                        </button>
-                        {doc.kind === 'standalone' && doc.materialId && (
-                          <button
-                            type="button"
-                            className="icon"
-                            aria-label={'删除资料 ' + doc.file}
-                            onClick={() => onDeleteMaterial(doc.materialId!)}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              ))}
-            </div>
-          </aside>}
-
+        <div className={focus || !picker ? "stack" : "materials-grid"}>
+          {picker}
           <section className="card stack mat-reader">
             {activeDoc ? (
               <>
@@ -892,8 +784,21 @@ export function MaterialsView({
                       所属：{activeDoc.groupLabel} · 共 {activeDoc.pages.length} 页
                     </small>
                   </div>
+                  {activeDoc.materialId && active && current && (
+                    <button type="button" className="icon" aria-label={'删除资料 ' + active.name}
+                      onClick={() => setDeleting(active.id)}>
+                      <Trash2 size={16}/>
+                    </button>
+                  )}
                 </div>
                 <div className="stack">
+                  {activeDoc.materialId && active && deleting === active.id && <div className="soft-note">
+                    <p>删除「{active.name}」{current && current.files.filter(f => f.materialId === active.id).length > 1 ? '整组文件' : '原文'}及其笔记和标注？</p>
+                    <div className="row">
+                      <button className="outline" onClick={() => setDeleting('')}>取消</button>
+                      <button className="outline danger" onClick={() => {setDeleting(''); onDeleteMaterial(active.id)}}>确认删除</button>
+                    </div>
+                  </div>}
                   {reader.controls}
                   {reader.items.map((p, idx) => {
                     const isCited = citedSet.has(p.id)
@@ -928,7 +833,7 @@ export function MaterialsView({
                         <StudyScope onLookup={lookup} items={activeDoc.annotations?.[slot]} onSave={items=>onAnnotate({bankId:activeDoc.bank?.id,materialId:activeDoc.materialId},slot,items)}>
                           <PagedStudyText field="page" text={p.text} label="原文分段目标页码"/>
                         </StudyScope>
-                        <StudyAiPanel replyLimit={replyLimit} key={activeDoc.key+':'+p.id} scope={JSON.stringify(['page-qa',activeDoc.bank?.usageId,activeDoc.key,p.id])} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
+                        <StudyAiPanel replyLimit={replyLimit} key={activeDoc.key+':'+p.id} scope={aiScope('page-qa',activeDoc.bank?.usageId,activeDoc.materialId ? 'mat::'+activeDoc.materialId : activeDoc.key,p.id)} context={p.label+'\n'+p.text} purpose="资料问答" ready={keyReady} openSettings={onOpenSettings} bankId={activeDoc.bank?.usageId??activeDoc.bank?.id} onReturnToMaterial={()=>returnToMaterial(sourcePageRef.current)}/>
                         {!focus && linkedQuestions.length > 0 && activeDoc.bank && (
                           <div className="linked-qs">
                             <small>

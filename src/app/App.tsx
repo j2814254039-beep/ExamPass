@@ -6,6 +6,7 @@ import { AssistantView, useAssistantRequests } from '../features/ai/AssistantVie
 import { ImportView, ReviewView } from '../features/import/ImportView.tsx'
 import { AnnouncementDialog, UpdateNotice, useUpdates } from '../features/updates/UpdateNotice.tsx'
 import { QuickStart } from '../features/home/QuickStart.tsx'
+import { planMaterialImport, sourceId } from '../features/materials/catalog.ts'
 import { organizeMaterial } from '../features/materials/standalone.ts'
 import type { MaterialDoc, Page } from '../core/quiz.ts'
 import { originalPages } from '../features/import/batch.ts'
@@ -55,19 +56,23 @@ function App(props: AppProps) {
     returnToStudy,
     navigate,
   } = nav
-  const [openedMaterial, setOpenedMaterial] = useState('')
+  const [openedMaterial, setOpenedMaterial] = useState<{id: string; fileKey?: string}>()
   function organize(doc: MaterialDoc) {
     void organizeMaterial(doc, notes => setData(d => ({
       ...d, materials: d.materials?.map(m => m.id === doc.id ? { ...m, notes } : m),
     })))
   }
   function importMaterial(name: string, pages: Page[], generate: boolean) {
-    const doc = { id: crypto.randomUUID(), name, pages, addedAt: Date.now() }
-    setData(d => ({ ...d, materials: [doc, ...(d.materials || [])] }))
-    setOpenedMaterial(doc.id)
+    const plan = planMaterialImport(data.banks, data.materials || [], pages, generate)
+    const doc = plan.existing ?? (plan.pages.length ? {
+      id: crypto.randomUUID(), name, pages: plan.pages, addedAt: Date.now(), batchId: crypto.randomUUID(),
+    } : undefined)
+    if (doc && !plan.existing) setData(d => ({ ...d, materials: [doc, ...(d.materials || [])] }))
+    if (doc) setOpenedMaterial({id: doc.id})
+    else if (plan.duplicate) setOpenedMaterial({id: sourceId(plan.duplicate), fileKey: plan.duplicate.key})
     setMatFocus(null)
     navigate('资料库')
-    if (generate) organize(doc)
+    if (generate && doc && !doc.notes?.length) organize(doc)
   }
   const study = useStudy(app, nav, busy, setBusy)
   const { practice, select, lookupSelection } = study

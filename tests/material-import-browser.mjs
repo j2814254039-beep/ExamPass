@@ -82,6 +82,7 @@ try {
   await page.getByText('队列的特点是先进先出。', { exact: true }).first().waitFor()
   await page.reload()
   await click('资料库')
+  await click('切换资料')
   await page.locator('.mat-item-btn').filter({ hasText: '独立讲义' }).first().click()
   await page.locator('.note-card').getByText('独立讲义重点', { exact: true }).first().waitFor()
   await click('导入')

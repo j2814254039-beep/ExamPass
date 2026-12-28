@@ -2,6 +2,12 @@
 export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.14',title:'资料库按题库和导入批次分组',
+    announcement:'打开资料库就能看到章节。点「切换资料」选择题库或导入批次，点「切换文件」查看组内原文。',
+    added:['目录默认收起，展开后每页显示 5 组，组内文件也可翻页。','章节和原文共用当前分组，全文搜索仍覆盖所有资料。'],
+    fixed:['按提取出的逐页文字去重，保留同名但内容不同的文件。','旧资料按可识别的导入批次归组，保留已有笔记、标注和出处。'],
+  },
+  {
     version:'0.5.13',title:'原题录入与 AI 补答分开处理',
     announcement:'先核对原文答案，再按需补答。开启自动补答后，只向 AI 发送仍缺少答案的原题，补答费用单独记录。',
     added:['后台任务显示补答进度，支持只重试未成功的补答。','补答请求过长时自动分批，失败时仍可保存原题。'],
