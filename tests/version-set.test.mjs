@@ -14,8 +14,6 @@ const copiedFiles = [
   'android/AndroidManifest.xml',
   'windows/ExamPass.cs',
   'windows/ExamPass.manifest',
-  'README.md',
-  'docs/preview.md',
   'src/features/updates/releaseNotes.ts',
 ]
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
@@ -87,9 +85,6 @@ test('version-set synchronizes versions, increments Android code once, and keeps
     read(cwd, 'windows/ExamPass.manifest'),
     new RegExp(`<assemblyIdentity[^>]*version="${escape(next)}\\.0"[^>]*name="ExamPass"`),
   )
-
-  assert.match(read(cwd, 'README.md'), new RegExp(`\\*\\*${escape(next)} 预览版\\*\\*`))
-  assert.match(read(cwd, 'docs/preview.md'), new RegExp(`# ExamPass ${escape(next)} 试用与构建`))
 
   const notes = read(cwd, 'src/features/updates/releaseNotes.ts')
   assert.equal(versionOccurrences(notes, next), 1)

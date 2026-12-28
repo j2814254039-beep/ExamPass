@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { THEMES } from '../src/core/quiz.ts'
 
 const text = (path) => readFileSync(path, 'utf8')
-const rules = text('docs/deepseek.md').split('```text\n')[1].split('```')[0]
+const rules = text('src/features/ai/extractionRules.txt')
 const guide = Object.fromEntries(
   ['desktop', 'mobile'].map((device) => [
     device,

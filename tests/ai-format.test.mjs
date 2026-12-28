@@ -22,8 +22,7 @@ import {
 const count = (text, needle) => text.split(needle).length - 1
 
 function deepseekPrompt() {
-  const markdown = readFileSync(new URL('../docs/deepseek.md', import.meta.url), 'utf8')
-  return markdown.split('```text\n')[1].split('```')[0]
+  return readFileSync(new URL('../src/features/ai/extractionRules.txt', import.meta.url), 'utf8')
 }
 
 function mockCompletions(t, reply) {

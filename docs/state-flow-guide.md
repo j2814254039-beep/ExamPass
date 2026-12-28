@@ -1,476 +1,279 @@
-# ExamPass 状态流转与源码阅读指南
+# ExamPass 状态流转与代码模块流转指南
 
-> 配套：[产品需求及模块追踪表](product-requirements-0.5.7.md)  
-> 阅读基线：0.5.6（`775e27d`）以及 0.5.7 按题保存 AI 解析、0.5.8 图片问答改动。图中英文标识对应实际代码，中文标注解释业务意义。图使用 Mermaid（GitHub Markdown 可渲染）。无 Mermaid 预览时直接阅读每图下方的步骤和状态表。
+> 适用基线：`0.5.14`（离线单文件 HTML + Android WebView + Windows WebView2）。  
+> 本文档是仓库**唯一保留的业务文档**，集中记录两件事：**状态与代码模块流转**、**完整技术栈清单**。
 
-## 1. 源码整体架构：不要从第一行读到最后一行
+---
 
-```mermaid
-flowchart TB
-    U["学生：点击/输入/选文件"] --> UI["页面组件 features/*<br/>显示、收集操作"]
-    UI --> A["应用编排 app/<br/>App、导航、数据、跨页任务"]
-    A --> F["业务规则 features/*<br/>导入、抽题、记忆、统计"]
-    UI --> F
-    F --> Q["core/quiz.ts<br/>数据类型、题目校验"]
-    F --> AI["features/ai/ai.ts<br/>AI 请求、提示词、校验"]
-    A --> S["core/storage.ts<br/>IndexedDB"]
-    AI --> D["core/device.ts<br/>原生设备桥接或 fetch"]
-    D --> M["用户配置的 AI 服务"]
-    M --> D --> AI
-    AI --> F
-    AI --> L["usage.ts / diagnostics.ts"]
-    L --> A
-    A --> UI
-```
+## 1. 技术栈清单（学习与维护速查）
 
-| 层 | 目录 | 你需要弄懂的事情 |
-|---|---|---|
-| 展示层 | `features/*View.tsx`、`shared/`、`themes/` | 页面显示的数据从哪来？用户操作调用哪个函数？ |
-| 编排层 | `src/app/` | 哪个题库被选中？当前页面是什么？如何修改全局数据？ |
-| 业务层 | `features/import/`、`practice/`、`ai/` 等 | 什么条件允许做什么？失败时如何处理？ |
-| 数据与平台层 | `src/core/`、`android/`、`windows/` | 数据结构、保存/读取、设备桥接、原生外壳 |
-| 构建 | `scripts/` | 怎样把 React、CSS、资源打成单 HTML，再打包和部署？ |
+| 层次 | 技术 / 依赖 | 在本项目中的具体用途 | 关键入口 |
+| --- | --- | --- | --- |
+| **前端框架与语言** | React `19.2` + TypeScript `5.9`（严格类型检查 `tsc --noEmit`） | 组件化 UI、Hooks 编排、`useSyncExternalStore` 订阅全局 AI 请求锁与用量状态 | [App.tsx](../src/app/App.tsx)、[quiz.ts](../src/core/quiz.ts) |
+| **样式与主题系统** | 原生 CSS 变量 + 分层样式表（无 Tailwind/组件库） | 多主题（晴空/樱花/星夜/漫画/极简黑白/命运石之门）、响应式布局、阅读字号/深浅/配色变量 | `src/themes/*.css`、[build.mjs](../scripts/build.mjs) |
+| **图标与可视化** | `lucide-react` `0.577` + `d3-hierarchy` `3.1` + 原生 SVG | 界面图标、章节知识导图/思维导图布局、练习历史趋势图 | [ChapterKnowledgeMap.tsx](../src/features/materials/ChapterKnowledgeMap.tsx)、[HistoryCharts.tsx](../src/features/practice/HistoryCharts.tsx) |
+| **本地文件解析** | `pdfjs-dist` `5.4`（内嵌 worker 与 CMap）+ `fflate` `0.8` | 离线解析 PDF、解压解析 DOCX/PPTX XML（含自动编号与表格）、ZIP 打包下载页与备份 | [files.ts](../src/features/import/files.ts)、[picker.ts](../src/features/import/picker.ts) |
+| **离线词典** | ECDICT 精简词表（gzip 压缩内嵌 `ecdict.tsv.gz`） | 阅读区划词查词优先本地命中；未命中才允许用户手动点 AI 补全并收录 | [dictionary.ts](../src/features/dictionary/dictionary.ts)、[WordLookup.tsx](../src/features/dictionary/WordLookup.tsx) |
+| **富文本与公式渲染** | 自研轻量化 Markdown / 代码围栏 / 公式展示器 | 渲染解析、助手回复、章节总结的标题、列表、表格、引用块、代码块与公式 | [markdown.ts](../src/shared/markdown.ts)、[MarkdownText.tsx](../src/shared/MarkdownText.tsx) |
+| **AI 接口与多模态** | OpenAI 兼容 HTTP API（默认 DeepSeek `deepseek-flash`） | 出题/复查/去重、单题重导、解析生成、答疑追问、站内助手、图片附件压缩直传、记忆整理与 Embeddings 向量检索 | [ai.ts](../src/features/ai/ai.ts)、[chatImages.ts](../src/features/ai/chatImages.ts)、[extractionRules.txt](../src/features/ai/extractionRules.txt) |
+| **状态与本地持久化** | IndexedDB（`exampass`）+ `localStorage` 配置快照 + JSON 备份 | 多 store 事务存储学习数据、文字/向量记忆、自定义字体二进制；升级自动迁移；JSON 备份导出/导入 | [storage.ts](../src/core/storage.ts)、[backup.ts](../src/core/backup.ts) |
+| **安全与隐私边界** | CSP（`script-src 'sha256-...'`）+ 原生系统密钥库 | 单文件离线 HTML 零外链脚本；Android Keystore AES-GCM 与 Windows DPAPI 加密保存 API Key；预览版密钥仅存内存 | [device.ts](../src/core/device.ts)、[MainActivity.java](../android/MainActivity.java)、[ExamPass.cs](../windows/ExamPass.cs) |
+| **构建与图标生成** | `esbuild` `0.28` + `@napi-rs/canvas` | 打包单文件 `dist/ExamPass.html`（网页）与 `dist/index.html`（原生壳），栅格化生成各主题图标 PNG/ICO | [build.mjs](../scripts/build.mjs)、[icon.mjs](../scripts/icon.mjs) |
+| **跨端壳与分发** | Android WebView（Java）+ Windows WebView2（C#/.NET 4.8 + NSIS） | 提供系统密钥存储、原生 HTTPS 请求（绕过 CORS）、SAF 文件夹选择、系统相机拍照与安装包打包 | [android.sh](../scripts/android.sh)、[windows.sh](../scripts/windows.sh)、[release.sh](../scripts/release.sh)、[deploy-download.py](../scripts/deploy-download.py) |
+| **测试体系** | Node 原生 `node:test`（`--experimental-strip-types`）+ `playwright-core` | 纯函数单元测试（`tests/*.test.mjs`）与离线/模拟 AI 端到端浏览器回归（`tests/*browser.mjs`） | [package.json](../package.json) |
 
-核心入口：[App.tsx](../src/app/App.tsx)。不要先读贴纸素材、CSS 或完整 AI 提示词；先读 [quiz.ts](../src/core/quiz.ts) 的类型声明，再读对应业务。
-
-## 2. 核心数据及生命周期
-
-### 2.1 数据对象关系
+### 代码分层速览
 
 ```mermaid
 flowchart TB
-    DATA["Data 全局学习数据"] --> BANK["Bank[] 题库"]
-    DATA --> ACTIVE["active 当前题库 ID"]
-    DATA --> MAT["MaterialDoc[] 独立资料"]
-    DATA --> AST["AssistantState 助手与全局记忆"]
-    DATA --> US["Usage[] 计费记录"]
-    DATA --> PREF["设置、主题、词典、标注"]
-    BANK --> P["Page[] 原文片段（P编号）"]
-    BANK --> Q["Question[] 题目定义"]
-    BANK --> E["entries 按题位置记录"]
-    BANK --> RUN["run 当前练习范围"]
-    BANK --> ROUNDS["rounds 历史轮次"]
-    BANK --> NOTES["notes 章节笔记"]
-    Q -->|"source / answer / explanation.refs"| P
-    E --> AT["result / history<br/>Attempt 作答"]
-    RUN -->|"ids / cursor"| Q
-    ROUNDS --> RR["ResponseRecord[]<br/>本轮各次提交"]
+    U["用户操作"] --> VIEW["展示层<br/>src/features/*View.tsx · src/shared/ · src/themes/"]
+    VIEW --> APP["应用编排层 src/app/<br/>App.tsx · useAppData · useNavigation · useStudy · useTour"]
+    APP --> BIZ["业务规则层 src/features/*<br/>import · practice · banks · materials · reading · ai · dictionary · usage · updates"]
+    VIEW --> BIZ
+    BIZ --> CORE["核心数据与平台层 src/core/<br/>quiz.ts · storage.ts · backup.ts · device.ts · questionDisplay.ts"]
+    BIZ --> AI["AI 服务层 src/features/ai/<br/>ai.ts · completion.ts · requestState.ts · diagnostics.ts · memoryRuntime.ts"]
+    AI --> DEV["core/device.ts<br/>fetch 或原生桥接"]
+    DEV --> HOST["android/MainActivity.java · windows/ExamPass.cs"]
+    HOST --> LLM["DeepSeek / OpenAI 兼容服务"]
 ```
 
-| 名称 | 文件 | 一句话理解 |
-|---|---|---|
-| `Data` | [quiz.ts](../src/core/quiz.ts) | 整个应用的业务数据集合 |
-| `Page` | 同上 | 原文片段，包含 id、label、text、file；P1/P2 是引用编号 |
-| `Question` | 同上 | 题目本身：题干、题型、选项、来源、参考答案、解析、评分标准 |
-| `Entry` | 同上 | 学生对一道题的动态记录：draft、result、history、wrong、saved、messages、uid |
-| `Attempt` | 同上 | 一次具体提交的作答、对错、时间和反馈、可选消费 ID |
-| `Bank` | 同上 | 一个题库，把原文、题目、记录、复习笔记、轮次放在一起 |
-| `Run` | [progress.ts](../src/features/practice/progress.ts) | 当前这轮抽到了哪些题、游标在哪、筛选参数是什么 |
-| `Round` | 同上 | 当轮历史汇总及每次实际提交；与 Run ID 关联 |
-| `SessionConfig` | [session.ts](../src/features/practice/session.ts) | 想刷哪些题：章、题型、来源、数量、顺序、重复策略 |
+---
 
-最重要的区分：**Question 是题目，Entry 是用户的作答记录。** 重做时可清空本轮 Entry.result，但不能改变 Question.answer。生成可复用的解析则更新 Question.explanation，不把一次作答反馈写进解析。
+## 2. 核心数据模型与存储分布
 
-举例：第 7 道题的下标是 6，不等于原文编号 P7，也不等于稳定 UID。原文 P 编号用于引用；题目 UID 位于 Entry；下标用于当前数组位置。插入删除题目时必须理解这一点。
+| 数据对象 | 定义位置 | 作用说明 |
+| --- | --- | --- |
+| `Data` | [quiz.ts](../src/core/quiz.ts) | 全局应用状态集合：题库列表、当前题库、独立资料、助手与记忆、计费记录、主题与阅读偏好、词典增补 |
+| `Bank` | [quiz.ts](../src/core/quiz.ts) | 单个题库：原文片段 `pages`、题目 `questions`、作答记录 `entries`、当前轮次 `run`、历史轮次 `rounds`、章节笔记 `notes`、个人标注 `annotations` |
+| `Page` | [quiz.ts](../src/core/quiz.ts) | 原文片段（`id` 为 `P1/P2...`），保存 `label`、`text`、`file`；所有题干/答案/解析引用均指向这里 |
+| `Question` | [quiz.ts](../src/core/quiz.ts) | 题目定义（**静态定义，不混入用户作答**）：题干、题型、选项、`source`、`answer`、`explanation`、`rubric`、`display` |
+| `Entry` | [quiz.ts](../src/core/quiz.ts) | 用户对单题的动态记录（`draft`、`result`、`history`、`wrong`、`saved`、`messages`、`annotations`、`uid`） |
+| `Run` / `Round` | [progress.ts](../src/features/practice/progress.ts) | 当前轮次游标与候选题目下标集合 `run`；已提交记录的历史汇总 `rounds` |
+| `MaterialDoc` | [quiz.ts](../src/core/quiz.ts) | 独立存入资料库的文档（不属于任何题库），支持目录筛选与个人标注 |
+| `AssistantState` | [assistant.ts](../src/features/ai/assistant.ts) | 多会话聊天记录 `sessions`、用户画像、全局记忆配置及多套 AI 渠道配置 |
+| `Usage` | [usage.ts](../src/features/usage/usage.ts) | 单次 AI 请求的 Token、费用与状态账本 |
 
-### 2.2 状态存放在哪里？
+| 存储位置 | 存放内容 | 生命周期 |
+| --- | --- | --- |
+| IndexedDB `study` / `memory-text` / `memory-vector` | `Data` 主数据、文字记忆与向量记忆（同一事务读写） | 持久保存；支持版本迁移与 JSON 备份 |
+| IndexedDB `fonts` | 用户导入的自定义字体二进制（TTF/OTF/WOFF/WOFF2） | 持久保存，启动时通过 `FontFace` 注册 |
+| `localStorage` 配置快照 | 主题、隐藏主题解锁状态、阅读偏好、引导进度等轻配置 | 同步秒存，启动优先合并恢复 |
+| 内存 `requestState.ts` / `TaskManager` | 并发 AI 请求锁 Map、后台出题任务状态、导入草稿 | 跨页面不丢失，彻底关闭应用后清空 |
+| 组件局部 `useState` | 输入框草稿、弹窗开关、筛选词、阅读页码 | 随组件卸载重置 |
 
-| 类别 | 示例 | 生命周期 |
-|---|---|---|
-| 持久业务状态 | `Data.banks`、`active`、`assistant`、`usage` | App 的 useAppData 管理，修改后写入 IndexedDB；重启恢复 |
-| 持久本机配置 | 更新公告、配置快照、诊断记录 | localStorage 等；不同数据是否在备份内按实际实现区分 |
-| 临时但跨页的状态 | `requestState.ts` 的任务 Map、导入草稿、后台出题 TaskManager | React 页面卸载仍存在；应用完全关闭不保证恢复 |
-| 单页临时状态 | 输入框文本、弹窗、资料展开项、阅读页码 | 组件或导航 Hook 持有；可能随页面重建而清除 |
+---
 
-`useAppData.ts` 中 `update(patch)` 修改全局字段、`edit(fn, bankId)` 修改某个题库。两者使用函数式更新，避免异步请求完成时用旧数据覆盖其他更新。
-
-## 3. 启动与页面流转（M01 / M13）
+## 3. 启动与页面导航（状态 ↔ 模块流转）
 
 ```mermaid
 flowchart TD
-    S["打开应用"] --> R["restore()：IndexedDB / migrateData"]
-    R --> A["App / useAppData"]
-    A -->|"introDismissed=false"| G["独立示例引导"]
-    G -->|"完成 / 跳过"| H["首页"]
-    A -->|"已经引导"| H
-    H --> B["题库 / 章节"]
-    B --> C["刷题设置"]
-    C --> P["练习"]
-    P --> M["资料库：题目出处"]
-    M -->|"returnFromSource 恢复原页面/位置"| P
-    P --> E["完成 / 报告"]
-    E --> C
-    H --> I["导入资料"]
-    I --> V["核对题目"]
-    V -->|"保存"| H
+    START["应用启动"] --> R["storage.ts: restore() / migrateData()"]
+    R --> APP["app/App.tsx<br/>挂载全局 Context 与 Hook"]
+    APP --> DATA["app/useAppData.ts<br/>加载数据 / 同步 AI 配置 / 监听用量"]
+    APP --> NAV["app/useNavigation.ts<br/>维护 PageView 状态（无 URL 路由）"]
+    DATA -->|"introDismissed=false"| TOUR["app/useTour.ts + home/QuickStart.tsx<br/>七步新手引导（蒙版聚焦）"]
+    TOUR -->|"完成/跳过"| HOME["home/HomeView.tsx"]
+    DATA -->|"已引导"| HOME
+    HOME --> SETUP["practice/PracticeSetupView.tsx"]
+    SETUP --> PRAC["practice/PracticeView.tsx"]
+    PRAC -->|"来源跳转"| MAT["materials/MaterialsView.tsx"]
+    MAT -->|"returnFromSource"| PRAC
+    HOME --> BANKS["banks/BankManageView.tsx"]
+    HOME --> IMPORT["import/ImportView.tsx"]
+    IMPORT --> REVIEW["import/ImportView.tsx: ReviewView"]
+    HOME --> AST["ai/AssistantView.tsx"]
+    HOME --> SET["settings/SettingsView.tsx"]
+    HOME --> FAV["banks/FavoritesView.tsx"]
 ```
 
-代码阅读顺序：
+**代码阅读路径**：[storage.ts](../src/core/storage.ts) → [App.tsx](../src/app/App.tsx) → [useAppData.ts](../src/app/useAppData.ts) → [useNavigation.ts](../src/app/useNavigation.ts) → [useStudy.ts](../src/app/useStudy.ts) → [StudyPages.tsx](../src/app/StudyPages.tsx)。
 
-1. [storage.ts](../src/core/storage.ts) / `restore`：查找并迁移旧数据，返回 data 和 save。
-2. [App.tsx](../src/app/App.tsx)：组装 Hook、页面和 TaskDock。
-3. [useAppData.ts](../src/app/useAppData.ts)：选择 stored 或独立 demo、绑定 AI 配置和用量监听。
-4. [useNavigation.ts](../src/app/useNavigation.ts)：`PageView` 只是页面状态，不是传统 URL 路由；`navigate` 切页并清理临时模态、浏览定位。没有 run 时访问练习会转题库。
-5. [useStudy.ts](../src/app/useStudy.ts)：操作题库与练习流程；[StudyPages.tsx](../src/app/StudyPages.tsx) 根据 view 渲染对应页面。
+---
 
-## 4. 导入资料到题库（最适合先读，M02–M04）
+## 4. 资料导入、后台出题与合并去重
 
-### 4.1 详细调用链
+### 4.1 业务与模块调用链
 
 ```mermaid
 sequenceDiagram
     participant U as 用户
-    participant I as ImportView
-    participant F as picker/files
-    participant T as tasks
-    participant A as ai.ts
-    participant V as batch/quiz
-    participant D as useImportTasks/useAppData
-    U->>I: 选文件
-    I->>F: ingest → readDocuments → readFile
-    F-->>I: SourceDoc[]（成功或具体错误）
-    Note over I: flattenPages 形成 Page[]，提示读取完成
-    U->>I: 选模式、点击 AI 提取
-    I->>V: prepare(Page[], Plan)
-    V-->>I: Job[]
-    I->>T: enqueue
-    T->>A: processJob
-    A->>A: instruction + request + readCompletion
-    A->>V: checkBatch → validate
-    V-->>T: Result（有效题、核对项、笔记）
-    T->>V: combine（汇总并再次校验）
-    T-->>U: TaskDock 完成/部分完成/错误
-    U->>D: 核对/保存/合并
-    D->>D: buildBankFromTask → saveBank
-    Note over D: Data.banks 更新，useAppData 保存
+    participant IV as import/ImportView.tsx
+    participant PF as picker.ts / files.ts
+    participant BP as batch.ts / partition.ts / budget.ts
+    participant TK as import/tasks.ts
+    participant AI as ai/ai.ts + extractionRules.txt
+    participant QZ as core/quiz.ts + answers.ts
+    participant MT as banks/merge.ts + dedupe.ts
+    participant DB as useImportTasks.ts → useAppData
+
+    U->>IV: 选文件/文件夹/粘贴（可选图片 OCR）
+    IV->>PF: readDocuments → readFile / recognizeImageToText
+    PF-->>IV: SourceDoc[]（成功页或失败原因）
+    IV->>IV: flattenPages → Page[]（触发 ImportReadToast）
+    U->>IV: 选择模式、策略与目标题库
+    IV->>BP: prepare(Page[], Plan)（长卷自动分批与预算控制）
+    BP-->>IV: Job[]
+    IV->>TK: enqueue(Job[])
+    TK->>AI: processJob（含原题答案表核对与超长重试）
+    AI->>QZ: checkBatch → validate（空解析亦保留有效题）
+    QZ-->>TK: Result（questions / review / chapterNotes）
+    TK->>BP: combine（汇总并去重）
+    TK-->>U: TaskDock 实时显示进度/重试/停止
+    U->>MT: ReviewView（新建或指定已有题库合并 + 可选 AI 去重）
+    MT->>DB: buildBankFromTask → mergeBank → saveBank
+    DB-->>U: 写入 Data.banks 并触发 IndexedDB 保存
 ```
 
-也可以按目录直接跟：
-- [ImportView.tsx](../src/features/import/ImportView.tsx)：`ingest`、`flattenPages`、`importInput`、`submitAI`。此时只有资料，不代表已有可练习题。按本地提取会调用 `localExtract` 并直接打开 ReviewView，不调用模型。
-- [picker.ts](../src/features/import/picker.ts) / `readDocuments`：处理文件读取、格式、重复、异常；[files.ts](../src/features/import/files.ts) / `readFile`、`officePages` 把 Word/PDF/PPT 转成 Page。
-- [batch.ts](../src/features/import/batch.ts)：`Plan` 是用户选项；`Job` 是某次请求的材料；`Result` 是校验结果。`prepare` 按策略构建任务，`instruction` 拼接规则。
-- [ai.ts](../src/features/ai/ai.ts) / `processJob`：向模型发送结构化请求、解析 JSON；[quiz.ts](../src/core/quiz.ts) / `validate` 对每题检查。
-- [useImportTasks.ts](../src/features/import/useImportTasks.ts)：构造 Bank、保存新库或用 mergeBank 合并。此时才真正进入持久题库。
-
-### 4.2 后台任务状态机
+### 4.2 后台任务状态机 ↔ 代码位置
 
 ```mermaid
 stateDiagram-v2
-    [*] --> running: enqueue
-    running --> planning: 多文件先规划大纲
-    planning --> running: 成功或回退
-    running --> retrying: separate 且有零题文件
-    retrying --> done: 汇总成功
+    [*] --> running: tasks.ts enqueue()
+    running --> planning: 多文件先规划章节大纲
+    planning --> running: 完成或回退
+    running --> retrying: separate 模式下存在零题/截断文件
+    retrying --> done: 全部完成且有有效题
     retrying --> partial: 部分题可保存
     retrying --> error: 无有效题
     retrying --> stopped: 用户停止且无可保存题
-    running --> done: 全部任务结束且有有效题
-    running --> partial: 有有效题但部分任务失败/未执行
+    running --> done: 全部 Job 完成且有题
+    running --> partial: 有题但部分 Job 失败/停止
     running --> error: 无有效题
     running --> stopped: 用户停止且无可保存题
-    done --> organizing: separate 可整理章节/笔记
-    partial --> organizing: separate 可整理章节/笔记
-    organizing --> done: 恢复原完成状态
-    organizing --> partial: 恢复原部分状态
-    error --> running: 按原设置重试
-    stopped --> running: 重试待处理文件
-    partial --> running: 重试失败/未出题文件
-    done --> running: 有可重试的零题文件
-    done --> [*]: 保存/关闭
-    partial --> [*]: 保存可用部分/关闭
+    done --> organizing: 可选整理章节/生成笔记
+    partial --> organizing: 可选整理章节/生成笔记
+    organizing --> done: 恢复完成状态
+    organizing --> partial: 恢复部分状态
+    error --> running: 手动重试失败项
+    partial --> running: 手动重试失败/零题项
+    stopped --> running: 手动续跑待处理项
+    done --> [*]: 核对保存 / 合并入库
+    partial --> [*]: 保存可用部分
 ```
 
-对应 [tasks.ts](../src/features/import/tasks.ts) / `TaskStatus`、`JobState`、`createTaskManager`、`execute`、`runBatch`。
+**关键模块分工**：
+- 文件读取与预处理：[picker.ts](../src/features/import/picker.ts)、[files.ts](../src/features/import/files.ts)、[ImportReadToast.tsx](../src/features/import/ImportReadToast.tsx)
+- 分批、答案表与预算控制：[batch.ts](../src/features/import/batch.ts)、[partition.ts](../src/features/import/partition.ts)、[budget.ts](../src/features/import/budget.ts)、[answers.ts](../src/features/import/answers.ts)、[recovery.ts](../src/features/import/recovery.ts)
+- 异步协程调度：[tasks.ts](../src/features/import/tasks.ts)、[TaskDock.tsx](../src/features/import/TaskDock.tsx)、[useImportTasks.ts](../src/features/import/useImportTasks.ts)
+- 合并与可控去重：[merge.ts](../src/features/banks/merge.ts)、[dedupe.ts](../src/features/banks/dedupe.ts)、[DuplicateReview.tsx](../src/features/banks/DuplicateReview.tsx)、[BankRepairPreview.tsx](../src/features/banks/BankRepairPreview.tsx)
 
-每个 Job 自己的状态：`pending → running → done(result) / error(error)`。注意 job 的 done 只表示 runner 返回了 Result；**Result.questions.length 可以等于 0**。任务总状态根据全部 Job 结果重新汇总。部分可用时允许保存，不因少数文件失败否定其余文件。
+---
 
-“停止剩余”设置停止标记，阻止继续取新任务，已经发出的网络请求不保证中止。重试只选择失败、待处理或零题的 job，保留 Plan 原来的限制。
+## 5. 刷题练习、判题、单题重导与 AI 解析
 
-### 4.3 用真实 bug 学会找文件
-
-| 症状 | 实际检查位置 | 该改哪一层 |
-|---|---|---|
-| Word 看见题号，程序读出来没有 | `files.ts / officePages`，Word 的编号不在正文 w:t 中 | 文件解析 |
-| HTTP 200，日志说无题 | `ai.ts / processJob` 的候选与通过数量 | 请求返回 + 校验 |
-| 缺少文字解析导致有效题被拒绝 | `quiz.ts / validate / problem` | 业务判定；0.5.6 已允许空解析 |
-| 上面文件成功、底部任务无题 | `TaskDock` 展示状态，查看 `tasks.ts` 的 states | 调度/结果 |
-| 有效题未出现在首页 | `useImportTasks.saveBank`、`Data.banks` | 入库/持久化 |
-
-这个案例告诉你：不要看到导入页面出错就先改 CSS 或模型。沿 File → Page → Job → Result → Bank 一段一段定位。
-
-## 5. 练习和判题（M05–M07）
-
-### 5.1 抽取一轮
-
-```mermaid
-flowchart LR
-    A["PracticeSetupView<br/>SessionConfig"] --> B["filterPool<br/>章节/题型/来源/重复"]
-    B --> C{"候选是否为空"}
-    C -->|是| D["提示无符合条件题"]
-    C -->|否| E["pickSessionIds<br/>数量=min(需求,候选)"]
-    E --> F["useStudy.begin"]
-    F --> G["progress.newRun<br/>Run: ids,cursor,config"]
-    G --> H["PracticeView / currentQuestion"]
-```
-
-从 [session.ts](../src/features/practice/session.ts) 读 `filterPool` 和 `pickSessionIds`；再看 [progress.ts](../src/features/practice/progress.ts) 的 `newRun`。新一轮重置所选 Entry 的 draft/result，保留历史。Run.ids 是候选题下标集合，cursor 是当前题的下标。
-
-### 5.2 单题作答状态（派生状态，不是单个 enum）
+### 5.1 练习抽题与作答状态机
 
 ```mermaid
 stateDiagram-v2
-    state "未作答" as Empty
-    state "有草稿" as Draft
-    state "AI 判题中" as Grading
-    state "已判对" as Correct
-    state "已判错" as Wrong
-    state "待判定" as Pending
-    state "下一题" as Next
-    [*] --> Empty
-    Empty --> Draft: choose / change
-    Empty --> Wrong: 不会
-    Draft --> Correct: 本地或自行核对
-    Draft --> Wrong: 本地或自行核对
-    Draft --> Grading: 问答或无答案
-    Grading --> Correct: 正确
-    Grading --> Wrong: 错误
-    Grading --> Pending: AI 返回 correct=null
+    [*] --> Setup: PracticeSetupView (SessionConfig)
+    Setup --> Empty: session.ts filterPool/pickSessionIds → progress.newRun
+    Empty --> Draft: usePractice.choose()
+    Empty --> Wrong: markUnknown()（不会）
+    Draft --> Correct: 本地判对 / 自行核对正确
+    Draft --> Wrong: 本地判错 / 自行核对错误
+    Draft --> Grading: 问答题/无答案题调用 ai.grade()
+    Grading --> Correct: correct=true
+    Grading --> Wrong: correct=false
+    Grading --> Pending: correct=null（待判定）
     Grading --> Draft: 请求失败，保留输入
-    Draft --> Pending: 主动暂存无答案作答
-    Correct --> Draft: 重做
-    Wrong --> Draft: 重做
-    Pending --> Draft: 重做
-    Correct --> Next: advance
-    Wrong --> Next: advance
-    Pending --> Next: advance
+    Correct --> Draft: 重做本题（保留历史）
+    Wrong --> Draft: 重做本题（保留历史）
+    Pending --> Draft: 重做本题（保留历史）
+    Correct --> Next: advance / go()
+    Wrong --> Next: advance / go()
+    Pending --> Next: advance / go()
+    Next --> Finished: Run.ids 全部答完 → Round.ended
 ```
 
-状态的真实表示：
+**代码模块流转**：
+- 组卷筛选：[PracticeSetupView.tsx](../src/features/practice/PracticeSetupView.tsx) → [session.ts](../src/features/practice/session.ts)（`filterPool` / `pickSessionIds`）→ [progress.ts](../src/features/practice/progress.ts)（`newRun`）
+- 作答与判题：[PracticeView.tsx](../src/features/practice/PracticeView.tsx) → [usePractice.ts](../src/features/practice/usePractice.ts)（`choose` / `submit` / `finish`）→ [quiz.ts](../src/core/quiz.ts)（`correctAnswer`）或 [ai.ts](../src/features/ai/ai.ts)（`grade`）→ [progress.ts](../src/features/practice/progress.ts)（`record`）
+- 计时与答题卡：[useQuestionTimer.ts](../src/features/practice/useQuestionTimer.ts)、[AnswerSheet.tsx](../src/features/practice/AnswerSheet.tsx)、[HistoryCharts.tsx](../src/features/practice/HistoryCharts.tsx)
+- **解析生成与作答反馈解耦**：[AnswerFeedback.tsx](../src/features/practice/AnswerFeedback.tsx) → `ai.generateQuestionExplanation` → [questionExplanation.ts](../src/features/practice/questionExplanation.ts)（`saveGeneratedExplanation` 校验题目身份后写入 `Question.explanation`）
+- **单题重导修复**：[QuestionReimport.tsx](../src/features/practice/QuestionReimport.tsx) + [questionReimport.ts](../src/features/practice/questionReimport.ts)（支持按原文引用重提取并核对替换单题）
 
-| 业务状态 | 代码在哪里 |
-|---|---|
-| 未作答/草稿 | Entry.result 未设置，Entry.draft 为空或含输入 |
-| 已经答完 | Entry.result 存在（`answered = !!result`） |
-| 正确 / 错误 / 待判定 | Attempt.correct = true / false / null |
-| 错题本 | Entry.wrong 独立标记；判错和标记不会设置 true |
-| 轮次完成 | Run.ids 中的所有题有 result；Round.ended 保存完结时间；complete 清空 run |
-| 计时 | useQuestionTimer 在练习可见、未答且非 busy 时计时 |
+---
 
-**对应调用路径**：[PracticeView.tsx](../src/features/practice/PracticeView.tsx) → [usePractice.ts](../src/features/practice/usePractice.ts) / `choose`、`submit`、`finish` → [quiz.ts](../src/core/quiz.ts) / `correctAnswer` 或 [ai.ts](../src/features/ai/ai.ts) / `grade` → [progress.ts](../src/features/practice/progress.ts) / `record` → `edit` 持久化。下一题的动作 `go` 修改游标；跳过不会自动算错。报告由 `summary`、`progress` 统计，待判定从正确率分母排除。
-
-### 5.3 新增的 0.5.7：解析与作答反馈分开
-
-- `markUnknown()` 保存 Attempt.values = ['不会']、correct = false、feedback = 本地提示。这是**当次作答反馈**，不是解析。
-- `Question.explanation.text` 为空是该题无可保存的通用解析，不影响是否能做题。
-- 生成按钮在提交后显示，用户主动点击才产生请求。请求内容是题目、题型、参考答案、相关资料，不把本次“不会”当成通用解释。
-- 专用 `generateQuestionExplanation` 返回 Markdown 解析和消费 ID；`saveGeneratedExplanation` 按题目稳定标识（存在 UID 时）和关键字段核对后写回题库，不能覆盖新编辑的解析或把结果写到已切换/删除的题目。
-- 下次作答从 Question.explanation 读取已有解析，不发起重复请求。无答案时说明依据不足，不覆盖参考答案。
-
-```mermaid
-flowchart LR
-    F["AnswerFeedback<br/>暂无解析"] -->|"点击生成"| R["useAiRequest 按题加锁"]
-    R --> A["ai.generateQuestionExplanation"]
-    A -->|失败| E["显示错误，可手动重试"]
-    A -->|成功| S["saveGeneratedExplanation<br/>检查题目身份/现有解析"]
-    S --> Q["Question.explanation<br/>text, origin, refs, usageId"]
-    Q --> D["Data 保存"]
-    D --> F2["下次显示 AI 解析与消费"]
-```
-
-文件：[AnswerFeedback.tsx](../src/features/practice/AnswerFeedback.tsx)、[usePractice.ts](../src/features/practice/usePractice.ts)、[questionExplanation.ts](../src/features/practice/questionExplanation.ts)、[ai.ts](../src/features/ai/ai.ts)。通用解析与 Tutor 临时提问是不同功能。
-
-## 6. AI 请求、费用与日志（M09 / M12）
-
-### 6.1 共用调用路径
+## 6. 资料库、阅读体验、标注与离线词典
 
 ```mermaid
 flowchart TD
-    B["用户主动发起某个 AI 功能"] --> SC["业务范围 scope / 加锁"]
-    SC --> C["业务函数构造上下文、规则"]
-    C --> P["ai.ts / request"]
-    P --> M["配置、选中的密钥槽、可用的记忆与人设"]
-    M --> U["beginUsage 请求中"]
-    U --> N["sendCompletion<br/>fetch 或 device"]
-    N --> X{"readCompletion"}
-    X -->|错误| E["记录失败和安全诊断"]
-    X -->|正文| V["业务校验 / 格式处理<br/>出题还需 checkBatch"]
-    V -->|无效| E
-    V -->|有效或允许部分| W["写入业务结果 / 摘要"]
-    E --> Z["finally: 用量和诊断"]
-    W --> Z
-    Z --> F["解锁，页面显示状态"]
+    MAT["materials/MaterialsView.tsx"] --> PICK["MaterialPicker.tsx + catalog.ts<br/>资料目录筛选与独立资料管理"]
+    MAT --> GEN["chapterGeneration.ts<br/>生成/重生成指定章节笔记"]
+    GEN --> AI["ai.generateChapterNotes"]
+    AI --> NOTE["Bank.notes: ChapterNote[]"]
+    NOTE --> MAP["ChapterKnowledgeMap.tsx + MindMap.tsx<br/>d3-hierarchy + mapLayout.ts"]
+    NOTE --> TEXT["reading/PagedStudyText.tsx + Reading.tsx<br/>字号/深浅/字体/关键词着色"]
+    PICK --> TEXT
+    MAP -->|"点击节点定位"| TEXT
+    TEXT --> ANNO["reading/Annotations.tsx + annotations.ts<br/>就近可拖动悬浮窗 · 底色/下划线 · 多色板 · 时间戳历史"]
+    TEXT --> QA["ai/StudyAiPanel.tsx + studyContext.ts<br/>当前资料/章节范围问答"]
+    TEXT --> DICT["dictionary/WordLookup.tsx + dictionary.ts<br/>先查本地 ECDICT → 可选 AI 补词并收录"]
 ```
 
-[ai.ts](../src/features/ai/ai.ts) 是共享 AI 服务层。先看 `request` 与 `sendCompletion`；再从具体页面找到调用的函数。结构化业务默认要求 JSON（如导入、判题），讲解类返回 Markdown。
+---
 
-| AI 入口 | 上层页面 | 共用服务函数 | 结果存放 |
-|---|---|---|---|
-| 出题 | ImportView / tasks | processJob | 临时 Result；保存后 Bank |
-| 本题追问 | Panels.tsx / Tutor | ask | Entry.messages |
-| 保存题目解析 | AnswerFeedback | generateQuestionExplanation | Question.explanation |
-| 问答题判分 | usePractice | grade | Entry.result / Round |
-| 资料问答/学习总结 | StudyAiPanel | studyContextAsk | session scope 的 Turn[] |
-| 助手 | AssistantView | chatWithAssistant | AssistantState.sessions |
-| 章节资料 | MaterialsView / tasks | generateChapterNotes | Bank.notes |
-| 缺词/查词 | WordLookup | lookupMissingWord / lookupWord | dictionaryAdditions |
-| 记忆整理/向量 | GlobalMemorySettings 等 | organizeGlobalMemory / createEmbedding | AssistantState.globalMemory |
+## 7. AI 共享请求层、多模态图片与三模式全局记忆
 
-请求锁：[requestState.ts](../src/features/ai/requestState.ts) / `runAiRequest` 同步检查 busy 并占用 key，Map 里的快照由 useSyncExternalStore 订阅。页面切换不会清空这个 Map；普通组件 state 则可能被卸载。因此**AI 是否在运行不能只看按钮局部 state**。助手、判题、导入另有 App 层锁或任务管理。
-
-### 6.2 三种“成功”不能混为一谈
-
-| 层次 | 例子 |
-|---|---|
-| HTTP 成功 | 服务商返回 200 + finish_reason=stop |
-| 内容格式成功 | 返回可解析的 JSON 或非空正文 |
-| 业务成功 | 有通过题目校验的记录、可用的译义、合法判题结果 |
-
-出题 200 但无题，可能是业务校验失败。不能把一次失败自动视为未收费；应读取服务商返回的 usage。
-
-`usage.ts` 记录每次请求，`Usage.id` 用来关联具体回复，`accountOf(bank)` 返回题库计费归属。诊断 [diagnostics.ts](../src/features/ai/diagnostics.ts) 记录脱敏结果、耗时、字符及 Token，和业务正文分开。部分结果及失败可能仍被计费。
-
-## 7. 全局记忆三模式（M10）
-
-```mermaid
-flowchart LR
-    R["已成功的业务请求"] --> S["同次响应附短摘要<br/>memoryRuntime"]
-    S --> MODE{"记忆模式"}
-    MODE -->|text| T["文字记忆 records"]
-    MODE -->|hybrid| T
-    MODE -->|hybrid| E["尝试 Embedding<br/>兼容向量与原文"]
-    MODE -->|vector| P["pending 待同步"]
-    P -->|"向量成功"| V["向量记忆 records"]
-    P -->|"失败"| B["保留待同步<br/>依赖记忆的问答受阻"]
-    T --> Q["相关性检索<br/>retrieveGlobal"]
-    E --> Q
-    V --> Q
-    Q --> C["记忆内容和偏好<br/>进入相关 AI 对话上下文"]
-```
-
-**写入与读取不同**：有效答疑、判题和学习总结等可产生摘要；题目录入、章节整理等批量请求不逐项写入，保存/完成后由 recordStudyAggregate 生成一条已整理的记录。真实助手、题目追问与资料提问的短 userCue 可供整理画像，userProfile.ts 依据独立提问/明确偏好及真实判题证据更新画像字段；手动字段优先。，当前 `isConversational` 中的对话类请求（助手、本题追问、资料问答、学习总结、生成题目解析）才检索记忆及讲解偏好。记忆整理、向量化、校验模型不递归产生业务摘要。
-
-| 切换 | 状态 / 保护 |
-|---|---|
-| text → hybrid | 不全量向量化旧记忆；保留旧文本，新增开始尝试索引 |
-| hybrid → text | 停止向量检索和写入；已有向量保留用于之后兼容检索 |
-| 其他模式 → vector | 先明确确认，再生成/复用向量；全部匹配才切至 vector |
-| vector 迁移失败 | 保留原模式；已生成的阶段性向量可用于下次确认后的续用，不参与搜索 |
-| vector 新写入失败 | 保留 pending，不能静默回退文本 |
-| vector → text/hybrid | 从向量记录的原文恢复文本记录 |
-
-向量配置用 indexKey（endpoint、模型、维度）标识，不同索引不应混用。自动整理条件见 `organizationDue`：开启且有事件，当未整理 >=20 条或达到约 24 小时时间条件，App 可见且有密钥时定期检查；有失败尝试冷却时间，非后台常驻服务。整理可能收费。
-
-入口：[GlobalMemorySettings.tsx](../src/features/ai/GlobalMemorySettings.tsx) → [ai.ts](../src/features/ai/ai.ts) → [memoryRuntime.ts](../src/features/ai/memoryRuntime.ts) / `appendMemory`、`changeMode`、`recordBusinessMemory` → [globalMemory.ts](../src/features/ai/globalMemory.ts) / `queueRecord`、`attachVector`、`retrieveGlobal`。  
-角色人设由 [themePersona.ts](../src/features/ai/themePersona.ts) / `resolvePersona` 决定，人设默认开启（可关闭）；用户自写优先于主题默认。讲解偏好与用户画像是其他字段。
-
-## 8. 资料、阅读与字典（M08 / M11）
+### 7.1 请求生命周期与并发锁
 
 ```mermaid
 flowchart TD
-    A["资料库"] --> B["独立资料 MaterialDoc / 题库资料 Page"]
-    A --> C["点击生成章节资料"]
-    C --> D["generateChapterNotes"]
-    D --> E["Bank.notes：ChapterNote[]"]
-    E --> F["ChapterKnowledgeMap / MindMap"]
-    E --> G["正文 / PagedStudyText"]
-    F -->|"节点定位"| G
-    G --> H["标注与笔记"]
-    G --> I["资料问答 StudyAiPanel"]
-    G --> J["选词 WordLookup"]
-    J --> K{"本地词典是否命中"}
-    K -->|命中| L["免费展示"]
-    K -->|未命中且用户点击AI| M["lookupMissingWord"]
-    M -->|确认| N["dictionaryAdditions 持久收录"]
-    M -->|不确认/失败| O["不收录"]
+    CALL["业务入口<br/>出题 / 追问 / 助手 / 资料问答 / 判题 / 解析 / 查词 / 记忆"] --> LOCK["ai/requestState.ts<br/>runAiRequest(scope) 同步加锁"]
+    LOCK --> CTX["构造上下文与人设<br/>themePersona.ts · userProfile.ts · outputFormat.ts · replyLimit.ts"]
+    CTX --> IMG["可选图片附件<br/>ChatImagePicker.tsx → chatImages.ts<br/>本地压缩 + 最近3张 image_url"]
+    IMG --> MEM["对话类请求检索记忆<br/>memoryRuntime.ts → globalMemory.ts"]
+    MEM --> REQ["ai/ai.ts: request()"]
+    REQ --> USE["usage/usage.ts: beginUsage()"]
+    USE --> NET["core/device.ts<br/>fetch 或原生桥接"]
+    NET --> RES["ai/completion.ts: readCompletion()"]
+    RES --> DIAG["finally: 更新 usage.ts 与 diagnostics.ts"]
+    DIAG --> UNLOCK["释放 scope 锁，刷新 UI"]
 ```
 
-[MaterialsView.tsx](../src/features/materials/MaterialsView.tsx) 汇集入口；章节笔记按 section 匹配，节点引用 refs 连接原文 Page。知识导图负责可视化与节点跳转，不另造知识内容。阅读分页与渲染逻辑见 [readingPages.ts](../src/features/reading/readingPages.ts)、[PagedStudyText.tsx](../src/features/reading/PagedStudyText.tsx)、[MarkdownText.tsx](../src/shared/MarkdownText.tsx)。
-资料问答的 scope 随页面/章节上下文区分；回复过长时以续写、语义分页管理。词典有效收录保存于 Data，而查询按钮 busy 状态是临时的。
+> 关键区分：**HTTP 200 成功 ≠ JSON 格式合法 ≠ 业务校验通过**。失败或零题仍可能被服务商计费，实际用量统一由 `usage.ts` 与 `diagnostics.ts` 脱敏记录。
 
-## 9. 保存、退出、更新和发版（M13–M15）
+### 7.2 全局记忆三模式状态流转
 
 ```mermaid
 flowchart LR
-    S["修改 Data"] --> W["useAppData save(next)"]
-    W --> IDB["IndexedDB: study/state"]
-    W --> TXT["memory-text"]
-    W --> VEC["memory-vector"]
-    W --> CFG["本机配置快照"]
-    IDB --> B["exportBackupJson / JSON 备份"]
-    B --> P["parseBackupJson / migrateData"]
-    P --> S
-    IDB -->|"重启"| R["restore"]
-    TXT --> R
-    VEC --> R
-    R --> S
+    BIZ["已成功的对话/判题/聚合导入"] --> MR["ai/memoryRuntime.ts"]
+    MR --> MODE{"记忆模式"}
+    MODE -->|text| TXT["文字记忆 records（免费本地检索）"]
+    MODE -->|hybrid| TXT
+    MODE -->|hybrid| EMB["尝试调用 Embeddings<br/>（失败不阻塞）"]
+    MODE -->|vector| PEND["pending 待同步队列"]
+    PEND -->|"Embedding 成功"| VEC["向量记忆 records"]
+    PEND -->|"失败"| BLOCK["保留 pending，不静默降级"]
+    TXT --> RET["globalMemory.ts: retrieveGlobal()"]
+    EMB --> RET
+    VEC --> RET
+    RET --> PROMPT["注入对话类 AI 上下文"]
 ```
 
-[storage.ts](../src/core/storage.ts) 同一事务读写 study、memory-text 与 memory-vector。字体二进制使用 fonts store；更新偏好不混进学习备份。普通退出后已保存的 Bank、Entry、Run、记忆能恢复，未保存的后台任务不自动重发；迁移时把旧的请求中用量标成已中断。
+**相关模块**：[GlobalMemorySettings.tsx](../src/features/ai/GlobalMemorySettings.tsx)、[globalMemory.ts](../src/features/ai/globalMemory.ts)、[memoryRuntime.ts](../src/features/ai/memoryRuntime.ts)、[userProfile.ts](../src/features/ai/userProfile.ts)、[themePersona.ts](../src/features/ai/themePersona.ts)、[AssistantView.tsx](../src/features/ai/AssistantView.tsx)。
 
-### 更新检测
+---
 
-`useUpdates`（[UpdateNotice.tsx](../src/features/updates/UpdateNotice.tsx)）状态：idle → checking → done(latest)/failed；done 后 compare version，决定是否发现新版本。公告由本机版本和当前版本的“不要再显示”控制，和下载统计无关。
-
-### 发布链路
+## 8. 构建、版本同步与发布部署流转
 
 ```mermaid
 flowchart LR
-    A["TypeScript + React + CSS + art"] --> B["npm run build<br/>build.mjs"]
-    B --> H["dist/index.html 和 ExamPass.html"]
-    H --> AND["android.sh → APK"]
-    H --> WIN["windows.sh → EXE"]
-    AND --> REL["release.sh<br/>校验、安装包、下载页面"]
+    SRC["src/ · src/art/ · extractionRules.txt · ecdict.tsv.gz"] --> BUILD["npm run build<br/>tsc --noEmit + scripts/build.mjs"]
+    BUILD --> HTML["dist/ExamPass.html（网页）<br/>dist/index.html（原生壳）"]
+    HTML --> AND["scripts/android.sh → APK"]
+    HTML --> WIN["scripts/windows.sh → EXE"]
+    AND --> REL["scripts/release.sh<br/>校验 + SHA256SUMS + download.mjs"]
     WIN --> REL
-    REL --> DEP["deploy-download.py<br/>SSH 部署 ZIP"]
-    DEP --> N["已有 Nginx 静态目录"]
-    N --> V["version.json / 下载文件"]
+    REL --> DEP["scripts/deploy-download.py<br/>上传至服务器 Nginx 静态目录"]
+    DEP --> UPD["features/updates/UpdateNotice.tsx<br/>检测 version.json 与更新公告"]
 ```
 
-`npm run version:set -- 0.5.7` 同步应用包版本、Android versionCode、Windows 版本及日志占位。签名由本机已有 keystore 决定，不是安装包 SHA-256 文件校验值。部署不是 git push，也不是安装更新。分别验收构建、签名、部署和下载。下载量只靠现有 Nginx/cron，不存在 DAU 后端。
-
-## 10. 建议用三个半小时以内的小练习建立掌控感
-
-| 次数 | 只读这些文件 | 亲手验证 |
-|---|---|---|
-| 第 1 次：45 分钟 | quiz.ts 的类型；ImportView.tsx、files.ts、batch.ts、tasks.ts | 先导入只有两题的 TXT，观察原文 Page、Job、Result 和最终 Bank 关联；再比较答案表与逐题答案 |
-| 第 2 次：35 分钟 | session.ts、currentQuestion.ts、usePractice.ts、progress.ts | 抽 2 道题，一道答对一道标不会；看 Entry、Attempt 和 Round，理解错题和本轮统计 |
-| 第 3 次：45 分钟 | ai.ts 的 request、completion.ts、requestState.ts、usage.ts | 利用模拟 AI 测试，观察请求中、已返回、HTTP 200 但业务失败；不用消耗真实 API Key |
-| 第 4 次：30 分钟 | useAppData.ts、storage.ts、globalMemory.ts | 找出数据保存位置，导出一份备份并阅读 JSON，理解 text / hybrid / vector 的差别 |
-
-不用一晚上全读完。每读一个函数，回答三件事：**输入是什么、输出是什么、改动哪个状态。** 真正复杂的调用才读细节，纯 UI 组件先看 props，不需要背 CSS。
-
-### 本地辅助命令
-
-在项目根目录运行：
-
-```bash
-# 找到函数及所有调用处
-rg -n 'processJob\(' src
-rg -n 'saveGeneratedExplanation|generateQuestionExplanation' src
-rg -n 'function record|function newRun' src/features/practice
-
-# 单独运行核心业务测试
-node --experimental-strip-types --test tests/quiz.test.mjs tests/tasks.test.mjs
-node --experimental-strip-types --test tests/question-explanation.test.mjs
-```
-
-测试中的输入和预期输出是理解业务规则的最好示例。浏览器开发者工具使用 React 界面、Console 和 IndexedDB（Application）观察自建示例，不要拿真实 API Key 或重要题库直接修改；先用备份或独立测试环境。
-
-### 11. 0.5.8 图片问答补充
-
-```mermaid
-flowchart LR
-    A["选择图片 / Android 拍照"] --> B["ChatImagePicker<br/>读取、压缩、预览"]
-    B --> C["本地图片草稿<br/>最多3张"]
-    C -->|"移除"| B
-    C -->|"点击发送 + scope 锁"| D["DialogMessage.images"]
-    D --> E["chatImages.messagePayload<br/>text + image_url"]
-    E --> F["ai.request"]
-    F -->|"模型支持图像"| G["模型回答 / 用量与诊断"]
-    F -->|"不支持/接口异常"| H["提示切换模型<br/>不自动重试"]
-    G --> I["消息历史或临时资料问答"]
-```
-
-图片选择本身不联网、不扣费；每张原始文件最多 15 MB，本机压缩到适合发送的 JPEG 并限制尺寸。问答历史仍按会话/题目范围隔离，模型请求最多包含最近 3 张兼容图片；更早图片不重复发送。正文和附件共用原有 Token 消费账本。图片不会进入全局记忆向量库作为原始照片，仍仅通过业务摘要参与记忆。官方 `deepseek-flash` 支持图像输入，`deepseek-v4-pro` 不支持；第三方兼容接口按其实际能力处理。
-
-文件：[ChatImagePicker.tsx](../src/features/ai/ChatImagePicker.tsx)、[chatImages.ts](../src/features/ai/chatImages.ts)、[ai.ts](../src/features/ai/ai.ts)、[Panels.tsx](../src/shared/Panels.tsx) 的 Tutor、[AssistantView.tsx](../src/features/ai/AssistantView.tsx)、[StudyAiPanel.tsx](../src/features/ai/StudyAiPanel.tsx)。[Android MainActivity.java](../android/MainActivity.java) 相机通过临时缓存文件与系统相机连接，不把图片上传给模型之外的服务。实际手机相机仍需真机验收。
+- **版本号同步**：`npm run version:set -- <x.y.z>`（[version-set.mjs](../scripts/version-set.mjs)）统一更新 `package.json`、`package-lock.json`、`android/AndroidManifest.xml`（自增 `versionCode`）、`windows/ExamPass.cs`、`windows/ExamPass.manifest` 与 `releaseNotes.ts`。
+- **常用自检命令**：
+  ```bash
+  npm run build        # 类型检查 + 单文件打包
+  npm test             # 全部纯函数单元测试
+  npm run test:ui      # 全量 Playwright 端到端浏览器回归
+  npm run release      # 双端打包 + 校验 + 生成下载页与校验和
+  ```

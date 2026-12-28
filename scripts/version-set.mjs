@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isNewer, validVersion } from '../src/features/updates/updates.ts'
 
 const read = (path) => readFileSync(path, 'utf8')
@@ -56,8 +56,9 @@ function setVersion(version) {
     ],
   ])
 
-  // Documentation can lag behind a manually upgraded manifest. Preserve historical references.
+  // Sync optional documentation only when present in the repository.
   for (const file of ['README.md', 'docs/preview.md']) {
+    if (!existsSync(file)) continue
     const doc = read(file)
     const old = match(
       doc,
