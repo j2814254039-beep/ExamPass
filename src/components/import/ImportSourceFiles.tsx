@@ -56,7 +56,7 @@ export function ImportSourceFiles({
         <FileUp />
         <strong>拖拽文件或整个文件夹到这里</strong>
         <small>
-          PPTX、文字版 PDF、DOCX、TXT、MD 每份最多 40 MB。开启图片识别后可添加 PNG、JPG、WebP、BMP，每张最多
+          PPT、PPTX、文字版 PDF、DOCX、TXT、MD 每份最多 40 MB。开启图片识别后可添加 PNG、JPG、WebP、BMP，每张最多
           15 MB。
         </small>
         <div className="row upload-btns">

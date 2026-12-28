@@ -1,5 +1,6 @@
 import type { Page } from '../../type/quiz.ts'
 import { unzipSync, strFromU8 } from 'fflate'
+import { pptSlides } from './ppt.ts'
 
 // Split on the next exercise, keeping its options, solution and explanation together.
 export function sections(text: string): string[] {
@@ -250,10 +251,14 @@ export async function readFile(file: File) {
   const extension = file.name.toLowerCase().split('.').pop()
   let pages: Page[]
   if (extension === 'pdf') pages = await pdfPages(new Uint8Array(await file.arrayBuffer()))
+  else if (extension === 'ppt')
+    pages = pptSlides(new Uint8Array(await file.arrayBuffer())).map((text, i) => page(text, i + 1))
   else if (extension === 'docx' || extension === 'pptx')
     pages = officePages(new Uint8Array(await file.arrayBuffer()), extension === 'docx')
   else if (extension === 'txt' || extension === 'md') pages = textPages(await file.text())
-  else throw Error('请选择 PPTX、PDF、DOCX、TXT 或 Markdown 文件。')
+  else throw Error('请选择 PPT、PPTX、PDF、DOCX、TXT 或 Markdown 文件。')
+  if ((extension === 'ppt' || extension === 'pptx') && !pages.some((p) => p.text))
+    throw Error('幻灯片中没有可提取的文字。纯图片课件请导出为图片，开启图片识别后导入。')
   if (!pages.some((p) => p.text))
     throw Error('没有提取到文字。扫描件和图片暂不支持，请先识别文字或直接粘贴。')
   return pages

@@ -515,7 +515,7 @@ public final class MainActivity extends Activity {
                     if(name==null||name.startsWith(".")||name.startsWith("~$"))continue;
                     if(Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
                         walk(tree,child,prefix+name+"/",seen,names);
-                    } else if(name.matches("(?i).+\\.(pptx|docx|pdf|txt|md|png|jpe?g|webp|bmp)")){
+                    } else if(name.matches("(?i).+\\.(ppt|pptx|docx|pdf|txt|md|png|jpe?g|webp|bmp)")){
                         folderFiles.add(DocumentsContract.buildDocumentUriUsingTree(tree,child));
                         names.put(prefix+name);
                     }

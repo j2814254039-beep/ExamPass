@@ -2,7 +2,7 @@ import type { Picked, SourceDoc } from '../../type/import.ts'
 import type { Page } from '../../type/quiz.ts'
 import { textPages, readFile } from './files.ts'
 
-export const accept = '.pptx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.bmp'
+export const accept = '.ppt,.pptx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.bmp'
 
 function imageType(path: string) {
   const ext = path.match(/\.(png|jpe?g|webp|bmp)$/i)?.[1]?.toLowerCase()
@@ -12,7 +12,7 @@ function imageType(path: string) {
 export const isImageFile = (path: string) => !!imageType(path)
 
 export const supported = (path: string) =>
-  /\.(pptx|pdf|docx|txt|md|png|jpe?g|webp|bmp)$/i.test(path) &&
+  /\.(ppt|pptx|pdf|docx|txt|md|png|jpe?g|webp|bmp)$/i.test(path) &&
   !path.split('/').some((p) => p.startsWith('.') || p.startsWith('~$'))
 
 export function fromFiles(files: FileList) {

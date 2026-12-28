@@ -106,6 +106,9 @@ const licenses = [
   'scheduler/LICENSE',
   'lucide-react/LICENSE',
   'fflate/LICENSE',
+  'cfb/LICENSE',
+  'adler-32/LICENSE',
+  'crc-32/LICENSE',
   'pdfjs-dist/LICENSE',
   'pdfjs-dist/cmaps/LICENSE',
 ]
