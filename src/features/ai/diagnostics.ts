@@ -1,30 +1,13 @@
-import type { ReplyLimit } from './replyLimit.ts'
-
-export type Diagnostic = {
-  id: string
-  at: number
-  purpose: string
-  model: string
-  durationMs: number
-  outcome: 'success' | 'partial' | 'error'
-  reason: string
-  status?: number
-  inputChars: number
-  outputChars: number
-  maxTokens: ReplyLimit
-  finishReason?: string
-  promptTokens?: number
-  completionTokens?: number
-  contextChars?: number
-  sentContextChars?: number
-  personaSource?: 'theme' | 'custom' | 'none'
-}
+import type { Diagnostic } from '../../type/api.ts'
 
 const STORAGE_KEY = 'exampass.ai.diagnostics.v1'
+
 const LIMIT = 100
+
 const OUTCOMES = new Set<Diagnostic['outcome']>(['success', 'partial', 'error'])
 
 let memory: Diagnostic[] = []
+
 let memoryOnly = false
 
 function localStorageOrUndefined(): Storage | undefined {

@@ -1,42 +1,13 @@
-import type { Bank, Data } from './quiz.ts'
+import type { Data, UserConfigSnapshot, StoredFont } from '../type/data.ts'
+import type { Bank } from '../type/quiz.ts'
+import { cleanMemory, storeOf, allRecords, queueRecord, migrateGlobalMemory } from '../features/ai/globalMemory.ts'
 import { initialData } from '../features/banks/example.ts'
-import { migrateGlobalMemory, storeOf, allRecords, cleanMemory, queueRecord, type GlobalMemory } from '../features/ai/globalMemory.ts'
-import { LEGACY_WORD_CACHE, normalizeDictionaryAdditions } from '../features/dictionary/dictionary.ts'
+import { normalizeDictionaryAdditions, LEGACY_WORD_CACHE } from '../features/dictionary/dictionary.ts'
+import type { GlobalMemory } from '../type/memory.ts'
 
 export const SCHEMA_VERSION = 5
-const CONFIG_STORAGE_KEY = 'exampass_config_v1'
 
-export type UserConfigSnapshot = Pick<
-  Data,
-  | 'theme'
-  | 'steinsGateUnlocked'
-  | 'decorations'
-  | 'tutorTemplates'
-  | 'answerMatch'
-  | 'reading'
-  | 'ai'
-  | 'persona'
-  | 'memory'
-  | 'remember'
-  | 'introDismissed'
-  | 'introPage'
-> & {
-  assistantConfig?: {
-    profiles?: NonNullable<Data['assistant']>['profiles']
-    activeProfileId?: string
-    assistantProfileId?: string
-    globalPersonaEnabled?: boolean
-    personaDefaultVersion?: 1
-    globalPersona?: string
-    separatePersona?: boolean
-    assistantPersona?: string
-    vectorEnabled?: boolean
-    embeddingApiUrl?: string
-    embeddingModel?: string
-    embeddingDimensions?: number
-    embeddingProfileId?: string
-  }
-}
+const CONFIG_STORAGE_KEY = 'exampass_config_v1'
 
 export function extractConfig(data: Data): UserConfigSnapshot {
   const st = data.assistant
@@ -124,8 +95,6 @@ export function applyConfigSnapshot(data: Data, cfg: Partial<UserConfigSnapshot>
   }
 }
 
-export type StoredFont = { id: string; name: string; data: ArrayBuffer }
-
 function normalizeRun(bank: Bank): Bank['run'] {
   const raw = bank.run
   if (!raw || typeof raw !== 'object') return raw
@@ -173,6 +142,7 @@ function migrateLegacyStudyMemo(data:Data):Data{
   // Keep the source value in backup, disable the separate legacy injection.
   return {...data,remember:false,assistant:{...data.assistant,globalMemory}}
 }
+
 export function migrateData(raw: unknown): Data {
   const fallback = initialData()
   if (!raw || typeof raw !== 'object') return { ...fallback, schemaVersion: SCHEMA_VERSION }
@@ -319,6 +289,7 @@ export function parseBackupJson(text: string): Data {
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null
+
 function open() {
   if (!dbPromise) {
     dbPromise = new Promise<IDBDatabase>((resolve, reject) => {

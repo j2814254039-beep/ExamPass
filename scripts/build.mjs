@@ -2,7 +2,7 @@ import { build } from 'esbuild'
 import { iconPng } from './icon.mjs'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { THEMES } from '../src/core/quiz.ts'
+import { THEMES } from '../src/core/defaults.ts'
 
 const text = (path) => readFileSync(path, 'utf8')
 const rules = text('src/features/ai/extractionRules.txt')

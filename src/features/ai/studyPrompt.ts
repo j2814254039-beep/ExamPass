@@ -1,4 +1,4 @@
-import type { ChapterNote } from '../../core/quiz.ts'
+import type { ChapterNote } from '../../type/materials.ts'
 
 export const summaryQuestion = '分析当前范围的答题情况，归纳薄弱点，给出优先复习任务。'
 

@@ -26,7 +26,8 @@ test('chapter notes retain structured points and allow only verified source link
   assert.equal(chapterNote({topics:[{title:'旧知识点',content:'旧解释'}]},'旧章',[]).topics[0].points,undefined)
 })
 
-import { generateChapterNotes, saveKey, setAiConfig } from '../src/features/ai/ai.ts'
+import { generateChapterNotes } from '../src/api/chapters.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 import { example } from '../src/features/banks/example.ts'
 import { onUsage } from '../src/features/usage/usage.ts'
 test('chapter generation requests detailed nested notes once per chapter and samples beyond the first pages', async t => {

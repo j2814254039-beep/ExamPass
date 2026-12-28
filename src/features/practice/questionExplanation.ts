@@ -1,9 +1,10 @@
-import type { Bank, Question } from '../../core/quiz.ts'
+import type { Question, Bank } from '../../type/quiz.ts'
 
 /** Include the fields that cannot change while a paid explanation is in flight. */
 export function explanationFingerprint(q: Question) {
   return JSON.stringify([q.type,q.stem,q.options,q.left,q.source,q.answer,q.rubric])
 }
+
 export function saveGeneratedExplanation(bank: Bank, original: Question, uid: string | undefined, explanation: Question['explanation']): Partial<Bank> {
   const fingerprint = explanationFingerprint(original)
   const matches = bank.questions.flatMap((q,i) => explanationFingerprint(q) === fingerprint && (!uid || bank.entries[i]?.uid === uid) ? [i] : [])

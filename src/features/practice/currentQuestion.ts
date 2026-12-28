@@ -1,6 +1,6 @@
-import type { Bank, Entry } from '../../core/quiz.ts'
-import { hasAnswer, responseCount } from '../../core/quiz.ts'
+import type { Entry, Bank } from '../../type/quiz.ts'
 import { sessionProgress } from './progress.ts'
+import { hasAnswer, responseCount } from '../../core/quiz.ts'
 
 const empty: Entry = {}
 
@@ -59,4 +59,3 @@ export function currentQuestion(bank?: Bank) {
     canSubmit,
   }
 }
-export type CurrentQuestion = ReturnType<typeof currentQuestion>

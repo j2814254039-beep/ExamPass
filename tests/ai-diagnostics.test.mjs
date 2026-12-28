@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { saveKey, setAiConfig, studyContextAsk } from '../src/features/ai/ai.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
+import { studyContextAsk } from '../src/api/study.ts'
 import { readDiagnostics } from '../src/features/ai/diagnostics.ts'
 
 test('material Q&A uses a bounded context, keeps partial results, and never silently repeats paid calls', async (t) => {

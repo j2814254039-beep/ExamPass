@@ -1,14 +1,10 @@
-import {
-  localExtract,
-  materialExplanation,
-  type Bank,
-  type Page,
-  type Question,
-  type Review,
-} from '../../core/quiz.ts'
+import type { Bank, Question, Page, Review } from '../../type/quiz.ts'
+import { localExtract, materialExplanation } from './localExtract.ts'
 
 type Source = Pick<Bank, 'pages' | 'questions' | 'review'>
+
 const compact = (text: string) => text.replace(/\s/g, '')
+
 const identity = (q: Question) =>
   JSON.stringify([
     q.type,

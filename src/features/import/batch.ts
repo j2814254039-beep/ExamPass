@@ -1,43 +1,13 @@
-import { chapterKeywords } from '../reading/reading.ts'
-import { chapterNoteFormatRule } from '../ai/outputFormat.ts'
-import type { ChapterNote, Page, Question, Review } from '../../core/quiz.ts'
-import { fileSection, validate } from '../../core/quiz.ts'
-
+import type { Page, Question, Review } from '../../type/quiz.ts'
+import { fileSection } from '../../core/sections.ts'
+import type { Job, Part, Plan, Mode, Result } from '../../type/import.ts'
+import { partition } from './partition.ts'
 import { estimateTokens, inputTarget } from './budget.ts'
-import { partition, type Part } from './partition.ts'
+import { chapterNoteFormatRule } from '../ai/outputFormat.ts'
+import type { ChapterNote } from '../../type/materials.ts'
+import { chapterKeywords } from '../reading/reading.ts'
+import { validate } from '../../core/quiz.ts'
 import { reconcileOriginals } from './recovery.ts'
-import type { MergeTarget } from '../banks/merge.ts'
-
-export type Mode = 'original' | 'extend' | 'style'
-export type Plan = {
-  materialOnly?: boolean
-  merge?: MergeTarget
-  mode: Mode
-  generateMissingAnswers?: boolean
-  count: number
-  notes: string
-  templates: Page[]
-}
-export type Job = {
-  existing?: MergeTarget['outline']
-  pages: Page[]
-  sourcePages?: Page[]
-  numbers?: string[]
-  warning?: string
-  shared?: string
-  sampled?: boolean
-  depth?: number
-  label: string
-  templates: Page[]
-  templateOnly: boolean
-  includeNotes?: boolean
-  customScope?: boolean
-  outline?: string
-  syllabus?: string[]
-  heading?: string
-  preceding?: string
-}
-export type Result = { materialOnly?: boolean; questions: Question[]; review: Review[]; notice: string; recovery?: { added: number; explanations: number }; notes?: ChapterNote[] }
 
 const HEADING_RE =
   /^(?:#{1,4}\s+\S|第[一二三四五六七八九十百\d]+[章节讲单元篇部分]\s*\S*|Chapter\s+\d+[^\n]*|Unit\s+\d+[^\n]*|Section\s+\d+[^\n]*|[一二三四五六七八九十]+[、.．]\s*[^\d\n]{2,30}$|\d+\.\d+(?:\.\d+)?\s+\S+)/i
@@ -392,6 +362,7 @@ function combinedNotes(raw: unknown, questions: Question[]) {
   }
   return sections.size ? Array.from(sections.values()) : undefined
 }
+
 export function checkBatch(raw: unknown, job: Job, mode: Mode, limit: number) {
   // Original answers can only come from the source during extraction. Even an
   // opted-in import must check the full document before asking for missing keys.

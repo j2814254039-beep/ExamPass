@@ -1,4 +1,4 @@
-import { keywordRule, noteTeachingRule } from '../reading/reading.ts'
+import { noteTeachingRule, keywordRule } from '../reading/reading.ts'
 
 const markdownLayoutRule =
   '短答自然简短，直接给结论或关键步骤，不强行套小标题、列表或表格；长答按逻辑分段，用简短小标题和列表组织，核心结论用 **重点** 形式加粗，确有易错点时用 > 易错提醒，必要时补充简洁的对比表格、带语言标注的代码块或具体例子。避免整段加粗、标题堆叠、重复结论和装饰性内容，不输出 HTML。'

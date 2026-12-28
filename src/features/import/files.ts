@@ -1,5 +1,5 @@
-import { strFromU8, unzipSync } from 'fflate'
-import type { Page } from '../../core/quiz.ts'
+import type { Page } from '../../type/quiz.ts'
+import { unzipSync, strFromU8 } from 'fflate'
 
 // Split on the next exercise, keeping its options, solution and explanation together.
 export function sections(text: string): string[] {
@@ -24,6 +24,7 @@ export function sections(text: string): string[] {
 function page(text: string, n: number, label = `第 ${n} 页`): Page {
   return { id: 'P' + n, label, text: text.trim() }
 }
+
 export function textPages(text: string) {
   return text
     .replace(/\r\n?/g, '\n')
@@ -44,7 +45,9 @@ type PdfTextInput = {
 type PdfTextRun = { text: string; x: number; y: number; width: number; height: number }
 
 const PDF_SPACE_MIN_EM = 0.24
+
 const PDF_SPACE_MAX_EM = 1.5
+
 const CJK_EDGE = /[\p{Script=Han}\u3000-\u303F\uFE00-\uFE0F\uFF00-\uFFEF]/u
 
 function pdfTextPosition(item: PdfTextInput) {

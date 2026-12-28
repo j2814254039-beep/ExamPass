@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { prepare, checkBatch, combine } from '../src/features/import/batch.ts'
 import { createTaskManager, buildBankFromTask, activeImport } from '../src/features/import/tasks.ts'
 import { fillMissingAnswers } from '../src/features/import/answers.ts'
-import { saveKey } from '../src/features/ai/ai.ts'
+import { saveKey } from '../src/api/config.ts'
 import { readDiagnostics, clearDiagnostics } from '../src/features/ai/diagnostics.ts'
-import { LengthLimitError } from '../src/features/ai/completion.ts'
+import { LengthLimitError } from '../src/api/completion.ts'
 
 const makePages = (withAnswer = true) => [
   { file: 'quiz', label: '试题', id: 'P1', text: '1. 2 加 2 等于几？\nA. 3\nB. 4' },

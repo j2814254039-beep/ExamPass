@@ -107,6 +107,13 @@ try {
 
   await page.reload()
   await page.getByRole('button', { name: '管理题库', exact: true }).click()
+  await page.getByRole('button', { name: /^重命名章节 / }).first().click()
+  const draft = page.getByLabel('新章节名称')
+  await draft.fill('临时章节名')
+  await page.getByRole('tab', { name: /本库错题本/ }).click()
+  await page.getByRole('tab', { name: /章节与题目/ }).click()
+  assert.equal(await draft.inputValue(), '临时章节名')
+  await page.locator('.section-group-head').getByRole('button',{name:'取消',exact:true}).click()
   await page.getByRole('tab', { name: /本库错题本（32）/ }).click()
   const filter = page.getByRole('search', { name: '筛选错题' })
   await filter.waitFor()

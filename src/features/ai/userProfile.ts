@@ -1,5 +1,7 @@
-import { USER_PROFILE_LABELS, type UserProfile, type UserProfileField } from './assistant.ts'
-import { cleanMemory, cleanUserCue, type MemoryRecord } from './globalMemory.ts'
+import { USER_PROFILE_LABELS } from './assistant.ts'
+import type { UserProfileField, UserProfile } from '../../type/assistant.ts'
+import type { MemoryRecord } from '../../type/memory.ts'
+import { cleanUserCue, cleanMemory } from './globalMemory.ts'
 
 export const PROFILE_FIELDS = Object.keys(USER_PROFILE_LABELS) as UserProfileField[]
 
@@ -7,6 +9,7 @@ export const PROFILE_FIELDS = Object.keys(USER_PROFILE_LABELS) as UserProfileFie
 export function hasRepeatedUserEvidence(records: MemoryRecord[]) {
   return new Set(records.flatMap(r=>r.userCue?[cleanUserCue(r.userCue)?.toLowerCase().replace(/\s+/g,'')||'']:[]).filter(Boolean)).size>=2
 }
+
 function explicitEvidence(record: MemoryRecord) {
   return record.kind==='preference'&&record.purpose==='AI 助手'
 }

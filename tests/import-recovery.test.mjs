@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { localExtract } from '../src/core/quiz.ts'
+import { localExtract } from '../src/features/import/localExtract.ts'
 import { checkBatch, combine, prepare } from '../src/features/import/batch.ts'
 import { repairBank } from '../src/features/import/recovery.ts'
 

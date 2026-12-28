@@ -1,8 +1,8 @@
-import type { MaterialDoc, ChapterNote } from '../../core/quiz.ts'
-import { generateDocumentNotes } from '../ai/ai.ts'
-import { LengthLimitError } from '../ai/completion.ts'
-import { aiScope, runAiRequest } from '../ai/requestState.ts'
+import type { MaterialDoc, ChapterNote } from '../../type/materials.ts'
 import { prepare, splitTruncatedJob } from '../import/batch.ts'
+import { runAiRequest, aiScope } from '../ai/requestState.ts'
+import { generateDocumentNotes } from '../../api/chapters.ts'
+import { LengthLimitError } from '../../api/completion.ts'
 
 export function documentJobs(pages: MaterialDoc['pages']) {
   return prepare(pages, { mode: 'original', count: 0, templates: [], notes: '', materialOnly: true })

@@ -1,21 +1,6 @@
-import { compareNatural, type Bank, type MaterialDoc, type Page } from '../../core/quiz.ts'
-
-type Source = Bank | MaterialDoc
-export type DocEntry = {
-  key: string
-  bank?: Bank
-  materialId?: string
-  annotations?: Source['annotations']
-  groupLabel: string
-  file: string
-  pages: Page[]
-}
-export type MaterialGroup = {
-  id: string
-  name: string
-  sources: Source[]
-  files: DocEntry[]
-}
+import type { Bank, Page } from '../../type/quiz.ts'
+import type { MaterialDoc, DocEntry, MaterialGroup, MaterialSource } from '../../type/materials.ts'
+import { compareNatural } from '../../core/sections.ts'
 
 // Compare all extracted pages in order. Paths and page IDs vary between imports.
 export function fileContent(pages: Page[]) {
@@ -36,7 +21,7 @@ export function sourceId(doc: DocEntry) {
   return doc.bank?.id ?? doc.materialId!
 }
 
-function filesOf(source: Source, groupLabel: string): DocEntry[] {
+function filesOf(source: MaterialSource, groupLabel: string): DocEntry[] {
   const bank = 'questions' in source ? source : undefined
   const files = splitFiles(source.pages, bank?.file || source.name)
   return [...files]

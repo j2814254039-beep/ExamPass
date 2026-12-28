@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validate, correctAnswer, localExtract, gradeResult, sortSections, compareNatural } from '../src/core/quiz.ts'
+import { validate, correctAnswer, gradeResult } from '../src/core/quiz.ts'
+import { localExtract } from '../src/features/import/localExtract.ts'
+import { sortSections, compareNatural } from '../src/core/sections.ts'
 import { example } from '../src/features/banks/example.ts'
 const { questions, pages } = example()
 const raw = () => ({ questions: structuredClone(questions), review: [], notice: '' })

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { example } from '../src/features/banks/example.ts'
 import { saveGeneratedExplanation } from '../src/features/practice/questionExplanation.ts'
-import { generateQuestionExplanation, saveKey, setAiConfig } from '../src/features/ai/ai.ts'
+import { generateQuestionExplanation } from '../src/api/study.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 const bank=example()
 test('saving an AI explanation updates the original question by stable identity after reordering, without mutating attempts or answer',()=>{
  const q={...bank.questions[0],explanation:{origin:'material',refs:bank.questions[0].source.refs,text:''}}

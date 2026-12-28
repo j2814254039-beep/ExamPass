@@ -1,36 +1,8 @@
-import {
-  compareNatural,
-  fileSection,
-  sectionOf,
-  type Bank,
-  type ChapterNote,
-  type Page,
-  type Question,
-} from '../../core/quiz.ts'
+import type { Bank, Question, Page } from '../../type/quiz.ts'
+import { sectionOf, fileSection, compareNatural } from '../../core/sections.ts'
+import type { ChapterOption, ChapterGenerationScope, ChapterNote, ChapterNoteMerge } from '../../type/materials.ts'
 
 type ChapterSource = Pick<Bank, 'pages' | 'questions' | 'notes'>
-
-export type ChapterOption = {
-  section: string
-  questionCount: number
-  pageCount: number
-  hasExistingNote: boolean
-}
-
-export type ChapterGenerationScope = {
-  sections: string[]
-  questions: Question[]
-  pages: Page[]
-}
-
-export type ChapterNoteMerge = {
-  notes: ChapterNote[]
-  updated: number
-  preserved: number
-  fallback: number
-  missing: number
-  changed: boolean
-}
 
 function questionRefs(question: Question) {
   return [

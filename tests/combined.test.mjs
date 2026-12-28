@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { saveKey } from '../src/features/ai/ai.ts'
+import { saveKey } from '../src/api/config.ts'
 import { prepare } from '../src/features/import/batch.ts'
 import { example } from '../src/features/banks/example.ts'
 import { buildBankFromTask, createTaskManager } from '../src/features/import/tasks.ts'

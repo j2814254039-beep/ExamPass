@@ -1,28 +1,32 @@
-import type { MarkdownKind, MarkdownPart } from './markdown.ts'
-
-export type MarkdownLayoutPart =
-  | MarkdownPart
-  | { kind: 'paragraph'; start: number; end: number; children: MarkdownPart[] }
-  | { kind: 'separator'; start: number; end: number }
+import type { MarkdownKind, MarkdownPart, MarkdownLayoutPart } from '../type/markdown.ts'
 
 const CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g
+
 const BLANK_LINE = /\r?\n[ \t]*(?:\r?\n[ \t]*)+/g
+
 const BLANK_LINE_TEST = /\r?\n[ \t]*\r?\n/
+
 const SENTENCE_END = /(?:[。！？]+[”’"'」』）】》\]]*|[.!?]+["')\]]*(?=\s|$))/g
+
 const SENTENCE_TAIL = /(?:[。！？!?]+[”’"'」』）】》\]]*|[.!?]+["')\]]*)\s*$/
+
 const PROSE_MIN_CHARS = 240
+
 const PROSE_MAX_UNIT = 210
+
 const FLOW_KINDS = new Set<MarkdownKind>(['text', 'code', 'bold', 'italic', 'strike', 'link', 'formula'])
 
 function isFlowPart(p: MarkdownPart) {
   return FLOW_KINDS.has(p.kind) && !(p.kind === 'formula' && p.block)
 }
+
 function visibleText(text: string, p: MarkdownPart, proseOnly = false): string {
   if (proseOnly && (p.kind === 'code' || p.kind === 'formula')) return ''
   return p.children
     ? p.children.map((child) => visibleText(text, child, proseOnly)).join('')
     : text.slice(p.start, p.end)
 }
+
 function looksLikeAssessment(text: string) {
   const first =
     text
@@ -32,6 +36,7 @@ function looksLikeAssessment(text: string) {
   if (/^(?:题干|题目|问题|【题干】|【题目】|请回答(?:下列|以下)|请选择(?:下列|以下))/.test(first)) return true
   return (text.match(/(?:^|[\n、，,；;])\s*[A-H][.、．:：)）]\s*\S/g) || []).length >= 2
 }
+
 function isLongChineseProse(text: string) {
   const cleaned = text.replace(/https?:\/\/[^\s)]+/g, '')
   const compact = cleaned.replace(/\s/g, '')
@@ -39,6 +44,7 @@ function isLongChineseProse(text: string) {
   const cjk = (cleaned.match(CJK_RE) || []).length
   return cjk >= 90 && cjk / compact.length >= 0.45 && !looksLikeAssessment(cleaned)
 }
+
 /** True when prose needs display paragraphs even though the source is plain text. */
 export function needsProseLayout(text: string) {
   if (BLANK_LINE_TEST.test(text)) return true
@@ -48,9 +54,11 @@ export function needsProseLayout(text: string) {
     .replace(/`+|\*\*|__|~~/g, '')
   return isLongChineseProse(clean)
 }
+
 function slicePart(p: MarkdownPart, start: number, end: number): MarkdownPart {
   return { ...p, start, end }
 }
+
 function splitProseParts(text: string, parts: MarkdownPart[]) {
   if (!isLongChineseProse(parts.map((p) => visibleText(text, p, true)).join(''))) return [parts]
   const atoms = parts.map((p) => visibleText(text, p)),
@@ -123,9 +131,11 @@ function splitProseParts(text: string, parts: MarkdownPart[]) {
   const prose = chunks.filter((chunk) => chunk.length)
   return prose.length > 1 ? prose : [parts]
 }
+
 function asParagraph(children: MarkdownPart[]): MarkdownLayoutPart {
   return { kind: 'paragraph', start: children[0].start, end: children.at(-1)!.end, children }
 }
+
 function layoutFlow(text: string, input: MarkdownPart[]): MarkdownLayoutPart[] {
   const out: MarkdownLayoutPart[] = []
   let flow = input
@@ -177,6 +187,7 @@ function layoutFlow(text: string, input: MarkdownPart[]): MarkdownLayoutPart[] {
   flush()
   return out
 }
+
 /** Display-only paragraph layout. Every returned leaf still maps to the original source. */
 export function layoutMarkdownParts(text: string, parts: MarkdownPart[]): MarkdownLayoutPart[] {
   const out: MarkdownLayoutPart[] = []

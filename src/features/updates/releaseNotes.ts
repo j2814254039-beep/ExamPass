@@ -1,5 +1,5 @@
-/** Bundled release notes. Keep this entry list in sync with package.json when releasing. */
-export type ReleaseNote = { version:string; title:string; announcement:string; added:string[]; fixed:string[] }
+import type { ReleaseNote } from '../../type/updates.ts'
+
 export const releaseNotes: ReleaseNote[] = [
   {
     version:'0.5.14',title:'资料库按题库和导入批次分组',
@@ -117,4 +117,5 @@ export const releaseNotes: ReleaseNote[] = [
     fixed:[],
   },
 ]
+
 export function releaseFor(version:string):ReleaseNote|undefined{return releaseNotes.find(r=>r.version===version)}

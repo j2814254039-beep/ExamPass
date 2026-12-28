@@ -1,10 +1,8 @@
-import type { ChapterNote, ThemeId } from '../../core/quiz.ts'
-import type { CustomHighlightColor, PresetColor } from './annotations.ts'
+import type { Keyword, Kind } from '../../type/reading.ts'
+import type { ChapterNote } from '../../type/materials.ts'
 
 export const categories = { concept: '概念', focus: '重点', trap: '易错' }
-export type Kind = keyof typeof categories
-export type Keyword = { term: string; kind: Kind }
-export type CustomFontMeta = { id: string; name: string }
+
 export const FONT_PRESETS: { id: string; label: string; family: string }[] = [
   { id: 'system', label: '系统默认（无衬线）', family: 'inherit' },
   {
@@ -28,19 +26,11 @@ export const FONT_PRESETS: { id: string; label: string; family: string }[] = [
     family: '"JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, monospace',
   },
 ]
+
 export function fontFamilyFor(fontId?: string) {
   if (!fontId || fontId === 'system') return 'inherit'
   if (fontId.startsWith('custom:')) return `"exampass-font-${fontId.slice(7)}", sans-serif`
   return FONT_PRESETS.find((f) => f.id === fontId)?.family || 'inherit'
-}
-export type ReadingPrefs = {
-  size?: number
-  strength?: number
-  font?: string
-  customFonts?: CustomFontMeta[]
-  colors?: Partial<Record<ThemeId, Partial<Record<Kind, string>>>>
-  highlights?: Partial<Record<ThemeId, Partial<Record<PresetColor, string>>>>
-  customColors?: CustomHighlightColor[]
 }
 
 export const keywordRule =

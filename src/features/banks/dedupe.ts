@@ -1,4 +1,5 @@
-import type { Question } from '../../core/quiz.ts'
+import type { Question } from '../../type/quiz.ts'
+import type { Pair } from '../../type/banks.ts'
 
 function signature(q: Question) {
   return JSON.stringify([q.type, q.stem.trim(), q.left, q.options, q.answer.values, q.source.kind])
@@ -58,9 +59,10 @@ export function similar(existing: Question[], incoming: Question[], indices: num
   return pairs.sort((a, b) => b.score - a.score)
 }
 
-export type Pair = { index: number; old: number; score: number }
 export const maxPairs = 20
+
 export const maxChars = 8000
+
 function questionData(q: Question) {
   return {
     题干: q.stem,
@@ -69,6 +71,7 @@ function questionData(q: Question) {
     答案: q.answer.values,
   }
 }
+
 export function planChecks(pairs: Pair[], existing: Question[], incoming: Question[]) {
   const batches: { pairs: Pair[]; content: string }[] = []
   let tooLong = 0

@@ -1,4 +1,6 @@
-import type { Bank, Data, Question, Page, ChapterNote } from '../../core/quiz.ts'
+import type { Bank, Question, Page } from '../../type/quiz.ts'
+import type { ChapterNote } from '../../type/materials.ts'
+import type { Data } from '../../type/data.ts'
 
 export function example(): Bank {
   const questions: Question[] = [],
@@ -243,6 +245,7 @@ export function example(): Bank {
     review: [],
   }
 }
+
 export function initialData(): Data {
   return {
     banks: [example()],

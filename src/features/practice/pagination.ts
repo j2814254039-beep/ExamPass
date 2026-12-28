@@ -1,4 +1,4 @@
-export type PagePosition = { key: string; page: number }
+import type { PagePosition } from '../../type/practice.ts'
 
 /** Shared page clamping used by list pages and their prev/next/jump controls. */
 export function pageWindow(length: number, position: PagePosition, key: string, size = 20, initial = 0) {

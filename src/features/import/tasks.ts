@@ -1,67 +1,22 @@
-import { generateChapterNotes, inferSyllabus, organizeSections, processJob, requestMissingAnswers } from '../ai/ai.ts'
-import { fillMissingAnswers, type AnswerProgress, type AnswerRequest } from './answers.ts'
-import { LengthLimitError } from '../ai/completion.ts'
-import { combine, originalPages, splitTruncatedJob, type Job, type Mode, type Plan, type Result } from './batch.ts'
-import type { Bank, ChapterNote, Page, Question } from '../../core/quiz.ts'
+import type {
+  BackgroundTask,
+  ImportRequest,
+  JobRunner,
+  SectionOrganizer,
+  SyllabusPlanner,
+  NoteSynthesizer,
+  JobState,
+  TaskStatus,
+} from '../../type/tasks.ts'
+import type { Result, AnswerRequest, Job, Mode, Plan } from '../../type/import.ts'
+import { combine, originalPages, splitTruncatedJob } from './batch.ts'
+import type { Bank, Question } from '../../type/quiz.ts'
+import { processJob, requestMissingAnswers } from '../../api/questions.ts'
+import { organizeSections, inferSyllabus, generateChapterNotes } from '../../api/chapters.ts'
+import { fillMissingAnswers } from './answers.ts'
+import { LengthLimitError } from '../../api/completion.ts'
 
 export const DEFAULT_CONCURRENCY = 3
-
-export type JobState =
-  | { status: 'pending' }
-  | { status: 'running' }
-  | { status: 'done'; result: Result }
-  | { status: 'error'; error: string }
-
-export type TaskStatus =
-  'planning' | 'running' | 'retrying' | 'answering' | 'organizing' | 'done' | 'partial' | 'error' | 'stopped'
-
-export type BackgroundTask = {
-  id: string
-  name: string
-  file: string
-  plan: Plan
-  jobs: Job[]
-  states: JobState[]
-  status: TaskStatus
-  notice: string
-  error: string
-  questionCount: number
-  syllabus?: string[]
-  sections?: string[]
-  notes?: ChapterNote[]
-  compiled?: ReturnType<typeof combine>
-  answerProgress?: AnswerProgress
-  splitCount?: number
-  retriedFiles: string[]
-  missedFiles: string[]
-  createdAt: number
-  requestKey?:string
-}
-
-export type JobRunner = (
-  job: Job,
-  mode: Mode,
-  count: number,
-  notes: string,
-  bankId?: string,
-  retry?: boolean,
-) => Promise<Result>
-export type SectionOrganizer = (
-  questions: Question[],
-  pages: Page[],
-  bankName: string,
-  presetSyllabus?: string[],
-  instruction?: string,
-  bankId?: string,
-) => Promise<string[]>
-export type SyllabusPlanner = (pages: Page[], bankName: string, bankId?: string) => Promise<string[]>
-export type NoteSynthesizer = (
-  questions: Question[],
-  pages: Page[],
-  bankName: string,
-  bankId?: string,
-  existing?: Job['existing'],
-) => Promise<ChapterNote[]>
 
 /**
  * Lightweight async coroutine pool: runs up to `concurrency` async workers
@@ -123,10 +78,10 @@ export function buildBankFromTask(task: BackgroundTask): { bank: Bank; notice: s
   }
 }
 
-export type ImportRequest={name:string;file:string;plan:Plan;jobs:Job[]}
 export function importRequestKey(input:ImportRequest) {
   return JSON.stringify([input.name,input.file,input.plan,originalPages(input.jobs)])
 }
+
 export function isImportRunning(t: BackgroundTask) {
   return ['planning','running','retrying','answering','organizing'].includes(t.status)
 }

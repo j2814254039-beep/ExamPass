@@ -1,25 +1,4 @@
-import type { DialogMessage, ThemeId } from '../../core/quiz.ts'
-import type { Rate } from '../usage/usage.ts'
-
-export type AiProfile = {
-  id: string
-  name: string
-  apiUrl: string
-  model: string
-  temperature?: number
-  frequencyPenalty?: number
-  presencePenalty?: number
-  rate?: Rate
-}
-
-export type MemoryItem = {
-  id: string
-  content: string
-  source: 'assistant' | 'tutor' | 'manual'
-  sessionId?: string
-  at: number
-  vector?: number[]
-}
+import type { MemoryItem, ChatSession, UserProfile, UserProfileField, AiProfile } from '../../type/assistant.ts'
 
 export const USER_PROFILE_LABELS = {
   summary:'总体画像与学习目标',
@@ -29,46 +8,6 @@ export const USER_PROFILE_LABELS = {
   interests:'长期兴趣及关注点',
   weaknesses:'学习薄弱点',
 } as const
-export type UserProfileField = keyof typeof USER_PROFILE_LABELS
-export type UserProfile = {
-  summary: string
-  style?: string
-  weaknesses?: string
-  questionStyle?: string
-  habits?: string
-  interests?: string
-  manualFields?: UserProfileField[]
-  updatedAt?: number
-}
-
-export type ChatSession = {
-  id: string
-  title: string
-  messages: DialogMessage[]
-  summary?: string
-  createdAt: number
-  updatedAt: number
-}
-
-export type AssistantState = {
-  globalMemory?: import('./globalMemory.ts').GlobalMemory
-  globalPersonaEnabled?: boolean
-  globalPersona?: string
-  profiles?: AiProfile[]
-  activeProfileId?: string
-  assistantProfileId?: string
-  separatePersona?: boolean
-  assistantPersona?: string
-  vectorEnabled?: boolean
-  embeddingApiUrl?: string
-  embeddingModel?: string
-  embeddingDimensions?: number
-  embeddingProfileId?: string
-  memories?: MemoryItem[]
-  userProfile?: UserProfile
-  sessions?: ChatSession[]
-  activeSessionId?: string
-}
 
 export const APP_MANUAL_PROMPT = `你是 ExamPass 站内 AI 助手，熟悉本应用的全部功能，既能指导用户如何使用 ExamPass，也能陪伴复习答疑。
 以下是 ExamPass 当前版本的权威功能手册（回答功能与操作问题时以此为准，不要编造不存在的菜单）：
@@ -190,5 +129,3 @@ export function defaultProfileFromConfig(apiUrl: string, model: string): AiProfi
     model,
   }
 }
-
-export type ThemeScope = 'global' | ThemeId

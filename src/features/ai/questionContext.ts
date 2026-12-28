@@ -1,18 +1,12 @@
-import { citations, type DialogMessage, type Page, type Question } from '../../core/quiz.ts'
+import type { Question, Page } from '../../type/quiz.ts'
+import type { QuestionContextInput } from '../../type/api.ts'
+import { citations } from '../../core/quiz.ts'
 
 const RECENT_DIALOGUE = 8
-const MAX_SOURCES = 3
-const SOURCE_CHARS = 260
 
-export type QuestionContextInput = {
-  question: Question
-  pages?: Page[]
-  submitted?: boolean
-  answers?: readonly string[]
-  messages?: readonly Pick<DialogMessage, 'role' | 'content'>[]
-  pendingQuestion?: string
-  inputQuestion?: string
-}
+const MAX_SOURCES = 3
+
+const SOURCE_CHARS = 260
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { processJob, saveKey, setAiConfig } from '../src/features/ai/ai.ts'
+import { processJob } from '../src/api/questions.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 import { readDiagnostics, clearDiagnostics } from '../src/features/ai/diagnostics.ts'
 import { example } from '../src/features/banks/example.ts'
 import { createTaskManager } from '../src/features/import/tasks.ts'

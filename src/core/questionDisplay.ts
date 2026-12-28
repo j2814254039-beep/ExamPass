@@ -1,7 +1,4 @@
-import type { Item, Question } from './quiz.ts'
-
-/** Formatting is optional presentation metadata, never part of the source or answer. */
-export type QuestionDisplay = { stem?: string; options?: Record<string,string>; left?: Record<string,string> }
+import type { Question, QuestionDisplay, Item } from '../type/quiz.ts'
 
 // Only remove balanced code/math delimiters. Code contents (including quotes,
 // operators, indentation and spaces) must match the original exactly.
@@ -32,7 +29,9 @@ export function normalizeQuestionDisplay(q:Question):QuestionDisplay|undefined {
   }
   return Object.keys(result).length?result:undefined
 }
+
 export const questionStem=(q:Question)=>verifiedDisplay(q.stem,q.display?.stem)??q.stem
+
 export function questionItem(q:Question,item:Item,key:'options'|'left'='options'){
   return verifiedDisplay(item.text,q.display?.[key]?.[item.id])??item.text
 }

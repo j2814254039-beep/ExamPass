@@ -1,7 +1,7 @@
-import { citations, validate, sectionOf, type Bank, type Page, type Question } from '../../core/quiz.ts'
+import type { Question, Page, Bank } from '../../type/quiz.ts'
+import { citations, validate } from '../../core/quiz.ts'
 import { explanationFingerprint } from './questionExplanation.ts'
-
-export type ReimportResult = { candidate: Question; usageId?: string }
+import { sectionOf } from '../../core/sections.ts'
 
 /** A missing or dangling original question reference cannot authorize re-extraction. */
 export function reimportPages(q: Question, pages: Page[]): Page[] {
@@ -9,9 +9,11 @@ export function reimportPages(q: Question, pages: Page[]): Page[] {
   if(!Array.isArray(refs)||!refs.length||!refs.every(id=>pages.some(p=>p.id===id&&p.text.trim())))return []
   return citations(q,pages).filter(p=>p.text.trim())
 }
+
 export function reimportFingerprint(q: Question) {
   return JSON.stringify([explanationFingerprint(q),q.section,q.explanation,q.display])
 }
+
 export function validateReimport(raw: unknown, old: Question, pages: Page[]): Question {
   const batch=raw as {questions?:unknown}
   if(!batch||!Array.isArray(batch.questions)||batch.questions.length!==1)throw Error('重录必须且只能返回一道候选题。')

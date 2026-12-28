@@ -1,17 +1,7 @@
-import { lastAnswer, type Round } from './progress.ts'
-import { sectionOf, type Bank, type Question } from '../../core/quiz.ts'
-
-export type SessionOrder = 'balanced' | 'random' | 'ordered'
-export type SessionRepeat = 'skip_correct' | 'unseen' | 'wrong_only' | 'all'
-
-export type SessionConfig = {
-  section: string
-  type: 'all' | Question['type']
-  origin: 'all' | 'original' | 'derived'
-  count: number | 'all'
-  order: SessionOrder
-  repeat: SessionRepeat
-}
+import type { SessionConfig, SessionOrder, SessionRepeat, Round } from '../../type/practice.ts'
+import type { Bank } from '../../type/quiz.ts'
+import { sectionOf } from '../../core/sections.ts'
+import { lastAnswer } from './progress.ts'
 
 export const DEFAULT_SESSION_CONFIG: SessionConfig = {
   section: 'all',

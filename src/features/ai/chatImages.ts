@@ -1,9 +1,11 @@
-import type { DialogMessage } from '../../core/quiz.ts'
+import type { ChatImage, DialogMessage } from '../../type/assistant.ts'
 
-export type ChatImage = { name: string; dataUrl: string; width: number; height: number }
 export const MAX_CHAT_IMAGES = 3
+
 const MAX_IMAGE_URL = 1_200_000
+
 const MAX_FILE_BYTES = 15 * 1024 * 1024
+
 const dataImage = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/
 
 export function validChatImages(raw: unknown): ChatImage[] {
@@ -39,6 +41,7 @@ function readDataURL(file: File): Promise<string> {
     reader.readAsDataURL(file)
   })
 }
+
 export async function prepareChatImage(file: File): Promise<ChatImage> {
   if (!/^image\/(?:jpeg|jpg|png|webp|bmp|gif)$/i.test(file.type) && !(file.type==='' && /\.(?:jpe?g|png|webp|bmp|gif)$/i.test(file.name)))
     throw Error('请选择 JPG、PNG、WebP、BMP 或 GIF 图像。')

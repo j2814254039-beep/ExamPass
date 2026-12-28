@@ -1,10 +1,10 @@
+import type { Selection, ChapterNote, Layout } from '../../type/materials.ts'
 import { hierarchy, tree } from 'd3-hierarchy'
-import type { ChapterNote } from '../../core/quiz.ts'
 
-export type Layout = 'mind' | 'tree'
-export type Selection = { topic: number; point?: number }
 type Branch = { title: string; target?: Selection; children?: Branch[] }
+
 type Node = Branch & { x: number; y: number; width: number; height: number; id: string }
+
 export const nodeId = (target?: Selection) =>
   target ? 'topic-' + target.topic + (target.point == null ? '' : '-' + target.point) : 'chapter'
 

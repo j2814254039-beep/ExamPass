@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {messagePayload,validChatImages} from '../src/features/ai/chatImages.ts'
-import {chatWithAssistant,ask,studyContextAsk,saveKey,setAiConfig} from '../src/features/ai/ai.ts'
+import { chatWithAssistant } from '../src/api/assistant.ts'
+import { ask, studyContextAsk } from '../src/api/study.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 import {initialData} from '../src/features/banks/example.ts'
 const pic=n=>({name:n+'.jpg',dataUrl:'data:image/jpeg;base64,'+n,width:20,height:20})
 test('only recent raster attachments enter the model payload; legacy text messages remain unchanged',()=>{

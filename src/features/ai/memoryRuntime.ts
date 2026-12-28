@@ -1,25 +1,51 @@
-import type { Data } from '../../core/quiz.ts'
-import type { AssistantState } from './assistant.ts'
-import type { Source } from '../usage/usage.ts'
-import { type GlobalMemory, type MemoryRecord, type MemoryMode, type VectorRecord, bump, storeOf, cleanUserCue, queueRecord, attachVector, allRecords, cleanMemory, embeddingIndexKey, migrationPlan, completeVectorMigration, switchToTextMode, isVector, nextRecord } from './globalMemory.ts'
+import type { AssistantState } from '../../type/assistant.ts'
+import type { Data } from '../../type/data.ts'
+import {
+  storeOf,
+  embeddingIndexKey,
+  cleanMemory,
+  allRecords,
+  queueRecord,
+  isVector,
+  bump,
+  attachVector,
+  cleanUserCue,
+  nextRecord,
+  switchToTextMode,
+  migrationPlan,
+  completeVectorMigration,
+} from './globalMemory.ts'
+import type { GlobalMemory, MemoryRecord, MemoryMode, VectorRecord } from '../../type/memory.ts'
+import type { Source } from '../../type/usage.ts'
 
 type Update = (fn:(current:AssistantState)=>AssistantState)=>void
+
 type Embed = (text:string,st:AssistantState)=>Promise<number[]|undefined>
+
 let current: Data|undefined
+
 let write: Update|undefined
+
 export function bindMemoryRuntime(data:Data,update:Update){
   current=data;write=update
 }
+
 export function memoryRuntimeData(){return current}
+
 export function memorySnapshot(){return storeOf(current?.assistant,current?.ai?.apiUrl)}
+
 export function updateMemory(fn:(store:GlobalMemory,st:AssistantState)=>Partial<AssistantState>){
   write?.(st=>({...st,...fn(storeOf(st,current?.ai?.apiUrl),st),memories:undefined}))
 }
+
 export function runtimeIndexKey(st:AssistantState){return embeddingIndexKey(st,current?.ai?.apiUrl)}
+
 // Bulk operations are summarized once when a completed result is saved, not per
 // subrequest; otherwise an import creates dozens of low-value memory entries.
 const NO_REQUEST_SUMMARY = new Set(['记忆整理','记忆向量化','校验模型','出题','复查出题','补充答案','生成大纲','整理大纲','归类题目','章节笔记','AI 去重','图片识别','题目重录'])
+
 export const isBusinessRequest=(source:Source)=>!NO_REQUEST_SUMMARY.has(source.purpose)
+
 export const isConversational=(source:Source)=>['AI 助手','题目追问','资料问答','学习总结','题目解析'].includes(source.purpose)
 
 // Preserve the original business response. Model summaries are appended to the
@@ -30,6 +56,7 @@ export function summaryInstruction(structured:boolean,source:Source){
   return structured?rule+' 若篇幅允许，在原 JSON 对象顶层增加 "_memory_summary" 字符串，不改变其余字段。':
     rule+' 在正常答案之后另起一行附上 <EXAMPASS_MEMORY>摘要</EXAMPASS_MEMORY>，摘要放在标签内。'
 }
+
 export function unpackMemoryReply(raw:string,structured:boolean,source:Source,query=''){
   let content=raw,summary=''
   if(structured){
@@ -66,6 +93,7 @@ export function unpackMemoryReply(raw:string,structured:boolean,source:Source,qu
   }
   return {content,summary:cleanMemory(summary,150)||`${source.purpose}完成。`}
 }
+
 export function explicitPreference(query:string){
   // Only an explicit first-person, future-oriented instruction in menu chat.
   const text=query.trim()
@@ -73,7 +101,9 @@ export function explicitPreference(query:string){
   if(/密码|密钥|API\s*Key|验证码|银行卡|身份证/i.test(text))return undefined
   return cleanMemory(text,180)
 }
+
 const ongoing=new Set<string>()
+
 export async function appendMemory(r:MemoryRecord,embed:Embed){
   if(!current||!write||!r.content||allRecords(memorySnapshot()).some(x=>x.id===r.id))return
   const st=current.assistant||{},mode=storeOf(st,current.ai?.apiUrl).mode,indexKey=runtimeIndexKey(st)
@@ -93,6 +123,7 @@ export async function appendMemory(r:MemoryRecord,embed:Embed){
     })
   }catch{updateMemory(s=>({globalMemory:bump(s,{error:'向量写入失败，原记忆保留或进入待同步队列。'})}))}finally{ongoing.delete(r.id)}
 }
+
 export function recordBusinessMemory(source:Source,summary:string,query:string,embed:Embed,userInput?:string){
   if(!current||!isBusinessRequest(source))return
   const cue=cleanUserCue(userInput)
@@ -107,7 +138,9 @@ export function recordBusinessMemory(source:Source,summary:string,query:string,e
     }
   }
 }
+
 let migrating=false
+
 export async function changeMode(mode:MemoryMode,embed:Embed,onProgress?:(done:number,total:number)=>void){
   if(!current||!write)throw Error('记忆尚未加载。')
   if(migrating)throw Error('记忆正在迁移，请稍候。')
@@ -147,6 +180,7 @@ export async function changeMode(mode:MemoryMode,embed:Embed,onProgress?:(done:n
     throw e
   }finally{migrating=false}
 }
+
 export async function retryPending(embed:Embed,onProgress?:(done:number,total:number)=>void){
   const st=current?.assistant||{},s=memorySnapshot(),key=runtimeIndexKey(st)
   if(s.mode!=='vector')return

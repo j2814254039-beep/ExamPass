@@ -1,18 +1,20 @@
-import { summary, day, type ResponseRecord } from './progress.ts'
+import type { ResponseRecord, ChartDay } from '../../type/practice.ts'
+import { day, summary } from './progress.ts'
 
 export const WINDOW_DAYS = 14
+
 const DAY_MS = 86400000
+
 function ordinal(value: string): number {
   const [y,m,d]=value.split('-').map(Number)
   return Date.UTC(y,m-1,d)/DAY_MS
 }
+
 function dateKey(n:number) {
   const date=new Date(n*DAY_MS)
   return date.toISOString().slice(0,10)
 }
-export type ChartDay = {
-  date:string; count:number; correct:number; wrong:number; pending:number; rate:number|null; ms:number
-}
+
 export function dailyWindow(dates: Map<string,ResponseRecord[]>, period:string, start:Date, page:number, now=Date.now()) {
   const keys=[...dates.keys()].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort()
   const today=day(now)

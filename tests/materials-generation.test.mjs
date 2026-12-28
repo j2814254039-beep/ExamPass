@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { generateChapterNotes, saveKey, setAiConfig } from '../src/features/ai/ai.ts'
+import { generateChapterNotes } from '../src/api/chapters.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 import {
   buildChapterGenerationScope,
   chapterOptionsFor,

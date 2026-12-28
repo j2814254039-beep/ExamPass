@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ask,grade,lookupMissingWord,saveKey,setAiConfig } from '../src/features/ai/ai.ts'
+import { ask, grade } from '../src/api/study.ts'
+import { lookupMissingWord } from '../src/api/dictionary.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 import { initialData } from '../src/features/banks/example.ts'
 import { onUsage,updateUsage,summarize } from '../src/features/usage/usage.ts'
 

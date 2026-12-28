@@ -1,4 +1,5 @@
-import { gunzipSync, strFromU8 } from 'fflate'
+import { strFromU8, gunzipSync } from 'fflate'
+import type { DictionaryAdditions } from '../../type/reading.ts'
 
 export function normalizeWord(input: string) {
   return input
@@ -46,6 +47,7 @@ export function readDictionary(bytes: Uint8Array) {
 
 // Unpack once, only when a reader actually looks up a word.
 let search: ReturnType<typeof readDictionary> | undefined
+
 export function offlineLookup(input: string) {
   if (!search) {
     const raw = atob(__DICTIONARY__)
@@ -56,8 +58,6 @@ export function offlineLookup(input: string) {
   return search(input)
 }
 
-// User additions are part of the normal study data, not a bounded lookup cache.
-export type DictionaryAdditions = Record<string, string>
 export const LEGACY_WORD_CACHE = 'exampass_word_cache_v1'
 
 export function normalizeDictionaryAdditions(raw: unknown): DictionaryAdditions {

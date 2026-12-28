@@ -1,10 +1,9 @@
-import { WordLookup } from '../features/dictionary/WordLookup.tsx'
-import { Panel, KeyForm } from '../shared/Panels.tsx'
+import type { AppData, Navigation, Study } from '../type/app.ts'
 import type { ReactNode } from 'react'
-import type { AppData } from './useAppData.ts'
-import type { Navigation } from './useNavigation.ts'
-import type { Study } from './useStudy.ts'
 import { sessionProgress } from '../features/practice/progress.ts'
+import { Panel } from '../components/common/Panel.tsx'
+import { WordLookup } from '../components/dictionary/WordLookup.tsx'
+import { KeyForm } from '../components/settings/KeyForm.tsx'
 
 export function AppDialogs({
   app,

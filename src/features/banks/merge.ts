@@ -1,6 +1,8 @@
-import { additions } from './dedupe.ts'
+import type { Bank } from '../../type/quiz.ts'
+import { sectionOf } from '../../core/sections.ts'
+import { types } from '../../core/defaults.ts'
 import { accountOf } from '../usage/usage.ts'
-import { sectionOf, types, type Bank, type Question } from '../../core/quiz.ts'
+import { additions } from './dedupe.ts'
 
 // Only a local identifier and a compact, explicitly whitelisted outline travel with the task.
 export function mergeTarget(bank: Bank) {
@@ -19,7 +21,6 @@ export function mergeTarget(bank: Bank) {
     },
   }
 }
-export type MergeTarget = ReturnType<typeof mergeTarget>
 
 export function mergeBank(bank: Bank, incoming: Bank): Bank {
   const pages = [...bank.pages]

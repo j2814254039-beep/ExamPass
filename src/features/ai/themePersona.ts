@@ -1,6 +1,6 @@
-import type { Data, ThemeId } from '../../core/quiz.ts'
-
-export type ThemePersona = { label: string; prompt: string }
+import type { ThemePersona } from '../../type/assistant.ts'
+import type { ThemeId } from '../../type/settings.ts'
+import type { Data } from '../../type/data.ts'
 
 const kurisu: ThemePersona = {
   label: '牧濑红莉栖 · 理性傲娇',

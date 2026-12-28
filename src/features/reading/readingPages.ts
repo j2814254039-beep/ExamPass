@@ -1,6 +1,5 @@
+import type { ReadingRange } from '../../type/reading.ts'
 import { markdownParts } from '../../shared/markdown.ts'
-
-export type ReadingRange = { start: number; end: number }
 
 // Keep original offsets so highlights survive paging and reassembly is lossless.
 export function splitReadingPages(text: string, target = 900): ReadingRange[] {

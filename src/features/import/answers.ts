@@ -1,18 +1,9 @@
-import { responseCount, validate, type Page, type Question, type Review } from '../../core/quiz.ts'
-import { LengthLimitError } from '../ai/completion.ts'
+import type { Question, Page, Review } from '../../type/quiz.ts'
+import type { AnswerItem, AnswerRequest, AnswerProgress } from '../../type/import.ts'
 import { estimateTokens, outputTarget } from './budget.ts'
+import { responseCount, validate } from '../../core/quiz.ts'
+import { LengthLimitError } from '../../api/completion.ts'
 
-export type AnswerItem = {
-  id: string
-  type: Question['type']
-  stem: string
-  options: Question['options']
-  left?: Question['left']
-  section?: string
-  explanation?: string
-}
-export type AnswerRequest = (items: AnswerItem[], bankId: string) => Promise<unknown[]>
-export type AnswerProgress = { total: number; checked: number; filled: number; held: number; splits: number }
 type Source = { questions: Question[]; pages: Page[]; review: Review[] }
 
 export const answerPrompt = [

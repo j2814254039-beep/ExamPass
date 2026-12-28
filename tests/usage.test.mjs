@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { beginUsage, measure, money, onUsage, peakAt, summarize, updateUsage } from '../src/features/usage/usage.ts'
-import { ask, grade, saveKey, setAiConfig, testAndFetchModels } from '../src/features/ai/ai.ts'
+import { ask, grade } from '../src/api/study.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
+import { testAndFetchModels } from '../src/api/models.ts'
 import { initialData } from '../src/features/banks/example.ts'
 
 const api = 'https://api.deepseek.com/chat/completions'

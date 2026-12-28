@@ -1,44 +1,6 @@
-import type { Bank } from '../../core/quiz.ts'
+import type { Bank } from '../../type/quiz.ts'
+import type { Usage, Rate, Source } from '../../type/usage.ts'
 
-export type Purpose =
-  | '出题'
-  | '资料导入'
-  | '题库整理'
-  | '章节整理'
-  | '复查出题'
-  | '补充答案'
-  | 'AI 去重'
-  | '题目追问'
-  | '题目解析'
-  | '题目重录'
-  | '资料问答'
-  | '单词查询'
-  | '学习总结'
-  | 'AI 判题'
-  | '生成大纲'
-  | '整理大纲'
-  | '归类题目'
-  | '章节笔记'
-  | '校验模型'
-  | '图片识别'
-  | 'AI 助手'
-  | '记忆整理'
-  | '记忆向量化'
-export type Source = { purpose: Purpose; bankId?: string; question?: number; section?: string; sessionId?: string }
-export type Rate = { input: number; output: number; cached?: number }
-export type Usage = Source & {
-  id: string
-  started: number
-  model: string
-  status: '请求中' | '已返回' | '失败' | '已中断'
-  input?: number
-  cached?: number
-  output?: number
-  total?: number
-  cny?: number
-  usd?: number
-  method?: '服务商返回' | '高峰估算' | '空闲估算' | '自定估算' | '标价估算' | '仅校验'
-}
 export const accountOf = (bank: Bank) => bank.usageId ?? bank.id
 
 // Beijing holiday periods from the State Council calendars. Outside these years
@@ -63,6 +25,7 @@ const holidays: Record<number, number[][]> = {
     [1001, 1007],
   ],
 }
+
 export function peakAt(timestamp: number) {
   const bj = new Date(timestamp + 8 * 3600000)
   const hour = bj.getUTCHours()
@@ -77,9 +40,11 @@ export function peakAt(timestamp: number) {
 function count(n: unknown) {
   return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : undefined
 }
+
 function price(n: unknown) {
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : undefined
 }
+
 const round = (n: number) => Math.round(n * 1e10) / 1e10
 
 export function measure(record: Usage, endpoint: string, raw: unknown, custom?: Rate): Usage {
@@ -140,6 +105,7 @@ export function measure(record: Usage, endpoint: string, raw: unknown, custom?: 
 }
 
 let notify: ((item: Usage) => void) | undefined
+
 export function onUsage(fn: (item: Usage) => void) {
   notify = fn
   return () => {
@@ -210,6 +176,7 @@ export function money(rows: Usage[]) {
   if (!amounts) return s.pending ? '请求中' : s.unknown ? '费用未知' : '¥0.00'
   return (s.estimated ? '约 ' : '') + amounts + (s.unknown ? '（部分）' : '')
 }
+
 export function charge(row: Usage) {
   if (row.status === '请求中') return '请求中'
   return row.method === '仅校验' ? '仅校验' : money([row])

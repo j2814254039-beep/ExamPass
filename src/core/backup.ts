@@ -1,6 +1,5 @@
-import { device, native } from './device.ts'
-
-export type BackupSaveResult = { status:'saved'|'requested'|'cancelled'; fileName:string }
+import type { BackupSaveResult } from '../type/data.ts'
+import { native, device } from '../api/device.ts'
 
 export function backupFileName(now=new Date()) {
   const date=[now.getFullYear(),now.getMonth()+1,now.getDate()].map((n,i)=>String(n).padStart(i===0?4:2,'0')).join('')

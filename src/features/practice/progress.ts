@@ -1,19 +1,9 @@
-import { sectionOf, type Bank, type Entry, type Attempt } from '../../core/quiz.ts'
-export type ResponseRecord = { uid: string; stem: string; attempt: Attempt; at: number; ms: number }
-export type Round = {
-  id: string
-  label: string
-  section: string
-  at: number
-  total: number
-  items: ResponseRecord[]
-  uids?: string[]
-  ended?: number
-  config?: import('./session.ts').SessionConfig
-  batchUsed?: string[]
-}
-export type Run = { id: string; section: string; label: string; ids: number[]; cursor: number; at?: number; config?: import('./session.ts').SessionConfig; batchUsed?: string[] }
+import type { Entry, Bank, Attempt } from '../../type/quiz.ts'
+import { sectionOf } from '../../core/sections.ts'
+import type { Run, Round, SessionConfig, ResponseRecord } from '../../type/practice.ts'
+
 export const lastAnswer = (e?: Entry) => e?.result ?? e?.history?.at(-1)
+
 export function progress(b: Bank, section = 'all') {
   let done = 0,
     correct = 0,
@@ -31,7 +21,9 @@ export function progress(b: Bank, section = 'all') {
   })
   return { total, done, wrong, correct, left: total - done, pending, rate: rate(correct, done - pending) }
 }
+
 export const rate = (correct: number, done: number) => (done ? Math.round((correct * 100) / done) + '%' : '—')
+
 export function validQuestionIds(b: Bank, raw: unknown): number[] {
   if (!Array.isArray(raw)) return []
   const seen = new Set<number>()
@@ -42,9 +34,11 @@ export function validQuestionIds(b: Bank, raw: unknown): number[] {
     return [i]
   })
 }
+
 export function runQuestionIds(b: Bank, run?: Run): number[] {
   return validQuestionIds(b, run?.ids)
 }
+
 export function sessionProgress(b: Bank, run?: Run) {
   const ids = runQuestionIds(b, run)
   const saved = typeof run?.cursor === 'number' ? run.cursor : NaN
@@ -109,7 +103,8 @@ export function roundQuestionIds(b: Bank, round: Round): number[] {
     }),
   )
 }
-export function newRun(b: Bank, ids: number[], label: string, section = 'all', config?: import('./session.ts').SessionConfig, batchUsed?: string[]): Bank {
+
+export function newRun(b: Bank, ids: number[], label: string, section = 'all', config?: SessionConfig, batchUsed?: string[]): Bank {
   const unique = [...new Set(ids)].filter((i) => b.questions[i])
   if (!unique.length) throw Error('没有符合条件的题目')
   const entries = { ...b.entries }
@@ -131,6 +126,7 @@ export function newRun(b: Bank, ids: number[], label: string, section = 'all', c
     run: { id: crypto.randomUUID(), label, section, ids: unique, cursor: unique[0], at: Date.now(), config, batchUsed },
   }
 }
+
 export function record(
   b: Bank,
   i: number,
@@ -187,6 +183,7 @@ export function record(
   if (!run || run.ids.every((x) => entries[x]?.result)) round.ended = at
   return { entries, rounds: [round, ...rounds.filter((r) => r.id !== id)] }
 }
+
 export function summary(items: ResponseRecord[]) {
   const correct = items.filter((x) => x.attempt.correct === true).length
   const pending = items.filter((x) => x.attempt.correct === null).length
@@ -200,10 +197,12 @@ export function summary(items: ResponseRecord[]) {
     ms,
   }
 }
+
 export function duration(ms: number) {
   const s = Math.round(ms / 1000)
   return (s >= 60 ? Math.floor(s / 60) + ' 分 ' : '') + (s % 60) + ' 秒'
 }
+
 export function day(t: number) {
   const d = new Date(t)
   return [

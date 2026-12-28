@@ -1,6 +1,8 @@
+import type { ReplyLimit } from '../../type/settings.ts'
+
 export const replyLimits = [1024, 1600, 2048, 4096, 8192, 16384, 32768, 65536]
+
 export const defaultReplyLimit = 4096
-export type ReplyLimit = number | 'auto'
 
 // 'auto' omits the API parameter. The provider may still impose its own default.
 export function materialReplyLimit(value: unknown): ReplyLimit {

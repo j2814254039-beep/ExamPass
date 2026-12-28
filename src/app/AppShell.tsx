@@ -1,25 +1,26 @@
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import type { Tab, PageView, Navigation } from '../type/app.ts'
 import {
   BookOpen,
-  Bookmark,
-  FolderOpen,
   Home,
   Layers,
+  FolderOpen,
   MessageCircle,
+  Bookmark,
+  Wallet,
   Plus,
   Settings as Gear,
-  Wallet,
 } from 'lucide-react'
-import type { Data, ThemeId } from '../core/quiz.ts'
-import type { BackgroundTask } from '../features/import/tasks.ts'
-import { HighlightPaletteContext } from '../features/reading/Annotations.tsx'
-import { readingStyle } from '../features/reading/Reading.tsx'
-import { UsageView } from '../features/usage/UsageView.tsx'
-import { charge, money } from '../features/usage/usage.ts'
-import { Logo } from '../themes/Artwork.tsx'
-import { LabTerminal } from '../themes/LabMeter.tsx'
-import { LaunchMotion, WorldlineMotion } from '../themes/Motion.tsx'
-import type { Navigation, PageView, Tab } from './useNavigation.ts'
+import type { Data } from '../type/data.ts'
+import { type Dispatch, type SetStateAction, type ReactNode, useState, useRef, useEffect } from 'react'
+import type { BackgroundTask } from '../type/tasks.ts'
+import type { ThemeId } from '../type/settings.ts'
+import { HighlightPaletteContext } from '../components/reading/Annotations.tsx'
+import { readingStyle } from '../features/reading/appearance.ts'
+import { LaunchMotion, WorldlineMotion } from '../components/themes/Motion.tsx'
+import { Logo } from '../components/themes/Artwork.tsx'
+import { LabTerminal } from '../components/themes/LabMeter.tsx'
+import { money, charge } from '../features/usage/usage.ts'
+import { UsageView } from '../pages/UsageView.tsx'
 
 const tabs: readonly [Tab, typeof BookOpen, string][] = [
   ['首页', Home, 'main'],

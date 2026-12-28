@@ -1,9 +1,13 @@
 type Path = (string | number)[]
+
 type Piece = { key: string; sub: number; order: number; text: string; heading: boolean; score: number }
 
 const TITLE = /^(?:title|name|section|heading|label|subject|章节|标题|主题|考点|知识点)$/i
+
 const GENERIC = /(?:这一章|这一节|本章|这章|全章|整章|本节|这节|整节|第\s*[0-9一二三四五六七八九十百]+\s*[章节讲]|讲了什么|讲什么|有哪些|有什么|是什么|怎么理解|如何理解|介绍一下|解释一下|整理|讲解|说明|告诉我|说说|看看|整体|概览|大纲|总结|概括|梳理|复习|小结|框架|核心|重点|要点|主要|内容|知识脉络|知识点|考点|高频|掌握|概念|定义|怎么|如何|为什么|哪些|什么|帮我|请问|一下|东西)/g
+
 const STOP_CHARS = new Set('的了是在和与及或中对为把被有吗呢么怎哪什这那请帮我你它他她个些种里上下中时地得着过并而就都也还很更最'.split(''))
+
 const STOP_WORDS = new Set(['what', 'how', 'why', 'the', 'this', 'that', 'chapter', 'section', 'summary', 'overview', 'explain', 'please', 'about', 'and', 'for', 'with', 'is', 'are', 'of', 'to', 'in', 'on', 'an', 'a', 'tell', 'me', 'give', 'main', 'points', 'content', 'key', 'important'])
 
 const pathKey = (path: Path) => JSON.stringify(path)

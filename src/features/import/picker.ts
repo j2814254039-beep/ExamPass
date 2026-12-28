@@ -1,20 +1,24 @@
-import { readFile, textPages } from './files.ts'
-import type { Page } from '../../core/quiz.ts'
+import type { Picked, SourceDoc } from '../../type/import.ts'
+import type { Page } from '../../type/quiz.ts'
+import { textPages, readFile } from './files.ts'
 
-export type Picked = { path: string; file: () => Promise<File> }
-export type SourceDoc = { path: string; pages: Page[]; error?: string }
 export const accept = '.pptx,.pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp,.bmp'
+
 function imageType(path: string) {
   const ext = path.match(/\.(png|jpe?g|webp|bmp)$/i)?.[1]?.toLowerCase()
   return ext ? 'image/' + (ext === 'jpg' ? 'jpeg' : ext) : ''
 }
+
 export const isImageFile = (path: string) => !!imageType(path)
+
 export const supported = (path: string) =>
   /\.(pptx|pdf|docx|txt|md|png|jpe?g|webp|bmp)$/i.test(path) &&
   !path.split('/').some((p) => p.startsWith('.') || p.startsWith('~$'))
+
 export function fromFiles(files: FileList) {
   return Array.from(files, (f) => ({ path: f.webkitRelativePath || f.name, file: async () => f }))
 }
+
 export async function dropped(files: DataTransfer) {
   const fallback = fromFiles(files.files)
   const entries = Array.from(files.items, (item) => item.webkitGetAsEntry?.())
@@ -40,6 +44,7 @@ export async function dropped(files: DataTransfer) {
   for (const e of entries) if (e) await visit(e)
   return list
 }
+
 export async function readDocuments(
   files: Picked[],
   existing: SourceDoc[],
@@ -107,9 +112,13 @@ export async function readDocuments(
 }
 
 type FolderBridge = { chooseFolder: () => void; nextBlock: (i: number) => string; releaseFolder: () => void }
+
 type FolderHost = { ExamPass?: FolderBridge; folderPicked?: (paths: string[] | null, error?: string) => void }
+
 const host = globalThis as FolderHost
+
 export const androidFolder = !!host.ExamPass?.chooseFolder
+
 export function chooseAndroidFolder(): Promise<Picked[]> {
   const bridge = host.ExamPass!
   return new Promise((resolve, reject) => {
@@ -139,6 +148,7 @@ export function chooseAndroidFolder(): Promise<Picked[]> {
     bridge.chooseFolder()
   })
 }
+
 export function releaseFolder() {
   host.ExamPass?.releaseFolder?.()
 }

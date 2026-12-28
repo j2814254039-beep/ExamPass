@@ -1,16 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import {
-  ask,
-  chatWithAssistant,
-  generateChapterNotes,
-  grade,
-  processJob,
-  saveKey,
-  setAiConfig,
-  studyContextAsk,
-} from '../src/features/ai/ai.ts'
+import { ask, grade, studyContextAsk } from '../src/api/study.ts'
+import { chatWithAssistant } from '../src/api/assistant.ts'
+import { generateChapterNotes } from '../src/api/chapters.ts'
+import { processJob } from '../src/api/questions.ts'
+import { saveKey, setAiConfig } from '../src/api/config.ts'
 import { instruction, prepare } from '../src/features/import/batch.ts'
 import { example, initialData } from '../src/features/banks/example.ts'
 import {

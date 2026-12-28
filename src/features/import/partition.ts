@@ -1,22 +1,31 @@
+import type { Page } from '../../type/quiz.ts'
+import { answerHeading } from './localExtract.ts'
+import type { Part } from '../../type/import.ts'
 import { estimateTokens, outputTarget } from './budget.ts'
-import { answerHeading, type Page } from '../../core/quiz.ts'
 
 // These are batching hints, never requirements for accepting a question.
 const maxChars = 9000
+
 const maxQuestions = 12
+
 const start =
   /^(?:(?:question\s*|q\s*|题\s*)(\d+)\b|第\s*(\d+)\s*题|(\d+)(?:[、．)）:：]|\.(?!\d))|题目[：:])/i
+
 const sectionHeading =
   /^(?:#{1,6}\s+|第[一二三四五六七八九十百\d]+[章篇节]|[一二三四五六七八九十]+[、.．]|(?:chapter|section|unit)\s+\w+)/i
+
 const sharedHeading =
   /(?:共用题干|共用材料|阅读(?:以下|下列|下面)|根据(?:以下|下面|下列)(?:材料|短文|资料)|read the following|questions?\s*\d+\s*[-–~至]\s*\d+\s+(?:refer|are based))/i
+
 const answer = /^(?:Answer|答案|参考答案|Solution)\s*[:：]/i
+
 const tableHeader = /^(?:题号|questions?|no\.?)\s*[：:]?\s*[|\s]+(\d+(?:[|\s]+\d+)+)[|\s]*$/i
+
 const tableAnswers = /^(?:参考答案|答案|answers?|key)\s*[：:]?\s*[|\s]+(.+)$/i
+
 const keyEntry = /(?:^|[ \t]+)(\d+)[.、．)）：:]\s*(.+?)(?=[ \t]+\d+[.、．)）：:]|$)/g
 
 type Line = { page: Page; text: string; number?: string; question?: boolean; answer?: boolean }
-export type Part = { pages: Page[]; body: Page[]; numbers: string[]; warning?: string; shared?: string }
 
 function scan(pages: Page[], materialOnly: boolean) {
   const lines: Line[] = []

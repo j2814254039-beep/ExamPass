@@ -2,17 +2,19 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { example, initialData } from '../src/features/banks/example.ts'
 import {
-  ask,
-  grade,
+  setActiveKeySlot,
   saveKey,
   hasKey,
-  processJob,
   normalizeApiUrl,
   modelsUrl,
   embeddingsUrl,
   setAiConfig,
-  testAndFetchModels,
-} from '../src/features/ai/ai.ts'
+} from '../src/api/config.ts'
+import { recognizeImageToText } from '../src/api/images.ts'
+import { createEmbedding } from '../src/api/embedding.ts'
+import { ask, grade } from '../src/api/study.ts'
+import { processJob } from '../src/api/questions.ts'
+import { testAndFetchModels } from '../src/api/models.ts'
 test('DeepSeek request boundary and failure responses', async (t) => {
   setAiConfig()
   const { pages, questions } = example()
@@ -112,23 +114,23 @@ test('custom AI channel URL, model, sampling params and system persona prompt', 
 })
 
 test('a new channel or embedding key never silently borrows the default credential',async t=>{
- const ai=await import('../src/features/ai/ai.ts')
- await ai.saveKey('sample-default','default')
- ai.setActiveKeySlot('separate')
+
+ await saveKey('sample-default','default')
+ setActiveKeySlot('separate')
  const mock=t.mock.method(globalThis,'fetch',async()=>Response.json({data:[]}))
  try{
-   assert.equal(await ai.hasKey(),false)
-   await assert.rejects(ai.testAndFetchModels(),/保存 API Key/)
-   await assert.rejects(ai.recognizeImageToText('data:,','test.png'),/API Key/)
-   assert.equal(await ai.createEmbedding('sample',{slot:'embedding'}),undefined)
+   assert.equal(await hasKey(),false)
+   await assert.rejects(testAndFetchModels(),/保存 API Key/)
+   await assert.rejects(recognizeImageToText('data:,','test.png'),/API Key/)
+   assert.equal(await createEmbedding('sample',{slot:'embedding'}),undefined)
    assert.equal(mock.mock.callCount(),0)
-   await ai.saveKey('sample-other')
-   await ai.testAndFetchModels()
+   await saveKey('sample-other')
+   await testAndFetchModels()
    assert.equal(mock.mock.calls[0].arguments[1].headers.Authorization,'Bearer sample-other')
-   await ai.saveKey('')
-   assert.equal(await ai.hasKey(),false)
+   await saveKey('')
+   assert.equal(await hasKey(),false)
  }finally{
-   ai.setActiveKeySlot()
-   await ai.saveKey('')
+   setActiveKeySlot()
+   await saveKey('')
  }
 })

@@ -1,17 +1,13 @@
-export type MarkdownKind = 'text'|'code'|'block'|'bold'|'italic'|'strike'|'heading'|'quote'|'list'|'rule'|'link'|'table'|'formula'
-export type MarkdownPart = {
-  start:number; end:number; kind:MarkdownKind; level?:number; language?:string; marker?:string;
-  children?:MarkdownPart[]; rows?:MarkdownPart[][]; destination?:string;
-  /** Display formulas stay literal and use their own block spacing. */
-  block?:boolean
-  /** Includes syntax delimiters, for lossless page boundaries. */
-  rawStart?:number; rawEnd?:number
-}
+import type { MarkdownKind, MarkdownPart, CodeToken } from '../type/markdown.ts'
+
 type Range = {start:number;end:number}
+
 type FormulaRange = Range & {block:boolean}
+
 function part(start:number,end:number,kind:MarkdownKind,extra:Partial<MarkdownPart>={}):MarkdownPart {
   return {start,end,kind,...extra}
 }
+
 function formulaOpen(raw:string,i:number){
  if(raw[i]==='$')return raw[i+1]==='$'&&raw[i+2]!=='$'?{closer:'$$',length:2,block:true}:undefined
  if(raw[i]!=='\\')return
@@ -21,6 +17,7 @@ function formulaOpen(raw:string,i:number){
  const brace=raw.indexOf('}',i+7),env=raw.slice(i+7,brace)
  if(brace>i+7&&/^[A-Za-z*]+$/.test(env))return {closer:`\\end{${env}}`,length:brace+1-i,block:false}
 }
+
 function scanFormulas(raw:string):FormulaRange[] {
  const out:FormulaRange[]=[],marker=/[$\\]/g
  for(let m;(m=marker.exec(raw));){
@@ -44,11 +41,13 @@ function scanFormulas(raw:string):FormulaRange[] {
  }
  return out
 }
+
 function maskFormulas(raw:string,ranges:FormulaRange[]){
   let out='',pos=0
   for(const r of ranges){out+=raw.slice(pos,r.start)+'\uE000'.repeat(r.end-r.start);pos=r.end}
   return ranges.length?out+raw.slice(pos):raw
 }
+
 function inline(text:string,start:number,end:number):MarkdownPart[] {
   const out:MarkdownPart[]=[]
   const raw=text.slice(start,end)
@@ -88,12 +87,17 @@ function inline(text:string,start:number,end:number):MarkdownPart[] {
   emit(pos,raw.length)
   return out
 }
+
 function linesOf(text:string,start=0,end=text.length):Range[]{
   return [...text.slice(start,end).matchAll(/[^\n]*(?:\n|$)/g)].filter(m=>m[0].length).map(m=>({start:start+m.index!,end:start+m.index!+m[0].length}))
 }
+
 const codeLike=(s:string)=>/^(?:#include\b|import\s|(?:public |private |static )*(?:class|def|function|const|let|var|int|void|String|return|if|for|while)\b|[{};]+$|[A-Za-z_$][\w.$]*(?:\s*\(|\s*=))/.test(s)&&!/[。！？]/.test(s)
+
 const strongCode=(s:string)=>/^(?:#include\s*[<"]|(?:int|void|long|float|double|const|let|var|return|String)\b.*[;{}]|(?:def|class|function)\s+\w+.*[:{]|[\w.$]+\s*\(.*\);\s*$)/.test(s)&&!/[。！？]/.test(s)
+
 const trimEnd=(text:string,r:Range)=>r.end-(text.slice(r.start,r.end).match(/\r?\n$/)?.[0].length??0)
+
 function blockFormula(lines:Range[],i:number,r:Range,s:string,clean:(r:Range)=>string){
  let lead=0
  while(lead<4&&s[lead]===' ')lead++
@@ -109,6 +113,7 @@ function blockFormula(lines:Range[],i:number,r:Range,s:string,clean:(r:Range)=>s
   return {part:part(openerStart,end+closer.length,'formula',{block:true,rawStart:r.start,rawEnd:j===i?r.end:lines[j].end}),next:j+1}
  }
 }
+
 function cells(text:string,r:Range):MarkdownPart[]{
   const end=trimEnd(text,r), raw=text.slice(r.start,end)
   let a=raw.startsWith('|')?1:0
@@ -124,6 +129,7 @@ function cells(text:string,r:Range):MarkdownPart[]{
   }
   return result
 }
+
 /** Safe, offline Markdown display layer. Source ranges anchor annotations and pagination.
  * Raw HTML and images remain literal; only recognized formatting is transformed. */
 export function markdownParts(text:string,forceCode=false):MarkdownPart[] {
@@ -190,7 +196,6 @@ export function markdownParts(text:string,forceCode=false):MarkdownPart[] {
   return out
 }
 
-export type CodeToken={start:number;end:number;kind:'comment'|'string'|'keyword'|'number'|'plain'}
 /** Cheap lexical coloring, not a language interpreter; text is never executed. */
 export function codeTokens(text:string,start=0,end=text.length):CodeToken[]{
   const raw=text.slice(start,end), out:CodeToken[]=[]
