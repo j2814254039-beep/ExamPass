@@ -1,7 +1,8 @@
+import { styledPptText } from './pptText.ts'
 import CFB from 'cfb'
+import { pptEquations, drawingText, type PptRecord as RecordRange } from './pptEquations.ts'
 
 // [MS-PPT] PowerPoint 97–2003. All offsets below refer to the PowerPoint Document stream.
-type RecordRange = { type: number; instance: number; start: number; end: number }
 
 const invalid = '无法读取旧版 PPT。请检查文件是否损坏，或另存为 PPTX 后重试。'
 const encrypted = '此 PPT 已加密，请移除密码后重新导入。'
@@ -81,7 +82,7 @@ function readSlides(data: Uint8Array, latest: number) {
     pos = previous
   }
 
-  function text(atom: RecordRange) {
+  function text(atom: RecordRange, style?: RecordRange) {
     const bytes = data.subarray(atom.start, atom.end)
     // TextBytesAtom stores the low byte of each UTF-16 character.
     let value = ''
@@ -90,27 +91,19 @@ function readSlides(data: Uint8Array, latest: number) {
       for (let i = 0; i < bytes.length; i += 8192)
         value += String.fromCharCode(...bytes.subarray(i, i + 8192))
     }
+    if (style && value) value = styledPptText(value, data.subarray(style.start, style.end))
     return value
       .replace(/\r\n?|\v/g, '\n')
       .replace(/\0/g, '')
+      .replace(/\uf0a2/g, '′')
+      .replace(/\uf02c/g, ',')
       .trim()
-  }
-
-  // Walk only the drawing, groups, shapes and client text boxes, never embedded objects.
-  function drawing(parent: RecordRange, lines: string[], depth = 0) {
-    if (depth > 64) throw Error(invalid)
-    for (const child of children(parent)) {
-      if ([1036, 0xf002, 0xf003, 0xf004, 0xf00d].includes(child.type)) drawing(child, lines, depth + 1)
-      else if (parent.type === 0xf00d) {
-        const value = text(child)
-        if (value) lines.push(value)
-      }
-    }
   }
 
   const doc = record(offsets.get(docId))
   if (doc.type !== 1000) throw Error(invalid)
   // SlideListWithText instance 0 is in presentation order. 1 and 2 are masters and notes.
+  const equation = pptEquations(doc, data, children, (id) => record(offsets.get(id)))
   const slides: string[] = []
   const seen = new Set<number>()
   for (const list of children(doc)) {
@@ -119,7 +112,7 @@ function readSlides(data: Uint8Array, latest: number) {
     let lines: string[] = []
     function finish() {
       if (!slide) return
-      drawing(slide, lines)
+      for (const line of drawingText(slide, view, children, text, equation)) lines.push(line)
       slides.push(lines.join('\n'))
     }
     for (const atom of children(list)) {

@@ -105,6 +105,7 @@ const licenses = [
   'react-dom/LICENSE',
   'scheduler/LICENSE',
   'lucide-react/LICENSE',
+  'katex/LICENSE',
   'fflate/LICENSE',
   'cfb/LICENSE',
   'adler-32/LICENSE',

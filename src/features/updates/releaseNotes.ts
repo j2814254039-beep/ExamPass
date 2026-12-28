@@ -2,6 +2,15 @@ import type { ReleaseNote } from '../../type/updates.ts'
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.16',title:'高数课件导入与公式排版',
+    announcement:'旧版 PPT 中的常见嵌入公式现在可以随题干一起导入。之前漏掉公式的题目需要重新导入原课件。',
+    added:[
+      '支持读取部分公式编辑器和 MathType 对象，按页面位置拼接题干与公式。',
+      '题目、资料和 AI 解析可离线排版分式、根号、上下标和积分。图片里的公式仍需单独识别。',
+    ],
+    fixed:['部分缺少方程的题目会转入待核对，避免只有引导语的题干进入练习。'],
+  },
+  {
     version:'0.5.15',title:'支持导入旧版 PPT 课件',
     announcement:'现在可以直接导入 .ppt 课件，无需转换为 .pptx。选好幻灯片后，就能提取题目或整理复习资料。',
     added:[

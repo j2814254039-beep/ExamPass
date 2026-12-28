@@ -430,6 +430,14 @@ dialog:has(.dictionary) {
 .md-rule{display:block;height:1px;margin:.85em 0;background:var(--md-border)}
 .md-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .md-formula{font-family:'Cambria Math','STIX Two Math','Times New Roman',serif;white-space:pre-wrap}
+.md-formula[data-display="inline"]:has(.md-formula-content){display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle;scrollbar-width:thin}
+.md-formula-content{display:inline-block;position:relative;width:max-content;white-space:normal;line-height:normal;letter-spacing:normal}
+.md-formula-math{position:relative;pointer-events:none;user-select:none}
+/* The transparent source receives native selections and keeps study highlights behind the math. */
+.md-formula-source{position:absolute;inset:0;overflow:clip;white-space:pre;text-align:left;user-select:all;-webkit-text-fill-color:transparent}
+.md-formula-source [data-highlight]::before{content:"";position:absolute;inset:0;background:var(--highlight)}
+.md-formula-source [data-mark-style="underline"]::before{background:none;border-bottom:2px solid var(--highlight)}
+.study-text .md-formula-source [data-mark-style="underline"]{text-decoration:none}
 .md-formula[data-display="block"]{display:block;min-width:0;max-width:100%;margin:.7em 0;padding:.55em .8em;border:1px solid var(--md-border);border-radius:8px;background:var(--md-bg);overflow-x:auto;white-space:pre;overflow-wrap:normal;text-align:center}
 .md-table-scroll{overflow-x:auto;white-space:normal}
 .md-table{display:table;border-collapse:separate;border-spacing:0;width:100%;min-width:max-content;font-size:.92em;line-height:1.55}

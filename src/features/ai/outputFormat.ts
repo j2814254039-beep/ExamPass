@@ -6,6 +6,7 @@ const markdownLayoutRule =
 export const proseFormatRule =
   '回复排版（Markdown，按篇幅自适应）：' +
   markdownLayoutRule +
+  '数学表达式用 $...$ 包裹，独立公式用 $$...$$，保留分式、根号、积分上下限和上下标。不要用行内代码或代码块包裹公式。' +
   ' Markdown 只改善可读性，不得改变任务范围、事实、出处、人设或安全限制。'
 
 export function jsonTextFieldsRule(markdownFields: string, plainFields: string) {

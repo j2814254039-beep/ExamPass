@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.15 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.16 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
@@ -125,6 +125,10 @@ flowchart TD
 ---
 
 ## 4. 资料导入、后台出题与合并去重
+
+**旧版 PPT 公式**　[ppt.ts](../src/features/import/ppt.ts) 解析幻灯片与对象索引。[pptEquations.ts](../src/features/import/pptEquations.ts) 按形状引用找到嵌入对象，再将文字和公式按坐标排回同一行。[equation.ts](../src/features/import/equation.ts) 读取 Equation Native 中常见的 MTEF 3 和 5 结构，[pptText.ts](../src/features/import/pptText.ts) 处理文本框里的上下标。遇到暂不支持的公式结构会留下核对提示。图片里的公式仍需单独识别，旧题库已丢失的公式需要从原文件重新导入。
+
+**公式展示**　[MarkdownFormula.tsx](../src/components/common/MarkdownFormula.tsx) 使用 KaTeX 在本机生成 MathML，保留原始公式用于复制和标注。无法排版的内容回退到原文。公式渲染和课件文件解析相互独立。
 
 ### 4.1 业务与模块调用链
 
