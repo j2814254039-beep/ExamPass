@@ -11,7 +11,16 @@ try{
   page.setDefaultTimeout(15000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(()=>{
+  const java='@ConfigurationProperties(prefix = "app")\npublic class AppProperties {\n    private String applicationConfigurationPropertyName;\n}'
+  const reply=[
+    '**可复用解析**：这题答案选 **A**。`@ConfigurationProperties` 在 Spring Boot 中用来做**配置属性批量绑定**。',
+    '举个简短的例子：',
+    '```yaml','app:','  name: demo','  port: 8080','```',
+    '```java',java,'```',
+    '长标识符 `AppProperties.applicationConfigurationPropertyName`',
+    '| 属性名称 | 示例 | 说明 |','|---|---|---|','| applicationConfigurationPropertyName | demo | 配置属性名称 |',
+  ].join('\n')
+  await page.addInitScript(content=>{
     window.requests=[];window.aiCalls=0
     window.ExamPass={send(raw){
       const m=JSON.parse(raw)
@@ -20,9 +29,9 @@ try{
     }}
     window.finishExplanation=()=>{
       const request=window.requests.shift()
-      window.examReply(request.id,200,JSON.stringify({choices:[{finish_reason:'stop',message:{content:'**可复用解析**：栈的特点是后进先出。'}}],usage:{prompt_tokens:100,completion_tokens:30}}))
+      window.examReply(request.id,200,JSON.stringify({choices:[{finish_reason:'stop',message:{content}}],usage:{prompt_tokens:100,completion_tokens:30}}))
     }
-  })
+  },reply)
   const click=name=>page.getByRole('button',{name,exact:true}).click()
   await page.goto(pathToFileURL('dist/ExamPass.html').href)
   await click('跳过引导')
@@ -49,6 +58,24 @@ try{
   await click('上一题')
   await explanation.getByText('可复用解析',{exact:false}).waitFor()
   await explanation.getByText('解析生成',{exact:false}).waitFor()
+  assert.equal(await explanation.locator('.md-block').count(),2)
+  for (const width of [390,320,1280]) {
+    await page.setViewportSize({width,height:850})
+    if(width===390) {
+      await explanation.evaluate(el=>window.scrollBy({top:el.getBoundingClientRect().top-140,behavior:'instant'}))
+      await page.screenshot({path:'release/explanation-wrap-390.png'})
+    }
+    const overflow=await explanation.evaluate(el=>{
+      const elements=[document.documentElement,el,...el.querySelectorAll('p, .md-paragraph, .md-codebar, .md-block')]
+      return elements.filter(node=>node.scrollWidth>node.clientWidth+1)
+        .map(node=>[node.className||node.tagName,node.clientWidth,node.scrollWidth])
+    })
+    assert.deepEqual(overflow,[],`解析在 ${width}px 下溢出 ${JSON.stringify(overflow)}`)
+  }
+  await page.setViewportSize({width:390,height:850})
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async x=>window.copiedCode=x}}))
+  await explanation.getByRole('button',{name:'复制代码'}).last().click()
+  assert.equal(await page.evaluate(()=>window.copiedCode),java+'\n')
   assert.equal(await page.getByRole('button',{name:'生成 AI 解析'}).count(),0)
   await page.waitForFunction(async()=>{
     const db=await new Promise(resolve=>{const r=indexedDB.open('exampass');r.onsuccess=()=>resolve(r.result)})

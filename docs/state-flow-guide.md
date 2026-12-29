@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.18 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.19 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
@@ -241,6 +241,7 @@ stateDiagram-v2
 - 作答与判题：[PracticeView.tsx](../src/pages/PracticeView.tsx) → [usePractice.ts](../src/hooks/usePractice.ts)（`choose` / `submit` / `finish`）→ [quiz.ts](../src/core/quiz.ts)（`correctAnswer`）或 [study.ts](../src/api/study.ts)（`grade`）→ [progress.ts](../src/features/practice/progress.ts)（`record`）
 - 计时与答题卡：[useQuestionTimer.ts](../src/hooks/useQuestionTimer.ts)、[AnswerSheet.tsx](../src/components/practice/AnswerSheet.tsx)、[HistoryCharts.tsx](../src/components/practice/HistoryCharts.tsx)
 - **解析生成与作答反馈解耦**：[AnswerFeedback.tsx](../src/components/practice/AnswerFeedback.tsx) → [generateQuestionExplanation](../src/api/study.ts) → [questionExplanation.ts](../src/features/practice/questionExplanation.ts)（`saveGeneratedExplanation` 校验题目身份后写入 `Question.explanation`）
+- **答案与解析排版**　[study.css](../src/features/practice/study.css) 限制反馈区的列宽，长标识符和代码在卡片内自动换行。复制代码时仍读取原文，宽表格与公式可在各自区域内横向滚动。
 - **单题重录**：[QuestionReimport.tsx](../src/components/practice/QuestionReimport.tsx) + [questionReimport.ts](../src/features/practice/questionReimport.ts)（支持按原文引用重提取并核对替换单题）
 
 ---

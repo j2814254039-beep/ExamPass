@@ -2,6 +2,12 @@ import type { ReleaseNote } from '../../type/updates.ts'
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.19',title:'练习解析自动换行',
+    announcement:'长代码和英文标识符会在解析卡片内自动换行，复制时保留原始格式。',
+    added:[],
+    fixed:['修复长代码撑宽答案和解析区域、导致练习页面左右滑动的问题。'],
+  },
+  {
     version:'0.5.18',title:'版本更新记录可折叠',
     announcement:'设置里的版本更新记录默认收起，点击标题即可查看。',
     added:['从首页提醒或启动公告查看更新日志时，会直接展开并定位到版本记录。'],
