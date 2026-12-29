@@ -11,7 +11,7 @@ export function reimportPages(q: Question, pages: Page[]): Page[] {
 }
 
 export function reimportFingerprint(q: Question) {
-  return JSON.stringify([explanationFingerprint(q),q.section,q.explanation,q.display])
+  return JSON.stringify([explanationFingerprint(q),q.explanation,q.display])
 }
 
 export function validateReimport(raw: unknown, old: Question, pages: Page[]): Question {

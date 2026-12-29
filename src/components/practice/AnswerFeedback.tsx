@@ -37,7 +37,7 @@ export function AnswerFeedback({
     if (q.explanation.text.trim() || task.state.busy) return
     if (!ready) {onSettings();return}
     await task.run(async()=>{
-      const explanation = await generateQuestionExplanation(q,bank.pages,accountOf(bank),current.index)
+      const explanation = await generateQuestionExplanation(q,bank,current.index)
       onSaveExplanation(explanation)
     },message)
   }

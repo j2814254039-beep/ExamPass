@@ -1,7 +1,7 @@
 import { type useUpdates, current } from '../../hooks/useUpdates.ts'
-import { downloadPage, repositories, isNewer } from '../../features/updates/updates.ts'
-import { native } from '../../api/device.ts'
-import { ArrowUpRight, BellRing, RefreshCw, Megaphone, History, ChevronDown } from 'lucide-react'
+import { downloadPage, installerURL, repositories, isNewer } from '../../features/updates/updates.ts'
+import { native, nativePlatform } from '../../api/device.ts'
+import { ArrowUpRight, BellRing, Download, RefreshCw, Megaphone, History, ChevronDown } from 'lucide-react'
 import { releaseNotes, releaseFor } from '../../features/updates/releaseNotes.ts'
 import type { ReleaseNote } from '../../type/updates.ts'
 import { useState } from 'react'
@@ -18,6 +18,21 @@ function UpdateLink({ label, href = downloadPage }: { label: string; href?: stri
   )
 }
 
+function InstallUpdate({ version }: { version: string }) {
+  const platform = nativePlatform ?? (/Android/i.test(navigator.userAgent) ? 'android'
+    : /Windows NT/i.test(navigator.userAgent) ? 'windows' : undefined)
+  if (!platform) return <>
+    <UpdateLink label="下载 Android 版" href={installerURL(version, 'android')} />
+    <UpdateLink label="下载 Windows 版" href={installerURL(version, 'windows')} />
+  </>
+  return (
+    <a className="update-install" href={installerURL(version, platform)}
+      target={native ? '_self' : '_blank'} rel="noopener noreferrer">
+      <Download size={17} aria-hidden="true" />立即更新
+    </a>
+  )
+}
+
 export function UpdateNotice({ updates, openLog }: Props & {openLog?:()=>void}) {
   const { prefs, latest, available, change } = updates
   if (!prefs.auto || !available || prefs.skipped === latest) return null
@@ -28,7 +43,7 @@ export function UpdateNotice({ updates, openLog }: Props & {openLog?:()=>void}) 
         ExamPass {latest} 已发布
       </strong>
       <div className="update-options">
-        <UpdateLink label="前往下载" />
+        <InstallUpdate version={latest} />
         {openLog&&<button type="button" className="link" onClick={openLog}>更新日志</button>}
         <button className="link" onClick={() => change({ skipped: latest })}>
           跳过此版本
@@ -68,7 +83,12 @@ export function UpdateSettings({ updates }: Props) {
             {available && prefs.auto && latest === prefs.skipped ? '，已跳过此版本的首页提醒' : ''}
           </p>
         )}
-        {(failed || available) && <UpdateLink label={failed ? '打开下载页' : '前往下载'} />}
+        {failed && <UpdateLink label="打开下载页" />}
+        {available && <>
+          <InstallUpdate version={latest} />
+          <UpdateLink label="备用下载页" />
+          <small>下载完成后，请打开安装包并按系统提示确认安装。</small>
+        </>}
       </div>
       <label className="update-toggle">
         <input

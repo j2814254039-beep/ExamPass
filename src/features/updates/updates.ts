@@ -4,6 +4,13 @@ export const downloadPage = 'https://orzzz.ltd/exampass/'
 
 export const versionURL = downloadPage + 'version.json'
 
+// Use the filenames produced by scripts/download.mjs. Never accept URLs from version.json.
+export function installerURL(version: string, platform: 'android' | 'windows') {
+  if (!validVersion(version)) throw Error('无效的安装包版本号')
+  const suffix = platform === 'android' ? 'android.apk' : 'windows-x64.exe'
+  return downloadPage + 'ExamPass-' + version + '-' + suffix
+}
+
 export const repositories = {
   GitHub: 'https://github.com/j2814254039-beep/ExamPass',
   Gitee: 'https://gitee.com/itMy_go/exam-pass',

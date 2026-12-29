@@ -28,7 +28,8 @@ if (host.ExamPass?.tap && typeof document !== 'undefined') {
 
 const webview = host.chrome?.webview
 
-export const native = Boolean(host.ExamPass || webview)
+export const nativePlatform = host.ExamPass ? 'android' : webview ? 'windows' : undefined
+export const native = Boolean(nativePlatform)
 
 const waiting = new Map<number, (result: { status: number; body: string }) => void>()
 

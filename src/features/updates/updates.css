@@ -52,6 +52,19 @@
   accent-color: var(--accent);
   margin: 0;
 }
+.update-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 15px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: var(--control-radius, 9px);
+  background: var(--accent);
+  color: var(--on-accent, white);
+  text-decoration: none;
+}
 .update-link {
   color: var(--accent);
   font-size: 15px;

@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.19 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.20 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
@@ -241,6 +241,7 @@ stateDiagram-v2
 - 作答与判题：[PracticeView.tsx](../src/pages/PracticeView.tsx) → [usePractice.ts](../src/hooks/usePractice.ts)（`choose` / `submit` / `finish`）→ [quiz.ts](../src/core/quiz.ts)（`correctAnswer`）或 [study.ts](../src/api/study.ts)（`grade`）→ [progress.ts](../src/features/practice/progress.ts)（`record`）
 - 计时与答题卡：[useQuestionTimer.ts](../src/hooks/useQuestionTimer.ts)、[AnswerSheet.tsx](../src/components/practice/AnswerSheet.tsx)、[HistoryCharts.tsx](../src/components/practice/HistoryCharts.tsx)
 - **解析生成与作答反馈解耦**：[AnswerFeedback.tsx](../src/components/practice/AnswerFeedback.tsx) → [generateQuestionExplanation](../src/api/study.ts) → [questionExplanation.ts](../src/features/practice/questionExplanation.ts)（`saveGeneratedExplanation` 校验题目身份后写入 `Question.explanation`）
+- **本题主题**　生成解析时，`questionTopicContext` 将题库名、章节、来源文件名和最多三个同章且关联本题出处页的知识点标题放入同一次请求。模型依据题干与引用原文解释，主题用于区分不同课程里的同名术语。不会附加其他题目列表或章节笔记正文。
 - **答案与解析排版**　[study.css](../src/features/practice/study.css) 限制反馈区的列宽，长标识符和代码在卡片内自动换行。复制代码时仍读取原文，宽表格与公式可在各自区域内横向滚动。
 - **单题重录**：[QuestionReimport.tsx](../src/components/practice/QuestionReimport.tsx) + [questionReimport.ts](../src/features/practice/questionReimport.ts)（支持按原文引用重提取并核对替换单题）
 
@@ -329,6 +330,8 @@ flowchart LR
 ## 8. 构建、版本同步与发布部署流转
 
 设置中的[版本更新记录](../src/components/updates/UpdateNotice.tsx)默认收起，展开后显示当前版本的详情。首页提醒和启动公告中的更新日志入口会直接展开并定位到该区域。
+
+**直接更新**　[更新检查](../src/features/updates/updates.ts)只从 `version.json` 读取三段数字版本号。发现新版后，首页和设置显示「立即更新」。用户点击后，Android 和 Windows 分别通过系统浏览器下载固定站点的 APK 或 x64 EXE，安装仍由用户确认。网页无法确定平台时提供两个下载入口。发布时保持 [download.mjs](../scripts/download.mjs) 的文件名，先上传两个安装包，再更新 `version.json`，避免客户端提前访问尚未上传的文件。
 
 ```mermaid
 flowchart LR

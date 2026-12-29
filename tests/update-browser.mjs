@@ -13,7 +13,7 @@ const browser = await chromium.launch({
   chromiumSandbox: true,
 })
 try {
-  const page = await browser.newPage({ viewport: { width: 390, height: 840 }, locale: 'zh-CN' })
+  const page = await browser.newPage({ viewport: { width: 390, height: 840 }, locale: 'zh-CN', userAgent: 'Mozilla/5.0 (Linux; Android 14)' })
   page.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 4500))
   const errors = [],
     calls = []
@@ -63,7 +63,8 @@ try {
   await settings.screenshot({ path: 'release/updates-settings.png', animations: 'disabled' })
   await click('首页')
   await banner.waitFor()
-  assert.equal(await banner.locator('a').getAttribute('href'), downloadPage)
+  const apk = v => downloadPage + 'ExamPass-' + v + '-android.apk'
+  assert.equal(await banner.locator('a').getAttribute('href'), apk(published))
   assert.equal(await banner.locator('a').getAttribute('target'), '_blank')
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 840 })
@@ -96,16 +97,21 @@ try {
   published = nextVersion(3)
   await click('立即检查')
   await assertResult('发现新版本 ' + published, 'red')
+  const install = settings.getByRole('link', {name:'立即更新'})
+  assert.equal(await install.getAttribute('href'), apk(published))
   published = version
   await click('立即检查')
   await assertResult('当前已是最新版本', 'green')
+  assert.equal(await install.count(), 0)
   published = '0.1.0'
   await click('立即检查')
   await assertResult(/无需降级/, 'red')
-  assert.equal(await settings.getByRole('link', { name: '前往下载' }).count(), 0)
+  assert.equal(await install.count(), 0)
   published = null
   await click('立即检查')
   await assertResult(/暂时无法检查更新/, 'red')
+  assert.equal(await install.count(),0)
+  assert.equal(await settings.getByRole('link',{name:'打开下载页'}).getAttribute('href'),downloadPage)
   await assertLinks(settings, '_blank')
   await home()
   await click('设置')
@@ -114,32 +120,52 @@ try {
   assert.equal(await banner.count(), 0)
   assert.deepEqual(errors, [])
   // An installed app checks through the host, never the model request path.
-  const host = await browser.newPage({ viewport: { width: 1200, height: 800 } })
-  host.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 5000))
-  await host.addInitScript((latest) => {
-    window.versionCalls = []
-    window.ExamPass = {
-      send: (text) => {
+  for (const platform of ['android','windows']) {
+    const host = await browser.newPage({ viewport: { width: 390, height: 850 } })
+    host.setDefaultTimeout(Number(process.env.UI_TIMEOUT_MS || 5000))
+    await host.addInitScript(({key, version, latest, platform}) => {
+      localStorage.setItem(key, JSON.stringify({announcementDismissed:version}))
+      window.versionCalls = []
+      let reply
+      const send = text => {
         const m = JSON.parse(text)
         if (m.action !== 'has') window.versionCalls.push(m)
-        queueMicrotask(() =>
-          window.examReply(m.id, 200, m.action === 'version' ? JSON.stringify({ version: latest }) : 'false'),
-        )
-      },
-    }
-  }, nextVersion(1))
-  await host.addInitScript(({key,version})=>localStorage.setItem(key,JSON.stringify({announcementDismissed:version})),{key:updateKey,version})
-  await host.goto(pathToFileURL('dist/index.html').href)
-  const press = (name) => host.getByRole('button', { name, exact: true }).click()
-  await press('跳过引导')
-  await press('设置')
-  await host.getByText('发现新版本 ' + nextVersion(1)).waitFor()
-  const region = host.getByRole('region', { name: '应用更新' })
-  await assertLinks(region, '_self')
-  assert.equal(await region.getByRole('link', { name: '前往下载' }).getAttribute('target'), '_self')
-  const messages = await host.evaluate(() => window.versionCalls)
-  assert.equal(messages.length, 1)
-  assert.deepEqual(messages[0], { id: messages[0].id, action: 'version' })
+        const body = m.action === 'version' ? JSON.stringify({version:latest, url:'https://example.invalid'}) : 'false'
+        queueMicrotask(() => reply(m.id, 200, body))
+      }
+      if (platform === 'android') {
+        window.ExamPass = {send}
+        reply = (...args) => window.examReply(...args)
+      } else {
+        window.chrome.webview = {
+          postMessage: send,
+          addEventListener(_, listener) {
+            reply = (id,status,body) => listener({data:JSON.stringify({id,status,body})})
+          },
+        }
+      }
+    }, {key:updateKey, version, latest:nextVersion(1), platform})
+    await host.route(/^https?:/, route=>route.abort())
+    await host.goto(pathToFileURL('dist/index.html').href)
+    const press = name => host.getByRole('button', { name, exact: true }).click()
+    await press('跳过引导')
+    const expected = platform === 'android' ? apk(nextVersion(1)) : downloadPage+'ExamPass-'+nextVersion(1)+'-windows-x64.exe'
+    const direct = host.getByRole('link',{name:'立即更新'})
+    assert.equal(await direct.getAttribute('href'),expected)
+    await press('打开设置')
+    const region = host.getByRole('region', { name: '应用更新' })
+    await assertLinks(region, '_self')
+    assert.equal(await region.getByRole('link',{name:'备用下载页'}).getAttribute('href'),downloadPage)
+    assert.equal(await direct.getAttribute('target'),'_self')
+    assert.equal(await direct.getAttribute('href'),expected)
+    await direct.evaluate(a=>a.addEventListener('click',e=>{e.preventDefault();window.downloadTarget=a.href}))
+    await direct.click()
+    assert.equal(await host.evaluate(()=>window.downloadTarget),expected)
+    const messages = await host.evaluate(() => window.versionCalls)
+    assert.equal(messages.length, 1)
+    assert.deepEqual(messages[0], {id:messages[0].id,action:'version'})
+    await host.close()
+  }
   console.log('Startup checks, opt-out, skip, manual colors, links, offline and native version checks OK')
 } finally {
   await browser.close()

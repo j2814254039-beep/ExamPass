@@ -1,10 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { updateKey, repositories, isNewer, loadUpdates, versionURL } from '../src/features/updates/updates.ts'
+import { updateKey, repositories, isNewer, loadUpdates, versionURL, installerURL } from '../src/features/updates/updates.ts'
 import { publishedVersion } from '../src/api/updates.ts'
 import { saveKey } from '../src/api/config.ts'
 import { testAndFetchModels } from '../src/api/models.ts'
 
+test('installer links use only validated versions and the official package paths', () => {
+  assert.equal(installerURL('1.2.3','android'), 'https://orzzz.ltd/exampass/ExamPass-1.2.3-android.apk')
+  assert.equal(installerURL('1.2.3','windows'), 'https://orzzz.ltd/exampass/ExamPass-1.2.3-windows-x64.exe')
+  for (const version of ['../1.2.3', '1.2.3?x', '1.2.3#', '01.2.3', 'https://example.invalid']) {
+    assert.throws(()=>installerURL(version,'android'))
+  }
+})
 test('compare published versions numerically, no downgrade or invalid releases', () => {
   assert.ok(isNewer('0.10.0', '0.9.9'))
   assert.ok(isNewer('1.0.0', '0.99.9'))

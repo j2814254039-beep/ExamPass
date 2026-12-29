@@ -2,6 +2,15 @@ import type { ReleaseNote } from '../../type/updates.ts'
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    version:'0.5.20',title:'解析结合题库主题，更新可直接下载',
+    announcement:'生成解析时，AI 会参考当前题库和章节来理解题意。发现新版本后，点击「立即更新」就能下载对应的安装包。',
+    added:[
+      '解析会参考题库名、章节、来源文件名和本题关联的知识点标题，遇到同名术语时优先依据题干和原文。',
+      '首页提醒和设置页都可以直接下载安装包。下载完成后，打开文件并按系统提示确认安装。',
+    ],
+    fixed:[],
+  },
+  {
     version:'0.5.19',title:'练习解析自动换行',
     announcement:'长代码和英文标识符会在解析卡片内自动换行，复制时保留原始格式。',
     added:[],
