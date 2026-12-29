@@ -1,3 +1,4 @@
+import { QuestionTags } from '../components/common/QuestionTags.tsx'
 import { Pagination } from '../components/common/Pagination.tsx'
 import type { Bank, Question } from '../type/quiz.ts'
 import { useState } from 'react'
@@ -82,9 +83,7 @@ export function FavoritesView({
                     <span className="badge">{b.name}</span>
                     <span className="badge">{sectionOf(item, b.pages)}</span>
                     <span className="badge">{types[item.type]}</span>
-                    <span className={item.source.kind === 'original' ? 'badge' : 'badge derived'}>
-                      {item.source.kind === 'original' ? '课件原题' : '非原题'}
-                    </span>
+                    <QuestionTags q={item} />
                   </div>
                   <small>
                     {e?.result

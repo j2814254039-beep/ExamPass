@@ -12,6 +12,7 @@ const outcomeLabel: Record<Diagnostic['outcome'], string> = {
   success: '成功',
   partial: '部分成功',
   error: '失败',
+  cancelled: '已停止',
 }
 
 function formatTime(at: number) {
@@ -69,7 +70,7 @@ export function DiagnosticsPanel() {
   const [notice, setNotice] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
 
-  const abnormal = items.filter(item => item.outcome !== 'success').length
+  const abnormal = items.filter(item => item.outcome === 'error' || item.outcome === 'partial').length
   const page = usePage(items, 'diagnostics', 5, 0, '诊断日志目标页码')
 
   function refresh() {

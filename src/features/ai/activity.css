@@ -1,0 +1,67 @@
+.ai-activity {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.ai-activity-list {
+  max-height: min(36dvh, 290px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ai-activity-row {
+  width: 100%;
+  margin: auto;
+  max-width: 1120px;
+  padding-inline: clamp(12px, 3vw, 32px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.ai-activity-list .ai-activity-row { border-top: 1px solid var(--line); }
+.ai-activity-row > span { flex: 1; min-width: 0; padding: 4px 0; }
+.ai-activity-row small, .ai-activity-row > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-activity-row small, .ai-activity-row time {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ai-activity-row button {
+  color: var(--red);
+  min-height: 44px;
+  padding-inline: 6px;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.ai-activity-row .ai-activity-toggle { color: var(--ink); margin-right: auto; }
+.ai-activity-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.ai-activity-spin { color: var(--accent); flex-shrink: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ai-activity-spin { animation: ai-activity-spin 1s linear infinite; }
+  @keyframes ai-activity-spin { to { transform: rotate(360deg); } }
+}
+.app:has(dialog[open]) .stage > .ai-activity { display: none; }
+.panel > header:has(.ai-activity) { flex-wrap: wrap; padding-bottom: 0; }
+.panel > header > .ai-activity { flex-basis: 100%; min-width: 0; border: 0; }
+.panel .ai-activity-row { padding: 0; }
+.stage > .ai-activity ~ main .paper { --question-top: 45px; }
+.stage > .ai-activity ~ main .study-ai-header.study-ai-sticky { top: 45px; }
+@media (max-width: 860px) {
+  .stage > .ai-activity { top: 60px; }
+  .stage > .ai-activity ~ main .paper { --question-top: 105px; }
+  .stage > .ai-activity ~ main .study-ai-header.study-ai-sticky { top: 105px; }
+}

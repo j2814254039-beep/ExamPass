@@ -1,3 +1,4 @@
+import { QuestionTags } from '../common/QuestionTags.tsx'
 import type { Question, Bank } from '../../type/quiz.ts'
 import type { BankRepairResult } from '../../type/banks.ts'
 import { Panel } from '../common/Panel.tsx'
@@ -64,9 +65,7 @@ export function BankRepairPreview({
                   <div className="row repair-item-meta">
                     <span className="badge">补题 {index + 1}</span>
                     <span className="badge">{types[q.type]}</span>
-                    <span className={q.source.kind === 'original' ? 'badge' : 'badge derived'}>
-                      {q.source.kind === 'original' ? '课件原题' : '非原题'}
-                    </span>
+                    <QuestionTags q={q} />
                     {q.section && <span className="badge">{q.section}</span>}
                   </div>
                   <div className="repair-stem">

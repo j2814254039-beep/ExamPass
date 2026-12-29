@@ -1,3 +1,4 @@
+import { QuestionTags } from '../components/common/QuestionTags.tsx'
 import type { Bank } from '../type/quiz.ts'
 import type { Usage } from '../type/usage.ts'
 import { useState, useMemo } from 'react'
@@ -89,7 +90,7 @@ export function ReviewView({
           <strong>{originals}</strong>
         </div>
         <div className="card stat">
-          <span className="muted">非原题 / 仿题</span>
+          <span className="muted">AI 出题</span>
           <strong>{derived}</strong>
         </div>
         <div className="card stat">
@@ -220,7 +221,7 @@ export function ReviewView({
             <summary>
               <span className="badge">{sectionOf(q, preview.pages)}</span>{' '}
               <span className="badge">{types[q.type]}</span>{' '}
-              {q.source.kind === 'derived' && <span className="badge derived">非原题</span>} {i + 1}.{' '}
+              <QuestionTags q={q} /> {i + 1}.{' '}
               <MarkdownText text={questionStem(q)} copy={false} />
             </summary>
             <div className="preview-body stack">

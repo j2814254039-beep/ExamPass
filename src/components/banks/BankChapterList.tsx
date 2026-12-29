@@ -1,3 +1,4 @@
+import { QuestionTags } from '../common/QuestionTags.tsx'
 import type { Bank, Question } from '../../type/quiz.ts'
 import type { BankQuestionItem, SectionRename } from '../../type/banks.ts'
 import { Play, BookOpen, Pencil, Trash2 } from 'lucide-react'
@@ -133,9 +134,7 @@ export function BankChapterList({
                       <div className="row">
                         <span className="badge">#{i + 1}</span>
                         <span className="badge">{types[q.type]}</span>
-                        <span className={q.source.kind === 'original' ? 'badge' : 'badge derived'}>
-                          {q.source.kind === 'original' ? '课件原题' : '非原题'}
-                        </span>
+                        <QuestionTags q={q} />
                         {e?.wrong && <span className="badge wrong-badge">错题</span>}
                       </div>
                       <div className="row">

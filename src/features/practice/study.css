@@ -12,7 +12,7 @@
   border-left: 1px solid var(--border-color);
 }
 .study-stats dt,
-.bank-link span {
+.bank-link > span {
   font-size: 14px;
   color: var(--muted);
 }
@@ -42,7 +42,7 @@
   font-size: 19px;
   overflow-wrap: anywhere;
 }
-.bank-link :is(progress, small, span) {
+.bank-link > :is(progress, small, span) {
   grid-column: 1/-1;
   width: 100%;
 }

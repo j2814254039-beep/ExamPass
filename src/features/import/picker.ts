@@ -1,3 +1,4 @@
+import { AiCancelled } from '../ai/connections.ts'
 import type { Picked, SourceDoc } from '../../type/import.ts'
 import type { Page } from '../../type/quiz.ts'
 import { textPages, readFile } from './files.ts'
@@ -105,6 +106,7 @@ export async function readDocuments(
       const error =
         e instanceof Error && /[\u4e00-\u9fff]/.test(e.message) ? e.message : '文件损坏或格式不支持'
       docs.push({ path: name, pages: [], error })
+      if (e instanceof AiCancelled) break
     }
     seen.add(name)
   }

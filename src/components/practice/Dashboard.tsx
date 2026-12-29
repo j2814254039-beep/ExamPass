@@ -4,7 +4,8 @@ import { day, summary, progress, duration } from '../../features/practice/progre
 import type { ThemeId } from '../../type/settings.ts'
 import { usePage } from '../../hooks/usePage.ts'
 import { WorldLines, LabMeter } from '../themes/LabMeter.tsx'
-import { History, ChevronRight } from 'lucide-react'
+import { StudyIllustration } from '../home/StudyIllustration.tsx'
+import { History, ChevronRight, BookOpen, GraduationCap } from 'lucide-react'
 import { Stats } from './Stats.tsx'
 import { MarkdownText } from '../common/MarkdownText.tsx'
 import { sectionOf } from '../../core/sections.ts'
@@ -48,12 +49,13 @@ export function Dashboard({
   const totals = banks.map((b) => progress(b))
   const page = usePage(banks, 'banks')
   return (
-    <div className="page-view home-view">
+    <div className="page-view home-view dashboard-view">
       <section className="home-hero">
         {lab && <WorldLines />}
+        {theme.startsWith('minimal') && <StudyIllustration />}
         <div className="hero-copy stack">
           {lab && <LabMeter day={theme === 'steins-gate-light'} />}
-          <h1>今日练习 {daily.count} 题</h1>
+          <h1>今日练习 <b>{daily.count}</b> 题</h1>
           <p className="hero-meta">
             正确率 {daily.rate}　·　用时 {duration(daily.ms)}
           </p>
@@ -63,7 +65,7 @@ export function Dashboard({
               学习记录
             </button>
             <button className="outline hero-ghost" onClick={replay}>
-              新手引导
+              <GraduationCap size={17} aria-hidden="true" />新手引导
             </button>
           </div>
         </div>
@@ -90,7 +92,7 @@ export function Dashboard({
           return (
             <article key={b.id} className="card study-bank">
               <button className="bank-link" onClick={() => open(b)}>
-                <strong><MarkdownText text={b.name} copy={false}/></strong>
+                <strong><BookOpen size={20} aria-hidden="true" /><MarkdownText text={b.name} copy={false}/></strong>
                 <ChevronRight />
                 <span>
                   {new Set(b.questions.map((q) => sectionOf(q, b.pages))).size} 章 · 已练 {p.done}/{p.total}{' '}

@@ -1,6 +1,6 @@
 # ExamPass 状态流转与代码模块流转指南
 
-本文按 0.5.20 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
+本文按 0.5.21 的功能和分层后的源码编写。应用使用 React 与 TypeScript，网页、Android 和 Windows 共用一套界面。文中目录以 `src/` 为起点，文件名可点击跳转。
 
 ## 要改什么，先看哪里
 
@@ -300,6 +300,12 @@ flowchart TD
 ```
 
 通用对话请求使用 [AiRequest](../src/type/api.ts) 对象。必填字段为 `source`、`system`、`messages` 和 `structured`。渠道覆盖用 `override`，费用通知用 `onCost`，校验返回内容用 `checkResult`。新增业务时先找相应的 API 文件，复用 [request](../src/api/request.ts) 和 [消息工具](../src/api/messages.ts)。调整超时、请求头或网络错误时查看 [transport](../src/api/transport.ts)。
+
+[进行中的 AI 任务](../src/components/ai/AiActivity.tsx) 在页面和弹窗顶部提供停止入口。[连接管理](../src/features/ai/connections.ts) 按任务分组，网页中止网络请求，Android 和 Windows 按请求编号关闭连接。迟到的回复会被忽略。中断记录不计入异常数，服务商可能仍对已处理的内容计费。一次导入中的并发请求与队列一起停止，已完成的批次可以保留。
+
+[题目来源标签](../src/components/common/QuestionTags.tsx) 读取原有字段，不改写备份。题目看 `source.kind`，答案看 `answer.origin`，问答题的评分点单看 `rubric.origin`。AI 判题、生成解析不会改变来源。缺少评分点时由 [grade](../src/api/study.ts) 独立核对，依据不足时允许待判定。
+
+[平板布局](../src/themes/surfaces.css) 按可用宽度调整。小于 1000 像素时从按钮打开答题卡，较宽时与题目并排。横竖屏切换和分屏沿用当前作答。
 
 [本机 AI 诊断日志](../src/components/settings/DiagnosticsPanel.tsx) 默认收起，摘要显示总记录数和异常数（失败与部分完成）。展开后每页显示 5 条，每条可单独查看详情。复制全部和导出包含所有分页的记录。
 

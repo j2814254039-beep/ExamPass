@@ -1,3 +1,4 @@
+import { AiActivity } from '../ai/AiActivity.tsx'
 import { useRef, useEffect } from 'react'
 import { X } from 'lucide-react'
 
@@ -34,6 +35,7 @@ export function Panel({
           <button aria-label="关闭" className="icon" disabled={busy} onClick={close}>
             <X />
           </button>
+          <AiActivity />
         </header>
         <div className="inner">{children}</div>
       </div>

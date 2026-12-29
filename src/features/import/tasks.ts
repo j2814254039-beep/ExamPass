@@ -1,3 +1,4 @@
+import { AiCancelled, runImportConnections, stopImportConnections } from '../ai/connections.ts'
 import type {
   BackgroundTask,
   ImportRequest,
@@ -123,10 +124,18 @@ export function createTaskManager(
     }))
   }
 
-  async function execute(id: string, targetIndices: number[]) {
+  function runTask(id: string, work: () => Promise<void>) {
+    stops.set(id, false)
+    return runImportConnections(id, () => stops.set(id, true), work).finally(() => stops.delete(id))
+  }
+
+  function execute(id: string, indices: number[]) {
+    return runTask(id, () => extract(id, indices))
+  }
+
+  async function extract(id: string, targetIndices: number[]) {
     const current = tasks.find((t) => t.id === id)
     if (!current) return
-    stops.set(id, false)
     const { plan } = current
     let jobs = current.jobs
     let separate = jobs.length > 1 || !jobs[0].includeNotes
@@ -187,7 +196,7 @@ export function createTaskManager(
             const err = e instanceof Error ? e.message : '请求失败，请重试。'
             updateTask(id, (t) => {
               const states = [...t.states]
-              states[i] = { status: 'error', error: err }
+              states[i] = e instanceof AiCancelled ? { status: 'pending' } : { status: 'error', error: err }
               return { ...t, states }
             })
           }
@@ -400,12 +409,12 @@ export function createTaskManager(
     },
     stop(id: string) {
       stops.set(id, true)
+      stopImportConnections(id)
     },
     retryAnswers(id: string) {
       const task = tasks.find(t => t.id === id)
       if (!task || task.status !== 'done' || !task.answerProgress || task.answerProgress.total <= task.answerProgress.filled) return
-      stops.set(id, false)
-      void supplement(task)
+      void runTask(id, () => supplement(task))
     },
     retry(id: string) {
       const task = tasks.find((t) => t.id === id)
@@ -423,8 +432,7 @@ export function createTaskManager(
       void execute(id, pending)
     },
     remove(id: string) {
-      stops.set(id, true)
-      stops.delete(id)
+      stopImportConnections(id)
       tasks = tasks.filter((t) => t.id !== id)
       emit()
     },

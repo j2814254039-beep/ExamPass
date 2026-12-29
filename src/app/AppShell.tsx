@@ -1,3 +1,4 @@
+import { AiActivity } from '../components/ai/AiActivity.tsx'
 import type { Tab, PageView, Navigation } from '../type/app.ts'
 import {
   BookOpen,
@@ -230,6 +231,11 @@ export function AppShell({
               </button>
             </div>
           </header>
+          <AiActivity describe={row =>
+            data.assistant?.sessions?.find(s => s.id === row.sessionId)?.title ||
+            tasks.find(t => t.id === row.bankId)?.name ||
+            data.banks.find(b => (b.usageId ?? b.id) === row.bankId)?.name
+          } />
 
           {ledger !== null && (
             <main className="wrap">

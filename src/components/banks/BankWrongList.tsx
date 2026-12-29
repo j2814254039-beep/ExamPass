@@ -1,3 +1,4 @@
+import { QuestionTags } from '../common/QuestionTags.tsx'
 import type { Usage } from '../../type/usage.ts'
 import type { BankWrongItem } from '../../type/banks.ts'
 import type { Entry } from '../../type/quiz.ts'
@@ -73,9 +74,7 @@ export function BankWrongList({
                   <div className="row">
                     <span className="badge">{section}</span>
                     <span className="badge">{types[q.type]}</span>
-                    <span className={q.source.kind === 'original' ? 'badge' : 'badge derived'}>
-                      {q.source.kind === 'original' ? '课件原题' : '非原题'}
-                    </span>
+                    <QuestionTags q={q} />
                   </div>
                   <small>历史作答 {e?.history?.length || 0} 次</small>
                 </div>

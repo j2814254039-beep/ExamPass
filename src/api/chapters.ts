@@ -1,3 +1,4 @@
+import { AiCancelled } from '../features/ai/connections.ts'
 import type { Job } from '../type/import.ts'
 import type { ChapterNote } from '../type/materials.ts'
 import { chapterNoteFormatRule } from '../features/ai/outputFormat.ts'
@@ -137,12 +138,14 @@ export async function organizeSections(
   const classifyPrompt =
     '你是题库分类专家。将每道题归入给定 chapters 列表中最匹配的一个章节，返回对应下标整数（0 到 chapters.length-1）。若提供了用户整理要求，请严格遵循其中的分类偏好。只返回合法 JSON：{"indices":[0,1,2,...]}，数组长度必须与题目数量完全一致。'
 
+  const group = new AbortController()
   let cursor = 0
   const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
     while (cursor < batches.length) {
       const b = batches[cursor++]
       try {
         const raw = await request({
+          group,
           source: { purpose: '归类题目', bankId },
           system: classifyPrompt,
           messages: [user(JSON.stringify({ chapters, 用户要求: custom, 题目: b.items }))],
@@ -159,7 +162,8 @@ export async function organizeSections(
           })
           continue
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof AiCancelled) throw error
         // Fall back to deterministic snapping for this batch
       }
       b.items.forEach((item, offset) => {
@@ -194,6 +198,7 @@ export async function generateChapterNotes(
     chapterNoteFormatRule,
   ].join('\n')
 
+  const group = new AbortController()
   let cursor = 0
   const workers = Array.from({ length: Math.min(3, sections.length) }, async () => {
     while (cursor < sections.length) {
@@ -238,6 +243,7 @@ export async function generateChapterNotes(
       let usageId: string | undefined
       try {
         const raw = await request({
+          group,
           source: { purpose: '章节笔记', bankId, section },
           system: prompt,
           messages: [
@@ -260,7 +266,8 @@ export async function generateChapterNotes(
           out[idx] = usageId ? { ...note, usageIds: [usageId] } : note
           continue
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof AiCancelled) throw error
         // Fallback to deterministic synthesis from extracted questions so notes never fail the job.
       }
       out[idx] = {

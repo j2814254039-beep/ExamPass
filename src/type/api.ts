@@ -22,7 +22,7 @@ export type Diagnostic = {
   purpose: string
   model: string
   durationMs: number
-  outcome: 'success' | 'partial' | 'error'
+  outcome: 'success' | 'partial' | 'error' | 'cancelled'
   reason: string
   status?: number
   inputChars: number
@@ -57,6 +57,7 @@ export type AiRequestState<T> = {
 }
 
 export type AiRequest = {
+  group?: AbortController
   source: Source
   system: string
   messages: DialogMessage[]

@@ -1,3 +1,4 @@
+import { QuestionTags } from '../components/common/QuestionTags.tsx'
 import type { Bank, Question } from '../type/quiz.ts'
 import type { Data } from '../type/data.ts'
 import type { KeyProps } from '../type/settings.ts'
@@ -84,7 +85,6 @@ export function PracticeView({
   const { pages } = bank
   const usage = data.usage ?? []
   const source = q && pages.find((p) => q.source.refs.includes(p.id))
-  const isOriginal = q?.source.kind === 'original'
 
   return (
     <>
@@ -136,19 +136,7 @@ export function PracticeView({
                   {sectionOf(q, bank.pages)}
                 </span>
                 <span className="type">{types[q.type]}</span>
-                <button
-                  className={isOriginal ? 'origin' : 'origin derived'}
-                  aria-label="查看题目出处"
-                  onClick={showSource}
-                >
-                  {isOriginal ? (
-                    '课件原题'
-                  ) : (
-                    <span>
-                      非原题<span className="desktop-detail"> · 依据资料新编</span>
-                    </span>
-                  )}
-                </button>
+                <QuestionTags q={q} onSource={showSource} />
                 <button className="sheet-toggle mobile" disabled={busy} onClick={onSheet}>
                   <LayoutGrid />
                   答题卡

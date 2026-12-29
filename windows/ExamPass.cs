@@ -1,17 +1,19 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Drawing;
 using System.Reflection;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("ExamPass")]
-[assembly: AssemblyVersion("0.5.20.0")]
+[assembly: AssemblyVersion("0.5.21.0")]
 
 internal sealed class ExamPass : Form {
     const string Home = "https://exampass.invalid/index.html";
@@ -31,6 +33,7 @@ internal sealed class ExamPass : Form {
     readonly HttpClient http = new HttpClient(new HttpClientHandler {
         AllowAutoRedirect = false, UseCookies = false
     }) { Timeout = TimeSpan.FromSeconds(110), MaxResponseContentBufferSize = 2097152 };
+    readonly ConcurrentDictionary<int, CancellationTokenSource> activeRequests = new ConcurrentDictionary<int, CancellationTokenSource>();
 
     [STAThread] static void Main() {
         Application.EnableVisualStyles();
@@ -46,7 +49,15 @@ internal sealed class ExamPass : Form {
         Size = new Size(Math.Min(display.Width, 1340), Math.Min(display.Height, 920));
         Controls.Add(browser);
         Shown += Start;
-        FormClosed += (sender, args) => http.Dispose();
+        FormClosed += (sender, args) => {
+            foreach (var key in activeRequests.Keys) {
+                CancellationTokenSource cts;
+                if (activeRequests.TryRemove(key, out cts)) {
+                    try { cts.Cancel(); } catch (ObjectDisposedException) {}
+                }
+            }
+            http.Dispose();
+        };
     }
     async void Start(object sender, EventArgs args) {
         try {
@@ -133,9 +144,21 @@ internal sealed class ExamPass : Form {
         var json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
         int id=0, status=200;
         string body="";
+        CancellationTokenSource requestCts = null;
         try {
             var m = json.Deserialize<MessageData>(args.TryGetWebMessageAsString());
             id=m.id;
+            if (m.action == "cancel") {
+                CancellationTokenSource existing;
+                if (id > 0 && activeRequests.TryRemove(id, out existing)) {
+                    try { existing.Cancel(); } catch (ObjectDisposedException) {}
+                }
+                return;
+            }
+            if (m.action == "request" || m.action == "models") {
+                requestCts = new CancellationTokenSource();
+                if (id <= 0 || !activeRequests.TryAdd(id, requestCts)) return;
+            }
             switch (m.action) {
                 case "version":
                     using (var client = new HttpClient(new HttpClientHandler {
@@ -170,7 +193,7 @@ internal sealed class ExamPass : Form {
                     using(var request=new HttpRequestMessage(HttpMethod.Post,target)) {
                         request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
                         request.Content=new StringContent(m.value,Encoding.UTF8,"application/json");
-                        using(var response=await http.SendAsync(request)) {
+                        using(var response=await http.SendAsync(request, requestCts.Token)) {
                             status=(int)response.StatusCode;
                             if (status==200) body=await response.Content.ReadAsStringAsync();
                         }
@@ -182,7 +205,7 @@ internal sealed class ExamPass : Form {
                     var mtarget = (!string.IsNullOrWhiteSpace(m.url) && (m.url.StartsWith("https://") || m.url.StartsWith("http://"))) ? m.url : Endpoint.Replace("/chat/completions","/models");
                     using(var request=new HttpRequestMessage(HttpMethod.Get,mtarget)) {
                         request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",mkey);
-                        using(var response=await http.SendAsync(request)) {
+                        using(var response=await http.SendAsync(request, requestCts.Token)) {
                             status=(int)response.StatusCode;
                             if (status==200) body=await response.Content.ReadAsStringAsync();
                         }
@@ -190,7 +213,19 @@ internal sealed class ExamPass : Form {
                     break;
                 default: status=400; break;
             }
+        } catch (OperationCanceledException) {
+            if (requestCts != null && requestCts.IsCancellationRequested) return;
+            status=500; body="";
         } catch { status=500; body=""; }
+        finally {
+            if (requestCts != null) {
+                CancellationTokenSource current;
+                if (id > 0 && activeRequests.TryGetValue(id, out current) && ReferenceEquals(current, requestCts)) {
+                    activeRequests.TryRemove(id, out current);
+                }
+                requestCts.Dispose();
+            }
+        }
         if (!browser.IsDisposed && browser.CoreWebView2 != null && browser.CoreWebView2.Source == Home) {
             browser.CoreWebView2.PostWebMessageAsString(json.Serialize(new {id,status,body}));
         }

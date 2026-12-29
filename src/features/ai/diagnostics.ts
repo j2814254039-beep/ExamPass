@@ -4,7 +4,7 @@ const STORAGE_KEY = 'exampass.ai.diagnostics.v1'
 
 const LIMIT = 100
 
-const OUTCOMES = new Set<Diagnostic['outcome']>(['success', 'partial', 'error'])
+const OUTCOMES = new Set<Diagnostic['outcome']>(['success', 'partial', 'error', 'cancelled'])
 
 let memory: Diagnostic[] = []
 

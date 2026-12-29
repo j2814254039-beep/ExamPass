@@ -37,8 +37,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HttpsURLConnection;
@@ -56,6 +58,69 @@ public final class MainActivity extends Activity {
     private static final String GITEE_REPOSITORY = "https://gitee.com/itMy_go/exam-pass";
     private static final String ENDPOINT = "https://api.deepseek.com/chat/completions";
     private final ExecutorService worker = Executors.newFixedThreadPool(4);
+    private final ExecutorService cancelExecutor = Executors.newCachedThreadPool();
+    private final ConcurrentHashMap<Integer, RequestHandle> activeRequests = new ConcurrentHashMap<>();
+
+    private static final class RequestHandle {
+        private volatile boolean cancelled;
+        private Future<?> future;
+        private HttpURLConnection connection;
+
+        boolean isCancelled() { return cancelled; }
+
+        synchronized void setFuture(Future<?> f) {
+            if (cancelled) {
+                if (f != null) f.cancel(true);
+            } else {
+                future = f;
+            }
+        }
+
+        synchronized boolean attachConnection(HttpURLConnection conn) {
+            if (cancelled) return false;
+            connection = conn;
+            return true;
+        }
+
+        synchronized void clearConnection(HttpURLConnection conn) {
+            if (connection == conn) connection = null;
+        }
+
+        synchronized HttpURLConnection cancelAndTakeConnection() {
+            cancelled = true;
+            Future<?> f = future;
+            future = null;
+            if (f != null) f.cancel(true);
+            HttpURLConnection conn = connection;
+            connection = null;
+            return conn;
+        }
+    }
+
+    private void cancelHandle(RequestHandle handle) {
+        if (handle == null) return;
+        HttpURLConnection conn = handle.cancelAndTakeConnection();
+        if (conn != null) {
+            try {
+                cancelExecutor.execute(() -> {
+                    try { conn.disconnect(); } catch (Exception ignored) {}
+                });
+            } catch (Exception ignored) {
+                try { conn.disconnect(); } catch (Exception ignored2) {}
+            }
+        }
+    }
+
+    private void cancelRequest(int id) {
+        if (id <= 0) return;
+        cancelHandle(activeRequests.remove(id));
+    }
+
+    private void cancelAllRequests() {
+        for (Integer id : activeRequests.keySet()) {
+            cancelHandle(activeRequests.remove(id));
+        }
+    }
     private WebView view;
     private ValueCallback<Uri[]> chooser;
     private Uri cameraUri;
@@ -411,12 +476,15 @@ public final class MainActivity extends Activity {
             }
         } finally { connection.disconnect(); }
     }
-    private void request(int id,String json,String rawUrl,String slot) throws Exception {
+    private void request(int id,String json,String rawUrl,String slot,RequestHandle handle) throws Exception {
+        if (handle.isCancelled()) return;
         String key = credential(null, slot);
+        if (handle.isCancelled()) return;
         if (key.isEmpty()) { reply(id,401,""); return; }
         String target = (rawUrl != null && (rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) ? rawUrl : ENDPOINT;
         HttpURLConnection connection = (HttpURLConnection)new URL(target).openConnection();
         try {
+            if (!handle.attachConnection(connection)) return;
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(105000);
@@ -425,9 +493,12 @@ public final class MainActivity extends Activity {
             connection.setRequestProperty("Content-Type","application/json");
             connection.setDoOutput(true);
             try(OutputStream out=connection.getOutputStream()) {
+                if (handle.isCancelled()) return;
                 out.write(json.getBytes(StandardCharsets.UTF_8));
             }
+            if (handle.isCancelled()) return;
             int code = connection.getResponseCode();
+            if (handle.isCancelled()) return;
             if (code != 200) {
                 // Return a fixed diagnostic code only, never the provider's error message.
                 String reason = "";
@@ -442,50 +513,64 @@ public final class MainActivity extends Activity {
                         }
                     } catch (IOException ignored) {}
                 }
-                reply(id,code,reason);
+                if (!handle.isCancelled()) reply(id,code,reason);
                 return;
             }
             try(InputStream in = connection.getInputStream()){
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 byte[] chunk=new byte[8192];
                 for(int n;(n=in.read(chunk))!=-1;) {
+                    if (handle.isCancelled()) return;
                     bytes.write(chunk,0,n);
                     if(bytes.size()>2097152)throw new IOException();
                 }
-                reply(id,200,bytes.toString("UTF-8"));
+                if (!handle.isCancelled()) reply(id,200,bytes.toString("UTF-8"));
             }
         } catch (java.net.SocketTimeoutException e) {
-            reply(id,0,"timeout");
+            if (!handle.isCancelled()) reply(id,0,"timeout");
         } catch (javax.net.ssl.SSLException e) {
-            reply(id,0,"tls");
+            if (!handle.isCancelled()) reply(id,0,"tls");
         } catch (IOException e) {
-            reply(id,0,"network");
-        } finally { connection.disconnect(); }
+            if (!handle.isCancelled()) reply(id,0,"network");
+        } finally {
+            handle.clearConnection(connection);
+            connection.disconnect();
+        }
     }
-    private void models(int id,String rawUrl,String slot) throws Exception {
+    private void models(int id,String rawUrl,String slot,RequestHandle handle) throws Exception {
+        if (handle.isCancelled()) return;
         String key = credential(null, slot);
+        if (handle.isCancelled()) return;
         if (key.isEmpty()) { reply(id,401,""); return; }
         String defaultModels = ENDPOINT.replace("/chat/completions","/models");
         String target = (rawUrl != null && (rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) ? rawUrl : defaultModels;
         HttpURLConnection connection = (HttpURLConnection)new URL(target).openConnection();
         try {
+            if (!handle.attachConnection(connection)) return;
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(12000);
             connection.setReadTimeout(20000);
             connection.setRequestMethod("GET");
             connection.setRequestProperty("Authorization","Bearer "+key);
             int code = connection.getResponseCode();
+            if (handle.isCancelled()) return;
             if (code != 200) { reply(id,code,""); return; }
             try(InputStream in = connection.getInputStream()){
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                 byte[] chunk=new byte[8192];
                 for(int n;(n=in.read(chunk))!=-1;) {
+                    if (handle.isCancelled()) return;
                     bytes.write(chunk,0,n);
                     if(bytes.size()>2097152)throw new IOException();
                 }
-                reply(id,200,bytes.toString("UTF-8"));
+                if (!handle.isCancelled()) reply(id,200,bytes.toString("UTF-8"));
             }
-        } finally { connection.disconnect(); }
+        } catch (IOException e) {
+            if (!handle.isCancelled()) throw e;
+        } finally {
+            handle.clearConnection(connection);
+            connection.disconnect();
+        }
     }
     public final class Bridge {
         private final ArrayList<Uri> folderFiles=new ArrayList<>();
@@ -564,18 +649,54 @@ public final class MainActivity extends Activity {
             folderFiles.clear();
         }
         @JavascriptInterface public void send(String message) {
-            worker.execute(()->{
-                int id=0;
+            final JSONObject m;
+            final int id;
+            final String action;
+            try {
+                m = new JSONObject(message);
+                id = m.getInt("id");
+                action = m.getString("action");
+            } catch (Exception e) {
+                reply(0, 500, "");
+                return;
+            }
+            if ("cancel".equals(action)) {
+                cancelRequest(id);
+                return;
+            }
+            if (("request".equals(action) || "models".equals(action)) && id > 0) {
+                final RequestHandle handle = new RequestHandle();
+                RequestHandle previous = activeRequests.put(id, handle);
+                if (previous != null) cancelHandle(previous);
                 try {
-                    JSONObject m=new JSONObject(message);
-                    id=m.getInt("id");
+                    Future<?> future = worker.submit(() -> {
+                        try {
+                            String slot = m.optString("slot", "");
+                            if ("request".equals(action)) {
+                                request(id, m.getString("value"), m.optString("url", ""), slot, handle);
+                            } else {
+                                models(id, m.optString("url", ""), slot, handle);
+                            }
+                        } catch (Exception e) {
+                            if (!handle.isCancelled()) reply(id, 500, "");
+                        } finally {
+                            activeRequests.remove(id, handle);
+                        }
+                    });
+                    handle.setFuture(future);
+                } catch (Exception e) {
+                    activeRequests.remove(id, handle);
+                    if (!handle.isCancelled()) reply(id, 500, "");
+                }
+                return;
+            }
+            worker.execute(()->{
+                try {
                     String slot=m.optString("slot","");
-                    switch(m.getString("action")){
+                    switch(action){
                         case "version": checkVersion(id); break;
                         case "has": reply(id,200,Boolean.toString(!credential(null,slot).isEmpty())); break;
                         case "save": reply(id,200,credential(m.getString("value"),slot)); break;
-                        case "request": request(id,m.getString("value"),m.optString("url",""),slot); break;
-                        case "models": models(id,m.optString("url",""),slot); break;
                         case "export_backup": chooseBackupDestination(id,m.getString("value"),m.optString("fileName","")); break;
                         default: reply(id,400,"");
                     }
@@ -586,7 +707,9 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy(){
         pendingBackup=null;
         clearInteractiveRefresh();
+        cancelAllRequests();
         worker.shutdownNow();
+        cancelExecutor.shutdown();
         bridge.releaseFolder();
         view.destroy();
         super.onDestroy();

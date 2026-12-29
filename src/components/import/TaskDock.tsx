@@ -199,10 +199,10 @@ export function TaskDock({
                 )}
 
                 <div className="row dock-actions">
-                  {(task.status === 'running' || task.status === 'retrying' || task.status === 'answering') && (
+                  {working && (
                     <button type="button" className="outline" onClick={() => onStop(task.id)}>
                       <Square size={14} />
-                      停止剩余
+                      停止任务
                     </button>
                   )}
                   {!working && (failed > 0 || task.missedFiles.length > 0 || done < task.jobs.length) && (

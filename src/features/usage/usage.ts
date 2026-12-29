@@ -1,3 +1,4 @@
+import { trackConnection } from '../ai/connections.ts'
 import type { Bank } from '../../type/quiz.ts'
 import type { Usage, Rate, Source } from '../../type/usage.ts'
 
@@ -114,11 +115,13 @@ export function onUsage(fn: (item: Usage) => void) {
 }
 
 // One immutable context per outgoing request, even when several imports overlap.
-export function beginUsage(source: Source, model: string, endpoint: string, custom?: Rate) {
+export function beginUsage(source: Source, model: string, endpoint: string, custom?: Rate, group?: AbortController) {
   const entry: Usage = { ...source, id: crypto.randomUUID(), started: Date.now(), model, status: '请求中' }
+  const connection = trackConnection(entry, group)
   notify?.(entry)
-  return (ok: boolean, raw?: unknown) => {
-    const finished: Usage = { ...entry, status: ok ? '已返回' : '失败' }
+  const finish = (ok: boolean, raw?: unknown) => {
+    connection.close()
+    const finished: Usage = { ...entry, status: connection.signal.aborted ? '已中断' : ok ? '已返回' : '失败' }
     let row = finished
     try {
       row = measure(finished, endpoint, raw, custom)
@@ -128,6 +131,7 @@ export function beginUsage(source: Source, model: string, endpoint: string, cust
     notify?.(row)
     return row
   }
+  return Object.assign(finish, { signal: connection.signal })
 }
 
 export function updateUsage(rows: Usage[], item: Usage) {
@@ -178,6 +182,6 @@ export function money(rows: Usage[]) {
 }
 
 export function charge(row: Usage) {
-  if (row.status === '请求中') return '请求中'
+  if (row.status === '请求中' || row.status === '已中断') return row.status
   return row.method === '仅校验' ? '仅校验' : money([row])
 }

@@ -1,3 +1,4 @@
+import { AiCancelled } from '../features/ai/connections.ts'
 import { downloadPage } from '../features/updates/updates.ts'
 import { native, device } from './device.ts'
 import { keyFor } from './config.ts'
@@ -7,27 +8,48 @@ function guardAiEndpoint(endpoint: string) {
   if (new URL(endpoint).origin === new URL(downloadPage).origin) throw Error('下载站不能用作 AI 接口。')
 }
 
-export async function fetchModels(endpoint: string, slot?: string) {
-  guardAiEndpoint(endpoint)
-  let status = 0,
-    body = ''
-  if (native) ({ status, body } = await device('models', '', endpoint, slot))
-  else {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'GET',
-        headers: { Authorization: 'Bearer ' + keyFor(slot) },
-        redirect: 'error',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20000),
-      })
-      status = res.status
-      if (res.ok) body = await res.text()
-    } catch {
-      throw Error('未连接到 AI 接口，请检查接口地址与网络。')
-    }
+// Keep cancellation active through response body reads, including on older WebViews.
+async function transfer(endpoint: string, payload: string | undefined, slot?: string, signal?: AbortSignal) {
+  if (signal?.aborted) throw new AiCancelled()
+  const models = payload === undefined
+  if (native) return device(models ? 'models' : 'request', payload, endpoint, slot, '', signal)
+
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  signal?.addEventListener('abort', abort, { once: true })
+  const timer = setTimeout(abort, models ? 20000 : 120000)
+  try {
+    const res = await fetch(endpoint, {
+      method: models ? 'GET' : 'POST',
+      body: payload,
+      headers: {
+        Authorization: 'Bearer ' + keyFor(slot),
+        ...(!models ? { 'Content-Type': 'application/json' } : {}),
+      },
+      redirect: 'error',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal,
+    })
+    const body = res.ok || (!models && (res.status === 400 || res.status === 422)) ? await res.text() : ''
+    if (signal?.aborted) throw new AiCancelled()
+    return { status: res.status, body }
+  } catch (error) {
+    if (signal?.aborted) throw new AiCancelled()
+    if (controller.signal.aborted) throw Error('AI 请求超时。')
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
   }
+}
+
+export async function fetchModels(endpoint: string, slot?: string, signal?: AbortSignal) {
+  guardAiEndpoint(endpoint)
+  const { status, body } = await transfer(endpoint, undefined, slot, signal).catch(error => {
+    if (error instanceof AiCancelled) throw error
+    throw Error('未连接到 AI 接口，请检查接口地址与网络。')
+  })
   if (status === 401 || status === 403) throw Error('API Key 无效或无权限，请检查密钥。')
   if (status === 404) throw Error('未找到模型列表接口（404），请检查接口地址。')
   if (status !== 200) throw Error(`连接校验失败（HTTP ${status}），请检查接口地址与网络。`)
@@ -57,26 +79,13 @@ export async function fetchModels(endpoint: string, slot?: string) {
   }
 }
 
-export async function sendCompletion(endpoint: string, payload: string, slot?: string) {
+export async function sendCompletion(endpoint: string, payload: string, slot?: string, signal?: AbortSignal) {
   guardAiEndpoint(endpoint)
-  let status = 0,
-    body = ''
+  let status = 0, body = ''
   try {
-    if (native) ({ status, body } = await device('request', payload, endpoint, slot))
-    else {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: payload,
-        headers: { Authorization: 'Bearer ' + keyFor(slot), 'Content-Type': 'application/json' },
-        redirect: 'error',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(120000),
-      })
-      status = res.status
-      if (res.ok || status === 400 || status === 422) body = await res.text()
-    }
+    ;({ status, body } = await transfer(endpoint, payload, slot, signal))
   } catch (error) {
+    if (error instanceof AiCancelled) throw error
     const timeout =
       error instanceof Error && (error.name === 'TimeoutError' || error.message.includes('超时'))
     throw new CompletionError(

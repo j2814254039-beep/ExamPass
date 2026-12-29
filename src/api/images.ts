@@ -53,7 +53,7 @@ export async function recognizeImageToText(
   let usage: unknown
   let ok = false
   try {
-    const body = await sendCompletion(endpoint, payload, getActiveKeySlot())
+    const body = await sendCompletion(endpoint, payload, getActiveKeySlot(), finish.signal)
     let result
     try {
       result = JSON.parse(body)

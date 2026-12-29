@@ -98,6 +98,8 @@ const style = [
   text('src/features/settings/diagnostics.css'),
   text('src/features/practice/study.css'),
   text('src/features/materials/mind-map.css'),
+  text('src/features/ai/activity.css'),
+  text('src/themes/surfaces.css'),
 ].join('\n')
 const licenses = [
   'd3-hierarchy/LICENSE',

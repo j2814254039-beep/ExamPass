@@ -1,3 +1,4 @@
+import { AiCancelled } from '../features/ai/connections.ts'
 import type { AssistantState } from '../type/assistant.ts'
 import { cleanMemory, isVector } from '../features/ai/globalMemory.ts'
 import type { RequestOverride } from '../type/api.ts'
@@ -15,7 +16,8 @@ export async function embedForState(text: string, st: AssistantState) {
       dimensions: st.embeddingDimensions,
       slot: st.embeddingProfileId || 'embedding',
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof AiCancelled) throw error
     return undefined
   }
 }
@@ -38,7 +40,7 @@ export async function createEmbedding(
     if (typeof opts?.dimensions === 'number' && Number.isInteger(opts.dimensions) && opts.dimensions > 0) {
       reqBody.dimensions = opts.dimensions
     }
-    const body = await sendCompletion(endpoint, JSON.stringify(reqBody), useSlot)
+    const body = await sendCompletion(endpoint, JSON.stringify(reqBody), useSlot, finish.signal)
     const parsed = JSON.parse(body) as { data?: { embedding?: number[] }[]; usage?: unknown }
     usage = parsed.usage
     const vec = parsed.data?.[0]?.embedding
@@ -46,7 +48,8 @@ export async function createEmbedding(
       ok = true
       return vec
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof AiCancelled) throw error
     return undefined
   } finally {
     finish(ok, usage)

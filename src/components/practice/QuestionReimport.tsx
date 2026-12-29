@@ -1,3 +1,4 @@
+import { QuestionTags } from '../common/QuestionTags.tsx'
 import type { Question, Bank } from '../../type/quiz.ts'
 import { types } from '../../core/defaults.ts'
 import { MarkdownText } from '../common/MarkdownText.tsx'
@@ -18,7 +19,7 @@ import { RequestCost, ReplyCost } from '../usage/RequestCost.tsx'
 function Snapshot({title,q}:{title:string;q:Question}) {
   return <section className="card stack reimport-snapshot">
     <h3>{title}</h3>
-    <small>{types[q.type]} · {q.source.kind==='original'?'课件原题':'依据资料新编'}</small>
+    <div className="row"><small>{types[q.type]}</small><QuestionTags q={q} /></div>
     <MarkdownText text={questionStem(q)}/>
     {!!q.left?.length&&<div className="stack"><strong>左列</strong>{q.left.map(o=><span key={o.id}>{o.id}. <MarkdownText text={questionItem(q,o,'left')}/></span>)}</div>}
     {!!q.options.length&&<div className="stack"><strong>选项</strong>{q.options.map(o=><span key={o.id}>{o.id}. <MarkdownText text={questionItem(q,o)}/></span>)}</div>}

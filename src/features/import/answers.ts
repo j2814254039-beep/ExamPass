@@ -122,6 +122,7 @@ export async function fillMissingAnswers(
         }
       }
     } catch (e) {
+      if (stopped()) return
       if (e instanceof LengthLimitError && depth < 2 && batch.length > 1) {
         progress.splits++
         const mid = Math.ceil(batch.length / 2)

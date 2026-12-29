@@ -9,7 +9,7 @@ export async function testAndFetchModels(apiUrl?: string, slot?: string): Promis
   if (!native && !keyFor(useSlot)) throw Error('请先保存 API Key。')
   const finish = beginUsage({ purpose: '校验模型' }, '', endpoint)
   try {
-    const models = await fetchModels(endpoint, useSlot)
+    const models = await fetchModels(endpoint, useSlot, finish.signal)
     finish(models.length > 0)
     return models
   } catch (e) {

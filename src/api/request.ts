@@ -1,3 +1,4 @@
+import { AiCancelled } from '../features/ai/connections.ts'
 import type { AiRequest, Diagnostic } from '../type/api.ts'
 import type { AiConfig } from '../type/settings.ts'
 import { getAiConfig, getActiveKeySlot, normalizeApiUrl, keyFor } from './config.ts'
@@ -22,6 +23,7 @@ import { embedForState } from './embedding.ts'
 import { recordDiagnostic } from '../features/ai/diagnostics.ts'
 
 export async function request({
+  group,
   source,
   system,
   messages,
@@ -92,7 +94,7 @@ export async function request({
   }
   const payload = JSON.stringify(bodyObj)
   if (!native && !keyFor(useSlot)) throw Error('请先在设置中填写 API Key。')
-  const finish = beginUsage(source, model, endpoint, cfg.rate)
+  const finish = beginUsage(source, model, endpoint, cfg.rate, group)
   const log: Diagnostic = {
     id: crypto.randomUUID().slice(0, 6),
     at: Date.now(),
@@ -110,7 +112,7 @@ export async function request({
   }
   let usage: unknown
   try {
-    const body = await sendCompletion(endpoint, payload, useSlot)
+    const body = await sendCompletion(endpoint, payload, useSlot, finish.signal)
     log.status = 200
     const { text, truncated } = readCompletion(body, log, (value) => {
       usage = value
@@ -141,6 +143,11 @@ export async function request({
     }
     return answer
   } catch (error) {
+    if (error instanceof AiCancelled) {
+      log.outcome = 'cancelled'
+      log.reason = error.message
+      throw error
+    }
     if (error instanceof CompletionError) {
       log.status = error.status ?? log.status
       log.reason = error.message
@@ -157,7 +164,7 @@ export async function request({
     if (study) throw Error(log.reason + '（诊断编号 ' + log.id + '）')
     throw error
   } finally {
-    const row = finish(log.outcome !== 'error', usage)
+    const row = finish(log.outcome === 'success' || log.outcome === 'partial', usage)
     log.durationMs = Date.now() - log.at
     log.promptTokens = row.input
     log.completionTokens = row.output

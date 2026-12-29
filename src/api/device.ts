@@ -1,3 +1,4 @@
+import { AiCancelled } from '../features/ai/connections.ts'
 type Host = {
   ExamPass?: { send: (message: string) => void; tap?: () => void }
   chrome?: {
@@ -51,12 +52,33 @@ export function device(
   url = '',
   slot = '',
   fileName = '',
+  signal?: AbortSignal,
 ) {
   return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    if (signal?.aborted) return reject(new AiCancelled())
     const id = ++sequence
+    const post = (message: string) => {
+      if (host.ExamPass) host.ExamPass.send(message)
+      else webview!.postMessage(message)
+    }
+    const cleanup = () => {
+      clearTimeout(timer)
+      waiting.delete(id)
+      signal?.removeEventListener('abort', abort)
+    }
+    const disconnect = () => {
+      cleanup()
+      if (action === 'request' || action === 'models') {
+        try { post(JSON.stringify({ action: 'cancel', id })) } catch {}
+      }
+    }
+    const abort = () => {
+      disconnect()
+      reject(new AiCancelled())
+    }
     const timer = setTimeout(
       () => {
-        waiting.delete(id)
+        disconnect()
         reject(
           Error(
             action === 'export_backup'
@@ -75,8 +97,9 @@ export function device(
               ? 16000
               : 5000,
     )
+    signal?.addEventListener('abort', abort, { once: true })
     waiting.set(id, (result) => {
-      clearTimeout(timer)
+      cleanup()
       resolve(result)
     })
     const payload: Record<string, unknown> = action === 'version' ? { id, action } : { id, action, value }
@@ -85,11 +108,9 @@ export function device(
     if (fileName) payload.fileName = fileName
     const message = JSON.stringify(payload)
     try {
-      if (host.ExamPass) host.ExamPass.send(message)
-      else webview!.postMessage(message)
+      post(message)
     } catch (error) {
-      clearTimeout(timer)
-      waiting.delete(id)
+      cleanup()
       reject(error)
     }
   })
